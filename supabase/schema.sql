@@ -5,7 +5,7 @@
 -- 1. 세이브 테이블: 한 사람당 한 행
 -- ─────────────────────────────────────────────────────────────
 create table if not exists public.player_saves (
-  user_id    uuid primary key references auth.users (id) on delete cascade,
+  user_id    uuid primary key default auth.uid() references auth.users (id) on delete cascade,
   nickname   text,
   stats      jsonb       not null default '{}'::jsonb,  -- {games, wins, losses, ties, hrs, best}
   lineup     jsonb       not null default '[]'::jsonb,  -- [{n, pos}, ...]
