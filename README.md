@@ -8,6 +8,21 @@
 - 로그인·기록 저장: Supabase (Auth + Postgres)
 - DB 스키마: [`supabase/schema.sql`](supabase/schema.sql)
 
+## 배포 방법 (중요)
+
+Pages 는 `gh-pages` 브랜치를 배포 소스로 쓰도록 설정되어 있습니다
+(Pickle 의 GitHub 연결에는 Pages 설정 변경·워크플로 추가 권한이 없어서,
+`gh-pages` 브랜치를 만들어 올리는 방식으로 자동 활성화했습니다).
+
+그래서 파일을 고쳤을 때는 **`main` 과 `gh-pages` 두 브랜치에 모두** 올려야 사이트가 갱신됩니다:
+
+```bash
+git add -A && git commit -m "..."
+git push origin HEAD:main HEAD:gh-pages
+```
+
+제출 후 20~60초 안에 https://v6h9r77gyn-star.github.io/backyard-baseball/ 에 반영됩니다.
+
 ## 구성
 
 | 파일 | 설명 |
@@ -15,6 +30,7 @@
 | `index.html` | 사이트 첫 화면 |
 | `config.js` | Supabase 프로젝트 URL / anon key (공개용 값) |
 | `supabase/schema.sql` | `player_saves` 테이블 + RLS 정책 + 랭킹 뷰 |
+| `byb-cloud.js` | 로그인·세이브·랭킹 클라이언트 (supabase-js v2) |
 | `.nojekyll` | Jekyll 빌드 없이 정적 파일 그대로 배포 |
 
 ## 저장 구조
