@@ -43,6 +43,7 @@
 | 라인업 | 9자리(포지션 8 + 선발 P) + **자동 불펜 3명**(라인업 밖 보유 투수 중 구위 순). 자리 선택 → **보유 카드만** 목록에 뜨고, 카드가 이미 다른 타순에 있으면 자리를 맞바꾼다. ▲▼ 타순, 포지션 칩으로 수비 위치 교체 |
 | 경기 반영 | 카드 스탯이 엔진 등급으로 매핑된다 — 40 → 1.90, 60 → 2.95, 80 → 4.00, 99 → 5.00 (`cards.js` 의 `rat()`). 타자 `정확→bat`, `파워→pow`, `주루→spd`, 수비→`fld`, 투수 `구속→vel`, `구위→ctl`, `변화→brk`(변화구 휘는 폭·타자 속임수), 투구폼 4종은 투구 모션·릴리스 높이·궤적, 타석 좌/우/양타는 타격 자세에 반영 |
 | 저장 | `localStorage['byb.cardstate.v1']` → 로그인 시 `player_saves.lineup` jsonb 의 `{ cardLineup, cards:{ ownedCards, packs } }` 로 자동 upsert, 로그인/새로고침 시 복원. `stats` 는 전적 숫자만 남겨 **공개 랭킹 뷰에 카드 정보가 노출되지 않는다** |
+| 미니앱 신기능 | 결과 판 **3페이지**(Game Summary · Team Statistics · Pitching Stats, ◀▶/←→), 투수 기록 IP·H·R·SO·BB·PT, 최우수 투수, 상대 선발 로테이션, 경기 중 **벤치 3명 대타·수비**, 3이닝/6이닝/9이닝 부제 — 모두 카드 라인업 위에서 그대로 동작 |
 
 주의: 보유 카드·팩은 `stats` 가 아니라 `lineup` jsonb 에 들어갑니다(랭킹 뷰가 `stats` 를
 공개하므로). 예전에 `stats.ownedCards` 로 저장된 행도 읽을 수 있게 `applyCloud()` 가
@@ -52,15 +53,38 @@
 
 `index.html` 은 `mini-apps/backyard-baseball/index.html` 의 게임 본편을 그대로 가져와,
 피클 미니앱용 4자리 날짜 잠금만 걷어내고 계층을 붙인 것입니다.
-이 웹 사본의 기준 스냅샷: **2026-12-08 00:27 KST 미니앱 버전**
-(`md5 f0d8931239a27e5923550c177a73d9c7`, 439,442 bytes).
-미니앱 본편이 더 바뀌면 같은 방식으로 다시 맞추면 됩니다:
+이 웹 사본의 기준 스냅샷: **2026-12-08 04:20 KST 미니앱 버전**
+(`md5 f5d34d7cd13be7395c80c3e8754fbc5f`, 525,619 bytes · 11,010줄 — G1~G6 7차 피드백 반영분).
+미니앱 본편이 더 바뀌면 `tmp/index.before.html` 처럼 직전 스냅샷을 하나 남겨 두고
+`git merge-file --diff3` 3-way 병합으로 맞추면 됩니다(이번 동기화도 그 방식):
 
-1. `mini-apps/backyard-baseball/index.html` 을 이 폴더 `index.html` 로 복사
-2. 아래 “계정 기능” 4종을 다시 붙임 — ① `<meta charset>` 뒤 `?debug=1` 오류 수집기
-   ② `</style>` 앞 계정·랭킹 CSS 와 `</style>` 뒤 `supabase-js / config.js / byb-cloud.js` 스크립트
-   ③ `<div class="lock" id="lock">…</div>` 잠금 마크업·게이트 스크립트·관련 CSS 제거
-   ④ `</body>` 앞 계정 스크립트(로그인·저장·랭킹 연결) 와 타이틀의 `#acctBar`·`#acctNote`·시트 마크업
+```bash
+git merge-file -p --diff3 -L base -L web -L mini web/index.html base.html mini/index.html > merged.html
+```
+
+병합 뒤 손으로 맞춰야 하는 지점은 두 곳뿐입니다.
+1. `showHud` 의 `#batStats`(웹 카드용 dispStat) ↔ 미니앱의 `#batToday` — 미니앱 쪽을 채택
+2. `boot()` 뒤 `entry gate`(웹은 제거) ↔ `if (DEBUG) {` 테스트 훅 래퍼 — 게이트는 빼고 DEBUG 래퍼는 유지
+
+그리고 아래 “계정 기능” 4종과 카드 계층이 그대로 살아 있는지 확인합니다 — ① `<meta charset>` 뒤 `?debug=1` 오류 수집기
+② `</style>` 앞 계정·랭킹·카드 CSS 와 `</style>` 뒤 `supabase-js / config.js / byb-cloud.js` 스크립트
+③ `<div class="lock" id="lock">…</div>` 잠금 마크업·게이트 스크립트·관련 CSS 제거
+④ `</body>` 앞 계정 스크립트(로그인·저장·랭킹 연결) 와 타이틀의 `#acctBar`·`#acctNote`·시트 마크업
+
+### 카드 계층과 미니앱 신기능이 만나는 곳 (2026-12-08 7차 동기화)
+
+`cards.js` 가 라인업을 대신 그리기 때문에(`W.openLineup/renderLineup/applyLineup` 교체),
+미니앱에서 새로 들어온 **벤치 3명 + 경기 중 대타·수비** 와 **경기 시작 시 로스터 초기화** 는
+아래처럼 이어 붙였습니다.
+
+| 지점 | 처리 |
+| --- | --- |
+| `renderLineup2()` | 끝에서 `syncBenchStrip()` — `LU.readOnly/bench/draft` 를 카드 상태에 맞추고 `renderBenchStrip()` 호출 |
+| 경기 전 라인업 | `#luBench` 를 `display:none` — 경기 전 로스터 관리는 카드 라인업이 맡는다 |
+| 경기 중 라인업(읽기 전용) | 벤치 3명 띠 + `대타`/`수비` 버튼. 타석 중에 누르면 `G.pendingSub` 로 예약되고 다음 타자에서 적용 |
+| `rowHTML()` | 경기 중에는 `MY_TEAM.players[i].n`(실제 타자)을 보여 준다 — 대타로 바뀐 이름이 목록에도 반영 |
+| `W.resetRosters` | 미니앱이 경기 시작 때 kid 로스터로 되돌리므로, 감싸서 카드 라인업이 있으면 곧바로 `applyTeam()` 재적용 |
+| `applySub()` | 카드 선수는 `ROSTER_POS` 에 없어서 `out.pos = ROSTER_POS[out.n] || out.pos` 로 원래 자리를 지킨다 |
 
 | 위치 | 내용 |
 | --- | --- |

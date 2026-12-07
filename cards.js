@@ -559,14 +559,20 @@
     var rst = el('luReset'); if (rst) rst.style.display = L2.readOnly ? 'none' : '';
     var hint = el('luHint');
     if (hint) hint.textContent = L2.readOnly
-      ? '원작도 경기가 시작되면 타순을 바꿀 수 없습니다'
+      ? '경기 중에는 보기만 됩니다 · 아래 벤치로 대타·수비 교체'
       : '보관함에 있는 카드만 배치할 수 있습니다 · 미획득 선수는 잠겨 있어요';
     renderLineup2();
+    /* 경기 전 로스터 관리은 카드 라인업이 맡는다 — 벤치 띠는 경기 중에만 보인다 */
+    var lb = el('luBench');
+    if (lb) lb.style.display = L2.readOnly ? '' : 'none';
   }
 
   function rowHTML(it, i) {
     var c = byId(it.id);
     var v = c ? visOf(c) : { n: '-' };
+    /* 경기 중에는 대타·수비 교체로 바뀐 실제 타자를 그대로 보여 준다 */
+    var live = (typeof G !== 'undefined' && G.started && MY_TEAM.players[i]) ? MY_TEAM.players[i].n : '';
+    var who = live || (c ? c.short : '—');
     var st = c ? statsOf(c).slice(0, 4).map(function (r) { return '<span>' + r[0].slice(0, 1) + ' <b>' + r[1] + '</b></span>'; }).join('') : '';
     return '<div class="lu-row' + (L2.slot === i ? ' sel' : '') + '">' +
       '<div class="lu-mv"><button type="button" data-mv="-1"' + (L2.readOnly || i === 0 ? ' disabled' : '') + '>▲</button>' +
@@ -575,10 +581,20 @@
       '<button type="button" class="lu-pos' + (L2.slot === i ? ' pick' : '') + '" data-posrow="' + i + '">' + it.pos + '</button>' +
       '<button type="button" class="lu-who" data-who="' + i + '">' +
         '<span class="f">' + (c ? faceSVG(v) : '') + '</span>' +
-        '<span class="t"><b>' + (c ? esc(c.short) : '—') + '</b><i>' + (c ? esc(c.nm !== c.short ? c.nm : posLabel(c)) : '') + '</i></span>' +
+        '<span class="t"><b>' + esc(who) + '</b><i>' + (c ? esc(c.nm !== c.short ? c.nm : posLabel(c)) : '') + '</i></span>' +
       '</button>' +
       '<div class="lu-st">' + st + '</div>' +
     '</div>';
+  }
+
+  /* 미니앱의 벤치 3명 띠 — 경기 중 대타·수비 교체 버튼을 그린다 */
+  function syncBenchStrip() {
+    if (typeof renderBenchStrip !== 'function' || typeof LU === 'undefined') return;
+    LU.readOnly = L2.readOnly;
+    LU.bench = MY_TEAM.bench.slice();
+    LU.draft = MY_TEAM.players.map(function (p) { return { p: p, pos: p.pos }; });
+    LU.bsel = -1;
+    renderBenchStrip();
   }
 
   function renderLineup2() {
@@ -603,6 +619,7 @@
     box.innerHTML = html;
     bindLuRows(box);
     renderLuMap();
+    syncBenchStrip();
   }
 
   function bindLuRows(box) {
@@ -879,6 +896,17 @@
     W.renderLineupMap = renderLuMap;
     W.applyLineup = applyLineup2;
     W.resetLineup = resetLineup2;
+
+    /* 경기 시작 때 kid 로스터로 되돌린 뒤, 카드 라인업이 있으면 다시 카드 선수로 채린다
+       (미니앱의 resetRosters는 대타·수비 교체를 다음 경기로 넘기지 않기 위한 것) */
+    var baseResetRosters = W.resetRosters;
+    if (typeof baseResetRosters === 'function') {
+      W.resetRosters = function () {
+        var r = baseResetRosters.apply(this, arguments);
+        if (ready) { try { applyTeam(); } catch (e) { } }
+        return r;
+      };
+    }
 
     /* 경기 보상: 1판 = 랜덤팩 1개, 승리 시 +1 */
     var baseSaveRecord = W.saveRecord;
