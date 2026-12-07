@@ -26,6 +26,24 @@
 재저장(update, 라인업 유지) → 랭킹 조회(anon) → `signOut` 모두 정상,
 다른 계정이 남의 행을 읽거나 고치는 것은 RLS로 차단됨.
 
+## 게임 안의 계정 기능 (2026-12-08 추가)
+
+`index.html` 은 `mini-apps/backyard-baseball/index.html` 의 게임 본편을 그대로 가져와,
+피클 미니앱용 4자리 날짜 잠금만 걷어내고 계정 층을 붙인 것입니다.
+
+| 위치 | 내용 |
+| --- | --- |
+| 타이틀 우측 상단 | `로그인 · 가입` (비로그인 시) / `닉네임` 배지 + `로그아웃` (로그인 시), `랭킹` |
+| 로그인 시트 | 로그인 / 회원가입 탭 — 이메일 + 비밀번호 + (가입 시) 닉네임, `로그인 없이 그냥 플레이` |
+| 랭킹 시트 | `BYBCloud.leaderboard()` 로 닉네임·경기·승·패·홈런·최고득점 TOP 20 (승리 → 최고득점 순, 내 행 강조) |
+| 저장 시점 | 경기 종료(`saveRecord`)·라인업 적용(`lineupSave`) 직후 자동 `upsert`, 화면 아래 `저장됨` 토스트 |
+| 복원 시점 | 로그인·새로고침 시 `BYBCloud.load()` → `byb.games/wins/losses/ties/hrs/best` 와 `byb.lineup` 복원 |
+
+- 새로 가입하면 **그 브라우저에 쌓인 게스트 기록**이 그대로 계정에 올라갑니다(서버에 이미 기록이 있으면 서버 기록이 기준).
+- 비로그인(게스트)도 그대로 플레이할 수 있고, 기록은 브라우저 localStorage 에만 남습니다.
+- 비밀번호는 Supabase Auth(`auth.users`)에만 저장되고 `player_saves` 에는 저장되지 않습니다(비밀번호 컬럼 자체가 없음).
+- `index.html?debug=1` 로 열면 `window.__errs` 에 콘솔 오류가 수집됩니다(평소 방문에는 수집기 자체가 켜지지 않음).
+
 ## 배포 방법 (중요)
 
 Pages 는 `gh-pages` 브랜치를 배포 소스로 쓰도록 설정되어 있습니다
@@ -45,7 +63,7 @@ git push origin HEAD:main HEAD:gh-pages
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | 사이트 첫 화면 |
+| `index.html` | 게임 본편 + 로그인·랭킹 UI (외부 CDN: `@supabase/supabase-js@2`) |
 | `config.js` | Supabase 프로젝트 URL / anon key (공개용 값) |
 | `supabase/schema.sql` | `player_saves` 테이블 + RLS 정책 + 랭킹 뷰 |
 | `byb-cloud.js` | 로그인·세이브·랭킹 클라이언트 (supabase-js v2) |
