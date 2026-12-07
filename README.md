@@ -26,6 +26,28 @@
 재저장(update, 라인업 유지) → 랭킹 조회(anon) → `signOut` 모두 정상,
 다른 계정이 남의 행을 읽거나 고치는 것은 RLS로 차단됨.
 
+## 선수 카드 · 보관함 · 랜덤팩 (2026-12-08 추가)
+
+`cards.js` 가 게임 본편 뒤에 붙어 카드 시스템을 맡습니다(게임 본편 로직은 그대로 두고
+`lineupSave` / `applyLineup` / `openBullpen` / `saveRecord` 를 감싸는 방식).
+
+| 위치 | 내용 |
+| --- | --- |
+| 카드 풀 | **213장** = MLB 200장(`H001~H120` 타자 120 · `P001~P080` 투수 80, 첨부 엑셀 그대로) + 시작 기본 13장(`B001~B013`, 브론즈 40~50대) |
+| 기본 13장 | 타자 9명(포지션별) + 투구폼 4종 투수 4명(오버·쓰리쿼터·사이드·**언더**) · 첫 방문 시 자동 보유 + **웰컴 랜덤팩 2개** |
+| 타이틀 버튼 | `🃏 선수 보관함`(보유 수) · `🎁 카드 뽑기`(보유 팩 수) |
+| 보관함 | 전체 213장을 **보유/미획득 · 등급(골드·실버·브론즈) · 타자/투수** 로 필터. 보유 카드는 컬러 + `보유 ×n`, 미획득 카드는 회색 + 🔒 로 잠기고 **상세에서 라인업 버튼이 없으며 선택 시도도 거부**된다 |
+| 카드 상세 | 40~99 스탯 4종(타자 파워·정확·주루·수비 / 투수 구속·구위·변화·수비) 막대, 등급·포지션·투구폼, 보유 수량, `라인업에 넣기` |
+| 뽑기 | 팩 1개 = 1장. **골드 5% · 실버 25% · 브론즈 70%**. 중복은 조각/TP 없이 **보관함 보유 수량(×n)** 만 올라간다 |
+| 보상 | 경기 1판 완료 시 **랜덤팩 +1**, 승리 시 **+1 더**(결과 화면에 `카드 보상 · 랜덤팩 +n`) |
+| 라인업 | 9자리(포지션 8 + 선발 P) + **자동 불펜 3명**(라인업 밖 보유 투수 중 구위 순). 자리 선택 → **보유 카드만** 목록에 뜨고, 카드가 이미 다른 타순에 있으면 자리를 맞바꾼다. ▲▼ 타순, 포지션 칩으로 수비 위치 교체 |
+| 경기 반영 | 카드 스탯이 엔진 등급으로 매핑된다 — 40 → 1.90, 60 → 2.95, 80 → 4.00, 99 → 5.00 (`cards.js` 의 `rat()`). 타자 `정확→bat`, `파워→pow`, `주루→spd`, 수비→`fld`, 투수 `구속→vel`, `구위→ctl`, `변화→brk`(변화구 휘는 폭·타자 속임수), 투구폼 4종은 투구 모션·릴리스 높이·궤적, 타석 좌/우/양타는 타격 자세에 반영 |
+| 저장 | `localStorage['byb.cardstate.v1']` → 로그인 시 `player_saves.lineup` jsonb 의 `{ cardLineup, cards:{ ownedCards, packs } }` 로 자동 upsert, 로그인/새로고침 시 복원. `stats` 는 전적 숫자만 남겨 **공개 랭킹 뷰에 카드 정보가 노출되지 않는다** |
+
+주의: 보유 카드·팩은 `stats` 가 아니라 `lineup` jsonb 에 들어갑니다(랭킹 뷰가 `stats` 를
+공개하므로). 예전에 `stats.ownedCards` 로 저장된 행도 읽을 수 있게 `applyCloud()` 가
+두 형태를 모두 받습니다.
+
 ## 게임 안의 계정 기능 (2026-12-08 추가)
 
 `index.html` 은 `mini-apps/backyard-baseball/index.html` 의 게임 본편을 그대로 가져와,
@@ -72,7 +94,8 @@ git push origin HEAD:main HEAD:gh-pages
 
 | 파일 | 설명 |
 | --- | --- |
-| `index.html` | 게임 본편 + 로그인·랭킹 UI (외부 CDN: `@supabase/supabase-js@2`) |
+| `index.html` | 게임 본편 + 로그인·랭킹 UI + 카드 화면 마크업 (외부 CDN: `@supabase/supabase-js@2`) |
+| `cards.js` | 200장 카드 데이터·보관함·뽑기·라인업 연결·엔진 스탯 매핑 |
 | `config.js` | Supabase 프로젝트 URL / anon key (공개용 값) |
 | `supabase/schema.sql` | `player_saves` 테이블 + RLS 정책 + 랭킹 뷰 |
 | `byb-cloud.js` | 로그인·세이브·랭킹 클라이언트 (supabase-js v2) |
@@ -85,7 +108,8 @@ git push origin HEAD:main HEAD:gh-pages
 - `user_id` — `auth.users(id)` 참조, 기본키 (1인 1세이브)
 - `nickname` — 화면에 보이는 이름
 - `stats` — 전적 `{games, wins, losses, ties, hrs, best}` (jsonb)
-- `lineup` — 라인업 `[{n, pos}, ...]` (jsonb)
+- `lineup` — 카드 라인업 `{ cardLineup:{order:[{id,pos}...9]}, cards:{ownedCards:{id:수량}, packs:n} }` (jsonb)
+  (예전 형식 `[{n, pos}, ...]` 도 계속 읽습니다)
 - `updated_at` — 마지막 저장 시각
 
 RLS로 **본인 행만** 읽고 쓸 수 있고, 랭킹용으로 공개 뷰 `leaderboard`가
