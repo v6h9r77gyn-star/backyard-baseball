@@ -4,9 +4,27 @@
 계정에 저장하는 독립 웹 버전.
 
 - 사이트: https://v6h9r77gyn-star.github.io/backyard-baseball/
-- 호스팅: GitHub Pages (`main` 브랜치 루트, 공개 저장소)
+- 저장소: https://github.com/v6h9r77gyn-star/backyard-baseball (public)
+- 호스팅: GitHub Pages (`gh-pages` 브랜치 루트)
 - 로그인·기록 저장: Supabase (Auth + Postgres)
 - DB 스키마: [`supabase/schema.sql`](supabase/schema.sql)
+
+## Supabase 프로젝트
+
+| 항목 | 값 |
+| --- | --- |
+| 프로젝트 | `backyard-baseball` (ref `vzgezvutnrujomvypukm`) |
+| 조직 | 동네 뒷마당 야구 (Free 플랜) |
+| 리전 | Asia-Pacific |
+| Project URL | `https://vzgezvutnrujomvypukm.supabase.co` |
+| 공개 키(anon) | `config.js` 의 `BYB_CONFIG.anonKey` (publishable key) |
+| Auth | Email/Password, **Confirm email 꺼짐**(가입 즉시 로그인) |
+| Site URL | `https://v6h9r77gyn-star.github.io/backyard-baseball/` |
+| 대시보드 | https://supabase.com/dashboard/project/vzgezvutnrujomvypukm |
+
+실서버에서 확인한 동작(2026-12-08): 가입 즉시 세션 발급 → `save`(insert) → `load` →
+재저장(update, 라인업 유지) → 랭킹 조회(anon) → `signOut` 모두 정상,
+다른 계정이 남의 행을 읽거나 고치는 것은 RLS로 차단됨.
 
 ## 배포 방법 (중요)
 
