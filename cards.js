@@ -909,6 +909,7 @@
     }
 
     /* 경기 보상: 1판 = 랜덤팩 1개, 승리 시 +1 */
+    var pendingRewardLine = '';
     var baseSaveRecord = W.saveRecord;
     W.saveRecord = function (win, tie) {
       var r = typeof baseSaveRecord === 'function' ? baseSaveRecord.apply(this, arguments) : undefined;
@@ -919,17 +920,31 @@
       emit();
       updateCounters();
       try {
-        var lines = el('overLines');
-        if (lines) {
-          var s = doc.createElement('span');
-          s.className = 'cardrw';
-          s.textContent = '카드 보상 · 랜덤팩 +' + n + (win ? ' (승리 +1)' : '');
-          lines.appendChild(s);
-        }
+        pendingRewardLine = '카드 보상 · 랜덤팩 +' + n + (win ? ' (승리 +1)' : '');
         ctoast('랜덤팩 +' + n + ' · 카드 뽑기에서 열어 보세요');
       } catch (e) { }
       return r;
     };
+    /* saveRecord 가 결과 판보다 먼저 돌기 때문에, 판이 그려진 뒤에 보상 줄을 붙인다 */
+    var baseShowOver = W.showOverPanel;
+    if (typeof baseShowOver === 'function') {
+      W.showOverPanel = function () {
+        var r = baseShowOver.apply(this, arguments);
+        try {
+          if (pendingRewardLine) {
+            var ol = el('overLines');
+            if (ol && !ol.querySelector('.cardrw')) {
+              var s = doc.createElement('span');
+              s.className = 'cardrw';
+              s.textContent = pendingRewardLine;
+              ol.appendChild(s);
+            }
+            pendingRewardLine = '';
+          }
+        } catch (e) { }
+        return r;
+      };
+    }
 
     /* 불펜: 라인업 밖 보유 투수 3명을 목록 맨 위에 추가 */
     var baseBullpen = W.openBullpen;
