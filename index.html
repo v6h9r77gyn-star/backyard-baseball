@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>동네 뒷마당 야구</title>
+<meta name="description" content="동네 뒷마당 야구 — 누구나 웹에서 바로 플레이하고 내 전적·라인업·시즌 기록을 저장하는 야구 게임.">
+<style>
+  :root{
+    --grass:#3f8f3a; --grass-dark:#2c6b2a; --dirt:#c8863f;
+    --ink:#12180f; --paper:#f4efe0; --accent:#f2c53d;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+    color:var(--paper); background:#20301c; min-height:100%;
+    display:flex; align-items:center; justify-content:center;
+    padding:24px 18px calc(24px + env(safe-area-inset-bottom));
+    background-image:radial-gradient(circle at 50% 0%, #4e9b42 0%, #2f6b2c 45%, #1b2a18 100%);
+  }
+  .card{
+    width:100%; max-width:460px; text-align:center;
+    background:rgba(12,20,10,.55);
+    border:2px solid rgba(244,239,224,.22);
+    border-radius:22px; padding:30px 22px 26px;
+    box-shadow:0 18px 50px rgba(0,0,0,.45);
+    backdrop-filter:blur(3px);
+  }
+  .badge{
+    display:inline-block; font-size:12px; letter-spacing:.14em;
+    font-weight:800; color:#20301c; background:var(--accent);
+    padding:5px 11px; border-radius:999px; margin-bottom:16px;
+  }
+  h1{
+    margin:0 0 10px; font-size:34px; line-height:1.15; letter-spacing:-.02em;
+    text-shadow:0 3px 0 rgba(0,0,0,.35);
+  }
+  h1 span{display:block; font-size:15px; font-weight:700; letter-spacing:.22em; color:var(--accent); margin-top:8px; text-shadow:none}
+  p.lead{margin:0 0 22px; font-size:15px; line-height:1.65; color:rgba(244,239,224,.85)}
+  .diamond{
+    width:96px; height:96px; margin:0 auto 22px; position:relative; transform:rotate(45deg);
+    background:linear-gradient(135deg,var(--dirt),#a86c2c);
+    border-radius:12px; box-shadow:inset 0 0 0 6px rgba(63,143,58,.9), 0 8px 22px rgba(0,0,0,.35);
+  }
+  .diamond::after{
+    content:""; position:absolute; inset:24px; border-radius:6px;
+    background:var(--grass); box-shadow:inset 0 0 0 3px rgba(244,239,224,.5);
+  }
+  .status{
+    display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-bottom:20px;
+  }
+  .chip{
+    font-size:12.5px; font-weight:700; padding:8px 12px; border-radius:10px;
+    background:rgba(255,255,255,.09); border:1px solid rgba(255,255,255,.14);
+  }
+  .chip b{color:var(--accent)}
+  .note{
+    font-size:12.5px; line-height:1.6; color:rgba(244,239,224,.62);
+    margin:0; border-top:1px solid rgba(255,255,255,.12); padding-top:16px;
+  }
+  footer{margin-top:14px; font-size:11.5px; color:rgba(244,239,224,.42)}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:11.5px}
+</style>
+</head>
+<body>
+  <main class="card">
+    <div class="badge">BYB · 동네 뒷마당 야구</div>
+    <div class="diamond" aria-hidden="true"></div>
+    <h1>동네 뒷마당 야구
+      <span>BACKYARD BASEBALL</span>
+    </h1>
+    <p class="lead">
+      피클 없이도 웹 주소 하나로 들어와 바로 플레이하고,<br>
+      내 전적·라인업·시즌 기록을 계정에 저장하는 버전을 준비하고 있어요.
+    </p>
+    <div class="status">
+      <div class="chip">호스팅 <b>GitHub Pages</b></div>
+      <div class="chip">로그인·저장 <b>Supabase</b></div>
+    </div>
+    <p class="note">
+      게임 본편과 로그인 화면은 이 주소로 이어서 올라갑니다.<br>
+      곧 이 페이지에서 바로 시작할 수 있어요.
+    </p>
+    <footer>v0 · 사이트 세팅 완료 <code>backyard-baseball</code></footer>
+  </main>
+</body>
+</html>
