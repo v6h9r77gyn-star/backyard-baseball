@@ -29,7 +29,16 @@
 ## 게임 안의 계정 기능 (2026-12-08 추가)
 
 `index.html` 은 `mini-apps/backyard-baseball/index.html` 의 게임 본편을 그대로 가져와,
-피클 미니앱용 4자리 날짜 잠금만 걷어내고 계정 층을 붙인 것입니다.
+피클 미니앱용 4자리 날짜 잠금만 걷어내고 계층을 붙인 것입니다.
+이 웹 사본의 기준 스냅샷: **2026-12-08 00:27 KST 미니앱 버전**
+(`md5 f0d8931239a27e5923550c177a73d9c7`, 439,442 bytes).
+미니앱 본편이 더 바뀌면 같은 방식으로 다시 맞추면 됩니다:
+
+1. `mini-apps/backyard-baseball/index.html` 을 이 폴더 `index.html` 로 복사
+2. 아래 “계정 기능” 4종을 다시 붙임 — ① `<meta charset>` 뒤 `?debug=1` 오류 수집기
+   ② `</style>` 앞 계정·랭킹 CSS 와 `</style>` 뒤 `supabase-js / config.js / byb-cloud.js` 스크립트
+   ③ `<div class="lock" id="lock">…</div>` 잠금 마크업·게이트 스크립트·관련 CSS 제거
+   ④ `</body>` 앞 계정 스크립트(로그인·저장·랭킹 연결) 와 타이틀의 `#acctBar`·`#acctNote`·시트 마크업
 
 | 위치 | 내용 |
 | --- | --- |
