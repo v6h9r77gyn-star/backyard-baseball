@@ -9625,7 +9625,9 @@ function startPlay(hit) {
   FSCENE.ball = ball;
 
   for (const f of G.fielders) {
-    f.x = f.hx; f.z = f.hz; f.chase = false; f.cover = false; f.pose = 'idle';
+    /* 위치를 강제로 제자리에 붙이지 않는다 — 플레이 사이에 제자리로 걸어 돌아오는 중이면
+       그 자리에서 이어 달린다(전에는 여기서 12m 넘게 순간이동하는 장면이 있었다) */
+    f.chase = false; f.cover = false; f.pose = 'idle';
     f.spd = 0; f.vx = 0; f.vz = 0; f.moveAt = 0; f.role = ''; f.diveT = 0;
     f.confuse = null;
     // 수비력이 낮으면 첫 발과 루트가 흔들린다
