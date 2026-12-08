@@ -550,6 +550,8 @@
         if (p && p.n) ALL_PLAYERS[p.n] = p;
       });
     } catch (e) { }
+    /* 유니폼: 카드 선수도 팀 키트를 입힌다 (예전엔 모두 같은 파랑이라 상대와 구분이 안 됐다) */
+    try { if (window.dressTeam && window.MY_KIT) window.dressTeam(MY_TEAM, window.MY_KIT); } catch (e) { }
     return true;
   }
 
@@ -637,6 +639,8 @@
       OP_ROT.length = 0;
       if (OP_TEAM.staff.start[0]) OP_ROT.push(OP_TEAM.staff.start[0].n);
     }
+    /* 상대 유니폼: 우리 팀과 색이 겹치지 않는 키트를 상대 이름으로 고른다 */
+    try { if (window.dressTeam && window.pickOpKit) window.dressTeam(OP_TEAM, window.pickOpKit(spec.nm)); } catch (e) { }
     return true;
   }
 
