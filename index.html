@@ -1734,6 +1734,11 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .bug-row .h b{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bug-row .h span{margin-left:auto;font-size:8px;color:#7a5a24;white-space:nowrap}
 .bug-row .w{font-size:8px;color:#6a4a1a}
+/* 어시스턴트 완료 메모 — 지시 내용과 구분되는 밝은 블록으로 (여러 줄도 읽기 쉽게) */
+.dir-note{margin-top:4px;padding:5px 7px;border-radius:7px;background:linear-gradient(#fffdf2,#fdf3d6);
+  border:1px solid rgba(138,106,34,.35);font-family:var(--ui);font-size:8.5px;line-height:1.5;color:#4a3410;
+  white-space:pre-wrap;word-break:break-word}
+.dir-note b{display:block;font-size:8px;letter-spacing:.02em;color:#8a6a22;margin-bottom:2px}
 .bug-row p{margin:1px 0 0;font-size:9px;line-height:1.45;color:#3a2a10;white-space:pre-wrap;word-break:break-word}
 
 /* ---- 관리자: 실시간 접속 현황 ---- */
@@ -14125,9 +14130,9 @@ window.__test = {
           var done = x.status === 'done';
           return '<div class="bug-row" data-dir="' + x.id + '">' +
             '<div class="h"><b>' + (done ? '✅ 완료' : '⏳ 대기 중') + '</b><span>' + fmtDT(x.created_at) + '</span></div>' +
-            '<div class="w">' + esc(x.content).replace(/\n/g, '<br>') +
-            (x.note ? '<br><i style="color:#6a4a1a">메모: ' + esc(x.note) + '</i>' : '') +
-            (x.resolved_at ? '<br><i style="color:#6a4a1a">처리 ' + fmtDT(x.resolved_at) + '</i>' : '') + '</div>' +
+            '<div class="w">' + esc(x.content).replace(/\n/g, '<br>') + '</div>' +
+            (x.note ? '<div class="dir-note"><b>🤖 어시스턴트 메모</b>' + esc(x.note).replace(/\n/g, '<br>') + '</div>' : '') +
+            (x.resolved_at ? '<div style="font-size:8px;color:#7a5a24;margin-top:2px">처리 ' + fmtDT(x.resolved_at) + '</div>' : '') +
             (done ? '' : '<button type="button" data-dir-done="' + x.id + '" style="margin-top:4px;padding:3px 9px;border-radius:6px;background:linear-gradient(#fff6cf,#f3d98a);border:1px solid #8a6a22;font-size:9px;color:#3f2400">완료 처리</button>') +
             '</div>';
         }).join('');
