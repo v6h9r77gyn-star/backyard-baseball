@@ -1147,6 +1147,10 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 #stage.liveplay .swapbtn,
 #stage.liveplay .auxbtn { opacity:0; pointer-events:none; transition:opacity .16s; }
 #stage.liveplay .shiftseg { opacity:.3; pointer-events:none; transition:opacity .16s; }
+/* 수비 화면은 하단 송구 패드·HUD에 홈이 가리지 않도록 카메라를 살짝 올린다
+   (타격 직후 타자 주자가 홈에서 출발하는 모습이 패드 뒤에 숨지 않게) */
+#stage.liveplay #cv { transform: translateY(-14px); transition: transform .18s ease-out; }
+@media (max-height:700px){ #stage.liveplay #cv { transform: translateY(-9px); } }
 /* 리플레이가 돌 때는 큰 배너를 잠시 숨겨 전광판을 가리지 않게 한다 */
 #stage.replayup .banner { opacity:0 !important; }
 
@@ -1780,6 +1784,21 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .wmiss.ready{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.22),0 2px 0 rgba(0,0,0,.35)}
 .wmiss.ready .cta{animation:wmPulse 1.3s infinite}
 @keyframes wmPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}
+/* 짧은 화면(390x660): 주간 미션 상자까지 한 화면에 들어오게 타이틀을 더 조인다 */
+@media (max-height:710px){
+  .title{padding-top:calc(5px + env(safe-area-inset-top));padding-bottom:calc(6px + env(safe-area-inset-bottom))}
+  .title .kick{font-size:7.5px;letter-spacing:.26em;margin-bottom:2px}
+  .title h1{font-size:clamp(26px,9vw,40px);-webkit-text-stroke:5px #1c2f12}
+  .title h1 em{-webkit-text-stroke:5px #46300a}
+  .title .sub{margin-top:4px;padding:2px 8px;font-size:9px}
+  .parksel{margin-top:6px}
+  .parkrow{margin-bottom:0}
+  .title .play{margin-top:8px;padding:8px 22px;font-size:17px}
+  .title .rec{margin-top:6px}
+  .title .hint{margin-top:5px}
+  .wmiss{margin-top:4px;padding:4px 8px 5px}
+  .wmiss .cta{height:18px;line-height:16px;font-size:9px;margin-top:3px}
+}
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -9604,21 +9623,35 @@ function posFit(pos, x, z) {
   if (pos === 'CF') return z > 80 ? 0 : 0.22;
   return 0;
 }
-/* 가장 먼저 공을 만날 수 있는 야수와 그 지점 */
+/* 가장 먼저 공을 만날 수 있는 야수와 그 지점.
+   누가 맡는가: "공이 멈출 자리에 가장 가까운 야수"가 우선이다.
+   (예전에는 경로를 앞질러 만나는 시간만 봐서, 유격수 바로 앞으로 굴러온 땅볼을
+    마운드의 투수가 가로질러 30ft를 달려 잡는 장면이 나왔다. 번트도 포수가
+    가장 가까운데도 늘 투수가 뛰어나왔다.) */
+function catcherCanField(ptz, speed) {
+  return ptz < 62 && speed <= 34;      // 홈 근처로 굴러오는 느린 타구(번트·초킹)만 포수가 나온다
+}
 function groundMeet(hit) {
   const pts = ballRollPath(hit, 3.6);
+  const end = pts[pts.length - 1];
   let best = null;
-  for (const pt of pts) {
-    for (const f of G.fielders) {
-      if (f.p.pos === 'C') continue;
+  for (const f of G.fielders) {
+    if (f.p.pos === 'C' && !catcherCanField(end.z, hit.speed)) continue;
+    let cand = null;
+    for (const pt of pts) {
       const d = Math.hypot(f.x - pt.x, f.z - pt.z);
-      const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd;
+      const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd * (f.p.pos === 'C' ? 0.86 : 1);
       const lag = clamp(0.26 - ((f.p.fld || 3)) * 0.035, 0.04, 0.32);
       const arrive = d / sp + lag + posFit(f.p.pos, pt.x, pt.z);
       if (arrive > pt.t + 0.30) continue;                 // 공이 지나가 버린다
-      const score = Math.max(pt.t, arrive);
-      if (!best || score < best.score) best = { f: f, x: pt.x, z: pt.z, t: pt.t, score: score };
+      cand = { f: f, x: pt.x, z: pt.z, t: pt.t, score: Math.max(pt.t, arrive) };
+      break;
     }
+    if (!cand) continue;
+    /* 공이 멈출 자리에서의 거리를 크게 보고, 도달 시간은 보조로 본다 */
+    cand.endGap = Math.hypot(f.x - end.x, f.z - end.z);
+    const key = cand.endGap + cand.score * 4.5;
+    if (!best || key < best.key) { cand.key = key; best = cand; }
   }
   return best;
 }
@@ -9686,12 +9719,12 @@ function startPlay(hit) {
   const zoneFit = posFit;
   let best = null, bestT = 1e9;
   for (const f of G.fielders) {
-    if (f.p.pos === 'C') continue;
+    if (f.p.pos === 'C' && !(grounder && catcherCanField(tgt.z, hit.speed))) continue;
     const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
     const sp = (13.4 + f.p.fld * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
     // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 낮을수록 늦다)
     const lag = clamp(0.26 - f.p.fld * 0.035 + defDiff().react, 0.04, 0.32);
-    const tt = d / sp + (grounder ? 0.12 : 0.34) + lag + zoneFit(f.p.pos, tgt.x, tgt.z);
+    const tt = d / sp + (grounder ? 0.12 : 0.34) + lag + zoneFit(f.p.pos, tgt.x, tgt.z) + (f.p.pos === 'C' ? 0.10 : 0);
     if (tt < bestT) { bestT = tt; best = f; }
   }
   /* 공을 만날 수 있는 야수가 정해졌으면 그가 쫓는다 (실제 수비 그대로) */
@@ -9790,6 +9823,7 @@ function startPlay(hit) {
   });
 
   P.throwCount = 0;
+  P.thrownBases = {};        // 같은 플레이에서 같은 베이스로 두 번 던지지 않는다
   P.dpOut = false; P.dpTry = false;
   P.autoThrowBase = null;
   P.autoThrowAt = 0;
@@ -9865,6 +9899,8 @@ function assignDefence(o) {
     const rj = best.routeJit || 0;
     best.tx = tgt.x + rnd(-rj, rj);
     best.tz = tgt.z + rnd(-rj, rj);
+    /* 펜스 밖으로는 달려가지 않는다 (벽 앞에서 멈칫하다 되돌아오는 루트 방지) */
+    best.tz = clamp(best.tz, 2, fenceAt(best.tx, best.tz) - 3);
   }
   const by = pos => G.fielders.find(f => f.p.pos === pos);
   const ss = by('SS'), b2 = by('2B'), b1 = by('1B'), pit = by('P');
@@ -9959,6 +9995,7 @@ function pickThrowTarget() {
     const base = r.target;
     if (base < 1 || base > 4) continue;
     if (hitPlay && (r.isBatter || Math.abs(r.target - r.from) <= 1)) continue;
+    if (P.thrownBases && P.thrownBases[base]) continue;   // 이미 던져 본 베이스 (공회전 방지)
     const eta = etaTo(r, base);
     if (eta === null) continue;
     if (!cpuThrowBeats(base)) continue;
@@ -10273,7 +10310,7 @@ function updatePlay(dt) {  if (!P.active) return;
         ? clamp(0.30 - fld * 0.040 + (f.reactJit || 0) - errFree() * 0.035 + dDef.react, 0.04, 0.45)
         : 0);
     }
-    const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? 0.86 : f.p.pos === 'C' ? 0.62 : 1);
+    const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? 0.86 : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
     /* 가감속: 먼 거리는 전력으로 달리고, 공 근처에서만 줄여 들어간다 */
     let want = 0;
     if (P.t >= f.moveAt && d > 0) {
@@ -10345,6 +10382,12 @@ function updatePlay(dt) {  if (!P.active) return;
         ball.vy = -Math.abs(ball.vy) * 0.35 - 1.5;
         spawnDust(ball.x, ball.z, 8);
         beep('bounce');
+        /* 펜스에 맞고 튕긴 공: 쫓던 야수의 목표를 즉시 되돌아오는 공으로 바꾼다.
+           (전에는 담장 밖 예상 착지점을 향해 계속 달려 벽 앞에서 빙 돌았다) */
+        if (P.chaser) {
+          P.chaser.tx = ball.x; P.chaser.tz = ball.z;
+          P.chaser.moveAt = Math.min(P.chaser.moveAt || P.t, P.t + 0.04);
+        }
         if (!P.wallFx || P.t - P.wallFx > 0.4) {
           P.wallFx = P.t;
           banner('담장 맞고', '공이 펜스에 맞고 되돌아옵니다', 'warn');
@@ -10444,13 +10487,16 @@ function updatePlay(dt) {  if (!P.active) return;
     if (!P.picked && P.t - (P.cmdT || -9) > 1.2) {
       let best = null, bt = 1e9;
       for (const f of G.fielders) {
-        if (f.p.pos === 'C') continue;
+        if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
         const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd;
         const tt = dd / sp;
         if (tt < bt) { bt = tt; best = f; }
       }
-      if (best && best !== P.chaser) {
+      /* 주자를 공 쪽으로 바꾸는 것은 정말 급할 때만 — 조금 더 가깝다는 이유로
+         번트를 향해 나오던 포수를 마운드 투수가 가로채면 두 명이 같이 뛴다 */
+      const curD = P.chaser ? Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z) : 1e9;
+      if (best && best !== P.chaser && curD > 45 && Math.hypot(best.x - ball.x, best.z - ball.z) < 12) {
         if (P.chaser) { P.chaser.chase = false; P.chaser.tx = P.chaser.hx; P.chaser.tz = P.chaser.hz; }
         P.chaser = best; best.chase = true; best.role = best.role || 'chase';
       }
@@ -10705,8 +10751,10 @@ function pickThrower() {
   let best = null, bd = 1e9;
   const from = P.lastLand || (P.chaser ? { x: P.chaser.x, z: P.chaser.z } : null);
   if (!from) return P.chaser;
+  /* 포수가 번트를 잡았으면 포수가 그대로 1루로 던진다 */
+  if (P.chaser && P.chaser.p.pos === 'C' && Math.hypot(P.chaser.x - from.x, P.chaser.z - from.z) < 6) return P.chaser;
   for (const f of G.fielders) {
-    if (f.p.pos === 'C') continue;
+    if (f.p.pos === 'C' && !(from.z < 46 && Math.hypot(f.x - from.x, f.z - from.z) < 24)) continue;
     const d = Math.hypot(f.x - from.x, f.z - from.z);
     if (d < bd) { bd = d; best = f; }
   }
@@ -10793,6 +10841,8 @@ function startThrow(base, forced) {
   ch.spd = 0;
   ch.tx = ch.x; ch.tz = ch.z;
   P.throwCount = (P.throwCount || 0) + 1;
+  P.thrownBases = P.thrownBases || {};
+  P.thrownBases[base] = (P.thrownBases[base] || 0) + 1;
   // is this the front half of a double play? (ground ball, first throw to 2루)
   P.dpTry = !!(base === 2 && P.type === 'ground' && P.throwCount === 1 && !cutTo);
   const c = contestFor(base);
@@ -11256,7 +11306,7 @@ function syncBatScene() {
 function syncFieldScene() {
   FSCENE.actors = G.fielders.map(f => ({
     p: f.p, x: f.x, z: f.z, pose: f.pose, run: f.run, flip: f.flip,
-    glove: f.glove, chair: f.chair, hide: f.p.pos === 'C', cover: !!f.cover,
+    glove: f.glove, chair: f.chair, hide: f.p.pos === 'C' && !(f.chase || f.cover || (f.spd || 0) > 0.6), cover: !!f.cover,
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
   FSCENE.runners = P.runners.filter(r => !r.out && !r.done && !r.scored).map(r => {
