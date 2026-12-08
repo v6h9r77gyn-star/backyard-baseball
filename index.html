@@ -310,6 +310,21 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 #stage.title-mode .mute{opacity:0;pointer-events:none}
 @media (max-height:640px){ .mute{top:calc(80px + env(safe-area-inset-top))} }
 
+/* 경기 중 즉시 신고 — HUD 상단 가운데의 작은 버튼. 미니 다이아몬드와 투수 카드 사이 빈칸에 놓아
+   타격·투구·야수 조작을 가리지 않는다 (390×660·390×844 공통). */
+.bugp{
+  position:relative;z-index:7;display:flex;align-items:center;gap:2px;
+  height:23px;margin-top:1px;padding:0 7px 0 5px;border-radius:12px;
+  background:rgba(12,34,14,.62);border:1px solid rgba(255,255,255,.30);
+  box-shadow:0 2px 0 rgba(0,0,0,.32);
+  font-family:var(--ui);font-size:8.5px;line-height:1;letter-spacing:.02em;color:#f2f8e6;
+}
+.bugp b{font-size:11px;line-height:1}
+.bugp:active{transform:translateY(1px)}
+.bugp.hide{display:none}
+#stage.title-mode .bugp{opacity:0;pointer-events:none}
+@media (max-width:359px){ .bugp span{display:none} }
+
 /* ================= park picker (title) ================= */
 .parksel{width:100%;max-width:430px;margin-top:14px;display:flex;flex-direction:column;gap:5px}
 .parksel .hd{
@@ -1780,6 +1795,15 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   white-space:pre-wrap;word-break:break-word}
 .dir-note b{display:block;font-size:8px;letter-spacing:.02em;color:#8a6a22;margin-bottom:2px}
 .bug-row p{margin:1px 0 0;font-size:9px;line-height:1.45;color:#3a2a10;white-space:pre-wrap;word-break:break-word}
+/* 신고에 함께 온 자동 진단 로그(블랙박스) — 목록은 접어 두고 필요할 때 펼쳐 본다 */
+.bug-diag{margin-top:5px}
+.bug-diag summary{font-family:var(--ui);font-size:8.5px;color:#8a6a22;cursor:pointer;letter-spacing:.01em;outline:none}
+.bug-diag summary b{color:#4a3410}
+.bug-diag pre{margin:4px 0 0;padding:5px 6px;max-height:200px;overflow:auto;border-radius:6px;
+  background:#13260f;color:#d9f2c4;border:1px solid rgba(255,255,255,.14);
+  font-family:var(--ui);font-size:7.4px;line-height:1.35;white-space:pre-wrap;word-break:break-all}
+.bug-diag .cp{float:right;font-family:var(--ui);font-size:8px;color:#123a5e;background:#e7f1fb;border:1px solid #2b5c8c;
+  border-radius:6px;padding:1px 6px;margin-left:6px}
 
 /* ---- 관리자: 실시간 접속 현황 ---- */
 .adm-live{display:grid;grid-template-columns:12px minmax(0,1fr) minmax(0,1.4fr) auto;gap:5px;align-items:center;
@@ -1895,6 +1919,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <button data-s="0">전진</button><button data-s="1" class="on">정상</button><button data-s="2">깊게</button>
       </div>
     </div>
+
+    <!-- 경기 중 즉시 신고 — 한 번 누르면 판이 멈추고, 그때까지의 플레이 로그가 함께 저장된다 -->
+    <button class="bugp" id="bugGame" type="button" aria-label="오류 신고 · 지금 플레이 로그 함께 보내기"><b>🐛</b><span>신고</span></button>
 
     <div class="rcol">
       <div class="pcard">
@@ -2416,7 +2443,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <button class="sh-go" id="bugGo" type="submit">신고 보내기</button>
       </form>
       <button class="sh-guest" id="bugClose" type="button">닫기</button>
-      <p class="sh-note">보낸 신고는 서버에 저장되고 관리자만 볼 수 있어요. 로그인 상태면 닉네임·이메일도 함께 기록됩니다.</p>
+      <p class="sh-note">보낸 신고는 서버에 저장되고 관리자만 볼 수 있어요. 이 순간의 플레이·수비·타격·투구·오류 로그도 함께 저장됩니다.</p>
     </div>
   </div>
 
@@ -2489,6 +2516,7 @@ const $ = (s, r) => (r || document).querySelector(s);
 const $$ = (s, r) => Array.prototype.slice.call((r || document).querySelectorAll(s));
 const DEBUG = /[?&]debug=1(&|$)/.test(location.search || '');   // ?debug=1 일 때만 테스트 훅을 노출한다
 const DBG = { hold: false };                                   // 테스트용 송구 정지
+const UIHOOK = {};                                             // 웹 레이어(로그인·신고·관리자)가 끼우는 동작
 /* 기기·OS의 '동작 줄이기' 설정 — 화면 흔들림·불꽃·섬광을 줄인다 */
 const RMQ = (window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null);
 let RM = !!(RMQ && RMQ.matches);
@@ -7128,6 +7156,157 @@ const P = {
   scored: 0, outsOnPlay: 0, endAt: 0, phase2: ''
 };
 
+/* ============================================================
+   진단 로그 (블랙박스)
+   화면에 보이지 않게 최근 플레이를 계속 링 버퍼에 담아 두고,
+   인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
+   bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
+   ============================================================ */
+const BUILD = '2026-12-09.1';
+const DIAG = {
+  build: BUILD,
+  max: 110,                     /* 보관할 최근 이벤트 수 */
+  ev: [],                       /* [{t, k, ...}] — 오래된 것이 앞 */
+  err: [],                      /* window error · unhandledrejection · console.error */
+  anom: [],                     /* [ANOMALY] 로 남긴 이상 현상 요약 */
+  t0: (window.performance && performance.now) ? performance.now() : Date.now()
+};
+function diagT() {
+  const now = (window.performance && performance.now) ? performance.now() : Date.now();
+  return Math.round((now - DIAG.t0) / 100) / 10;         /* 시작 후 경과 초 (0.1초) */
+}
+function r1(v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v * 10) / 10 : v; }
+function r2(v) { return (typeof v === 'number' && isFinite(v)) ? Math.round(v * 100) / 100 : v; }
+function diag(k, o) {
+  try {
+    const e = { ts: diagT(), k: String(k) };
+    if (o && typeof o === 'object') {
+      for (const key in o) {
+        if (!Object.prototype.hasOwnProperty.call(o, key)) continue;
+        let v = o[key];
+        if (v === undefined) continue;
+        if (typeof v === 'string') v = v.slice(0, 110);
+        e[key] = v;
+      }
+    }
+    DIAG.ev.push(e);
+    if (DIAG.ev.length > DIAG.max) DIAG.ev.splice(0, DIAG.ev.length - DIAG.max);
+  } catch (x) { }
+}
+function diagErr(kind, msg, src, line, col) {
+  try {
+    const m = String(msg === undefined || msg === null ? '' : (msg.message || msg)).slice(0, 300);
+    DIAG.err.push({ t: diagT(), kind: kind, msg: m, src: String(src || '').slice(0, 100), line: line || 0, col: col || 0 });
+    if (DIAG.err.length > 20) DIAG.err.shift();
+    diag('error', { kind: kind, msg: m, line: line || 0 });
+  } catch (x) { }
+}
+window.addEventListener('error', function (ev) {
+  if (!ev) return;
+  if (ev.message) diagErr('error', ev.message, ev.filename, ev.lineno, ev.colno);
+  else if (ev.target && ev.target.tagName) {
+    const u = ev.target.src || ev.target.href || '';
+    diagErr('resource', ev.target.tagName + ' ' + u, u);
+  }
+}, true);
+window.addEventListener('unhandledrejection', function (ev) {
+  const r = ev && ev.reason;
+  diagErr('rejection', (r && (r.stack || r.message)) || r || 'unhandled rejection');
+});
+(function () {
+  if (!window.console || !console.error) return;
+  const raw = console.error;
+  console.error = function () {
+    try {
+      diagErr('console', Array.prototype.map.call(arguments, function (a) {
+        if (a && a.message) return a.message;
+        if (typeof a === 'object') { try { return JSON.stringify(a); } catch (e) { return '[object]'; } }
+        return String(a);
+      }).join(' '));
+    } catch (x) { }
+    return raw.apply(console, arguments);
+  };
+})();
+
+/* 신고 시점 상태 스냅샷 — 『지금 무엇이 어긋났는지』 바로 읽히도록 판·주자·야수·공·송구까지 */
+function diagState() {
+  const s = {};
+  try {
+    s.game = {
+      started: !!G.started, over: !!G.over, ending: !!G.ending, paused: !!G.paused,
+      phase: G.phase, view: G.view, off: G.off,
+      inning: G.inning, top: !!G.top, outs: G.outs, balls: G.balls, strikes: G.strikes,
+      score: G.sc.A + ':' + G.sc.B,
+      diff: G.diff, innings: G.innings, park: G.park, night: G.night, errOn: !!G.errOn,
+      batPop: G.batPop, swingType: G.swingType, stance: G.stance, shift: G.shift,
+      opts: { swingSpot: !!G.opts.swingSpot, pitchLoc: !!G.opts.pitchLoc },
+      batter: (G.idx && G.idx[G.off] !== undefined && teamOf(G.off).players.length) ? batterOf(G.off).n : '',
+      pitcher: G.pitcher ? (G.pitcher.n + '/' + G.pitcher.pos) : '',
+      stam: (G.pitcher && G.pstat[G.pitcher.n]) ? Math.round(G.pstat[G.pitcher.n].stam) : null,
+      runners: (G.runners || []).map(function (r) {
+        return { b: r.base, p: r.p.n, out: !!r.out, done: !!r.done, tgt: r.target, u: r2(r.u) };
+      }),
+      fielders: (G.fielders || []).map(function (f) {
+        return { p: f.p.pos, n: f.p.n, x: r1(f.x), z: r1(f.z), role: f.role || '', ch: f.chase ? 1 : 0, cv: f.cover ? 1 : 0 };
+      }),
+      pitch: G.pitch ? {
+        t: G.pitch.type, u: r2(G.pitch.u), x: r2(G.pitch.x), h: r2(G.pitch.h),
+        inZone: !!G.pitch.inZone, sp: G.pitch.special || '', resolved: !!G.pitch.resolved
+      } : null
+    };
+    if (P && P.active) s.play = {
+      t: r2(P.t), ph: P.phase, type: P.type,
+      chaser: P.chaser ? (P.chaser.p.n + '/' + P.chaser.p.pos) : '',
+      holder: P.holder ? (P.holder.p.n + '/' + P.holder.p.pos) : '',
+      holdDone: !!P.holdDone,
+      throw: P.throw ? { base: P.throw.base, cut: !!P.throw.cut, over: !!P.throw.over, u: r2(P.throw.t / (P.throw.dur || 1)) } : null,
+      verdict: P.verdict ? { out: !!P.verdict.out, base: P.verdict.base, forced: !!P.verdict.forced, done: !!P.verdict.done } : null,
+      outs: P.outsOnPlay, endAt: r2(P.endAt),
+      pred: P.pred ? { over: !!P.pred.over, wall: !!P.pred.wall, land: [r1(P.pred.land.x), r1(P.pred.land.z)], tLand: r2(P.pred.tLand) } : null,
+      runners: (P.runners || []).map(function (r) {
+        return { p: r.p.n, from: r.from, tgt: r.target, u: r2(r.u), out: !!r.out, sc: !!r.scored };
+      })
+    };
+  } catch (e) { s.err = String((e && e.message) || e).slice(0, 120); }
+  return s;
+}
+/* QA 이상 현상 감지 — 주자가 뛰는데 송구가 없거나, 중계수가 공을 쥐고 멈춰 있거나,
+   플레이가 지나치게 길어지면 진단 로그에 [ANOMALY] 로 남긴다 (qabot 콘솔에도 같이 찍힌다). */
+const ANOM = { last: {} };
+function diagAnomaly(kind, o) {
+  try {
+    const now = diagT();
+    if (now - (ANOM.last[kind] || -99) < 1.0) return;
+    ANOM.last[kind] = now;
+    const e = { kind: kind, pt: r2(P.t), inn: G.inning, outs: G.outs, phase: P.phase };
+    if (o) for (const k in o) e[k] = o[k];
+    diag('[ANOMALY]', e);
+    if (DIAG.anom.length > 40) DIAG.anom.shift();
+    DIAG.anom.push(e);
+    if (DEBUG || (typeof AUTO !== 'undefined' && AUTO.on)) {
+      try { console.warn('[ANOMALY]', kind, JSON.stringify(e)); } catch (x) { }
+    }
+  } catch (x) { }
+}
+
+function diagReport() {
+  let nick = '';
+  try { nick = localStorage.getItem('byb.nick') || ''; } catch (e) { }
+  return {
+    build: DIAG.build,
+    at: new Date().toISOString(),
+    screen: (window.innerWidth || 0) + 'x' + (window.innerHeight || 0),
+    dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+    lang: navigator.language || '',
+    ua: String(navigator.userAgent || '').slice(0, 160),
+    url: String(location.href || '').slice(0, 200),
+    nick: nick,
+    state: diagState(),
+    errors: DIAG.err.slice(-14),
+    events: DIAG.ev.slice(-DIAG.max)
+  };
+}
+
 /* ---------------- audio ---------------- */
 let AC = null, SFX_MUTED = false, MASTER = null;
 function ac() {
@@ -7500,6 +7679,7 @@ function pstatOf(p) {
 /* 아웃 하나 — 마운드에 있는 투수의 이닝(IP)도 같이 센다 */
 function addOut() {
   G.outs++;
+  diag('out', { outs: G.outs });
   if (G.pitcher && !G.over) pstatOf(G.pitcher).outs = (pstatOf(G.pitcher).outs || 0) + 1;
 }
 
@@ -8860,6 +9040,7 @@ function startHalf(first) {
   G.halfBase = G.sc[G.off];
   G.halfClosed = false;
   G.halfHits = 0;
+  diag('half', { inn: G.inning, top: G.top ? 1 : 0, off: G.off, sc: G.sc.A + ':' + G.sc.B, bat: batterOf('A').n, pit: G.pitcher ? G.pitcher.n : '' });
   G.phase = 'ready';
   G.view = 'bat';
   G.pitch = null;
@@ -9096,6 +9277,10 @@ function releasePitch(x1, h1, type, spec) {
   attachSpot(G.pitch);                 // 원작 스윙 스팟·피치 로케이터용 예상 지점
   G.phase = 'pitch';
   ps.pitches++;
+  diag('pitch', {
+    pt: type, x: r2(x1), h: r2(h1), dur: r2(dur), sp: spec || '', wild: wild ? (wildKind || 1) : 0,
+    inZone: !!G.pitch.inZone, cnt: G.balls + '-' + G.strikes, bat: batterOf(G.off).n, cpu: G.off === 'B'
+  });
   maybeSqueezeStart();
 
   if (spec === 'LAUGH') setTimeout(() => { if (!G.over) beep('laugh'); }, 220);
@@ -9173,6 +9358,7 @@ function playerPitchAt(px, py) {
   const err = controlErr(pit, ps, type);
   const x1 = clamp(z.x + rnd(-1, 1) * err, -1.75, 1.75);
   const h1 = clamp(z.h + rnd(-1, 1) * err, 0.5, 4.5);
+  diag('aim', { t: type, tx: r2(z.x), th: r2(z.h), x: r2(x1), h: r2(h1), err: r2(err) });
   let spec = null;
   if (G.armSpec && G.pspec.A && G.pspec.A.indexOf(G.armSpec) >= 0) {
     spec = G.armSpec;
@@ -9529,6 +9715,7 @@ function playerSwing() {
   const swK = (batStyleOf(bat).swingDur || 1);
   const tau = p.t - p.dur + (swK - 1) * 0.055;
   markTiming(tau);
+  diag('swing', { who: 'A', bat: bat.n, tau: r2(tau), t: r2(p.t), dur: r2(p.dur), st: G.swingType, x: r2(p.x), h: r2(p.h) });
   const dxx = Math.abs(p.x - 0.12) / ZONE_X;
   const dhh = Math.abs(p.h - 2.4) / ((ZONE_H1 - ZONE_H0) / 2);
   /* 스윙 타입별 정타 폭: 파워는 짧고 날카롭게, 그라운더는 넓게.
@@ -9604,6 +9791,7 @@ function cpuSwingResolve() {
   q += spPen2 * spw2;
   q = q * dc.batMul + dc.batQ;         // 난이도: 쉬움은 범타·헛스윙, 어려움은 정타
   q = clamp(q, 0, 0.90);
+  diag('swing', { who: 'B', bat: b.n, tau: r2(tau), t: r2(p.t), dur: r2(p.dur), q: r2(q), cnt: G.balls + '-' + G.strikes });
   resolveContact(q, tau, 'B', b);
 }
 
@@ -9758,6 +9946,10 @@ function resolveContact(q, tau, who, bat) {
 
   const aluHit = !!(who === 'A' && G.alu && !pw);
   if (aluHit) { G.alu = false; }
+  diag('hit', {
+    who: who, bat: bat.n, st: st, sp: Math.round(speed), ang: r2(Math.max(ang, -2)), dir: r2(dir),
+    q: r2(q), tau: r2(tau), pw: pw ? pw.kind : '', alu: aluHit ? 1 : 0
+  });
   beep(pw ? (pw.kind === 'ALU' ? 'alu' : pw.kind === 'SCREAM' ? 'scream' : pw.kind === 'UNDER' ? 'thud' : 'boing') : (aluHit ? 'alu' : 'hit'), q);
   G.pendingHit = {
     speed: speed, ang: Math.max(ang, -2), dir: dir, batter: bat, who: who, swing: st,
@@ -9842,6 +10034,7 @@ function foulBall(who, st, tau, why) {
     return;
   }
   banner(foulBig, foulSmall);
+  diag('foul', { who: who, st: swing, why: why || '', tw: tw ? tw.w : '', s: G.strikes, tau: r2(tau) });
   if (G.strikes < 2) G.strikes++;
   updateHud();
   if (who === 'A' && G.steal && !G.steal.done) { G.steal.after.push(() => nextPitch(0.8)); return; }
@@ -9944,6 +10137,10 @@ function wildAdvance(kind) {
 function ballOrStrike() {
   const p = G.pitch;
   if (G.prac) { pracTake(p); return; }
+  diag('pitchRes', {
+    wild: p.wild ? (p.wildKind || 1) : 0, inZone: !!p.inZone, pt: p.type,
+    x: r2(p.x1), h: r2(p.h1), cnt: G.balls + '-' + G.strikes, bat: batterOf(G.off).n
+  });
   if (p.wild) {
     if (G.balls >= 3) {                       // 지친 투수의 볼넷
       G.balls = 4;
@@ -10253,6 +10450,7 @@ function gameOver() {
   const bb = $('#banner');
   if (bb) bb.className = 'banner';
   const win = G.sc.A > G.sc.B, tie = G.sc.A === G.sc.B;
+  diag('gameOver', { sc: G.sc.A + ':' + G.sc.B, win: win ? 1 : 0, tie: tie ? 1 : 0, inn: G.inning });
   saveRecord(win, tie);
   readRecord();
   startCelebration(win, tie);
@@ -10610,6 +10808,12 @@ function startPlay(hit) {
 
   let type = 'single';
   if (pred.over) type = 'hr';
+  diag('playStart', {
+    bat: hit.batter.n, who: hit.who, swing: hit.swing || '',
+    sp: Math.round(hit.speed), ang: r2(hit.ang), dir: r2(hit.dir),
+    over: !!pred.over, wall: !!pred.wall, land: [r1(pred.land.x), r1(pred.land.z)], tLand: r2(pred.tLand),
+    chaser: best ? (best.p.n + '/' + best.p.pos) : '', ground: grounder ? 1 : 0, dist: r1(dist)
+  });
   /* 땅볼: 공을 만나는 시간 + 자세 잡기 + 1루 송구가 타자보다 빠르면 땅볼 아웃,
      늦으면 내야 안타다 (플레이 결과와 판정이 같은 시간으로 결정된다) */
   let groundOut = false;
@@ -10684,7 +10888,7 @@ function startPlay(hit) {
     }
     P.runners.push({
       id: r.id, p: r.p, team: hit.who, from: base, base: base, target: sqr ? 4 : Math.min(4, base + adv),
-      u: startU, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 1.3 : legTime(r.p, base, base + 1)), run: 0,
+      u: startU, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 0.62 : legTime(r.p, base, base + 1)), run: 0,
       done: sqr ? false : adv === 0, scored: false, out: false, isBatter: false, wait: 0,
       maxU: (type === 'flyout' && !sqr) ? 0.5 : undefined,
       /* 타구가 허락한 진루 — 이보다 더 달리면 "추가 진루"로 보고 송구·태그 판정을 연다 */
@@ -10697,7 +10901,7 @@ function startPlay(hit) {
   const batTarget = type === 'hr' ? 4 : type === 'triple' ? 3 : type === 'double' ? 2 : 1;
   P.runners.push({
     id: 'B' + Math.random(), p: hit.batter, team: hit.who, from: 0, base: 0, target: batTarget,
-    u: 0, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 1.3 : legTime(hit.batter, 0, 1) * 0.955), run: 0,
+    u: 0, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 0.62 : legTime(hit.batter, 0, 1) * 0.955), run: 0,
     /* 스윙-투-런: 큰 스윙(POWER)은 배트를 버리고 늦게 출발, 번트는 곧바로 */
     done: false, scored: false, out: false, isBatter: true, baseAdv: batTarget,
     wait: 0.10 + (hit.swing === 'POWER' ? 0.09 : hit.swing === 'BUNT' ? -0.05 : 0)
@@ -10974,6 +11178,14 @@ function pickThrowTarget() {
   }
   if (opts.length) {
     opts.sort((a, b) => (b.lead - a.lead) || (a.eta - b.eta));
+    /* 긴 송구는 중계수를 거친다 — 외야 깊은 곳(110ft 초과)에서 홈·3루로 한 번에 던지지 않고
+       중계수에게 먼저 보내 다음 베이스를 잇게 한다 (원작 수비 장면처럼 두 번에 나눈다). */
+    const b0 = opts[0].base;
+    if ((b0 === 4 || b0 === 3) && P.cutF && !P.cutDone && P.cutBase === b0) {
+      const tg0 = baseTarget(b0);
+      const dd0 = Math.hypot(ch.x - tg0.x, ch.z - tg0.z);
+      if (dd0 > 110) return { base: b0, cut: true };
+    }
     return { base: opts[0].base };
   }
   /* ②b 아슬아슬한 승부: 아웃은 어려워도 주자가 달리고 있으면 던진다 (6-3 송구) */
@@ -11003,8 +11215,11 @@ function pickThrowTarget() {
     if (tu && !recentThrowTo(tu.target)) return { base: tu.target };
   }
   /* ③ 주자가 아직 달리고 있으면 중계수에게 — 공이 외야에 있을 때만
-     (포수가 홈에서 받은 공을 다시 홈으로 던지는 헛장면 방지 · 지시 27) */
-  if (P.cutF && !P.cutDone && P.type !== 'ground' && !allSettled() && throwerIsDeep(P.cutBase || 2)) {
+     (포수가 홈에서 받은 공을 다시 홈으로 던지는 헛장면 방지 · 지시 27)
+     중계는 '앞으로 나아가는 주자'가 있을 때만 한다 — 플라이 아웃 뒤 귀루하는 주자만 있으면
+     중계수에게 던져 봐야 아무 의미가 없고, 수비가 허공에 공을 보내는 장면만 된다. */
+  const advancing = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.05);
+  if (advancing && P.cutF && !P.cutDone && P.type !== 'ground' && !allSettled() && throwerIsDeep(P.cutBase || 2)) {
     return { base: P.cutBase || 2, cut: true };
   }
   return { base: 0 };
@@ -11501,6 +11716,11 @@ function updatePlay(dt) {  if (!P.active) return;
           FSCENE.ball = null;
           spawnDust(ball.x, ball.z, 10);
           FSCENE.flash = RM ? 0.25 : 1;
+          /* 홈런 뒤 루타는 짧게 — 주자가 네 베이스를 도는 데 5초 넘게 걸리면
+             화면이 멈춘 것처럼 보인다. 짧게 돌고 바로 다음 타자로 넘긴다. */
+          for (const r of P.runners) if (!r.out) r.legDur = Math.min(r.legDur || 0.8, 0.55);
+          P.closePlay = false;                       // 홈런에는 INSTANT REPLAY 를 띄우지 않는다
+          P.endAt = Math.min(P.endAt || 1e9, P.t + 2.2);
         }
       } else if (ball.h < wallH) {
         /* 맞은 공은 수평·수직 모두 반사되고, 펜스면 위로 되돌아온다 */
@@ -11600,6 +11820,7 @@ function updatePlay(dt) {  if (!P.active) return;
         P.phase = 'caught';
         P.catchAt = P.t;
         P.holder = P.chaser;                          // 공은 이 야수의 글러브에 (태그 접촉 판정)
+        diag('catch', { f: P.chaser.p.n, pos: P.chaser.p.pos, pt: r2(P.t), fly: 1, dive: P.dive ? 1 : 0, x: r1(ball.x), z: r1(ball.z) });
         P.defReactAt = P.t + 0.55;                    // 포구 직후 잠깐 뒤부터 추가 진루를 본다
         P.catchSpot = { x: ball.x, z: ball.z };       // 잡은 자리 — 희생플라이(깊은 플라이) 판단용
         FSCENE.ball = null;
@@ -11789,6 +12010,7 @@ function updatePlay(dt) {  if (!P.active) return;
         P.picked = true;
         P.phase = 'caught';          // 공은 글러브에 — 화면에 떠 있던 공은 사라진다
         P.holder = ch;               // 공을 쥔 야수 (태그 접촉 판정 · 지시 27)
+        diag('catch', { f: ch.p.n, pos: ch.p.pos, pt: r2(P.t), fly: 0, x: r1(ball.x), z: r1(ball.z) });
         P.defReactAt = P.t + 0.45;   // 자동 송구(병살 판단)가 먼저 끝난 뒤 추가 진루를 본다
         FSCENE.ball = null;
         spawnDust(ball.x, ball.z, 5);
@@ -11837,6 +12059,8 @@ function updatePlay(dt) {  if (!P.active) return;
   // ---- 주자 이동 ----
   for (const r of P.runners) {
     if (r.out || r.done) continue;
+    /* 홈런: 어떤 조작이 있었어도 주자는 홈까지 달린다 (멈춤·귀루 무시) */
+    if (P.type === 'hr') { r.dir = 1; r.maxU = undefined; r.target = 4; }
     if (r.wait > 0) { r.wait -= dt; continue; }
     /* 베이스에 붙어 태그업을 기다리는 주자: 시간이 다 되면 그 자리에 멈추거나, 깊은 플라이면 다음 베이스로 달린다 */
     if (r.tagging && r.maxU === 0 && r.u <= 0.001) {
@@ -11863,6 +12087,28 @@ function updatePlay(dt) {  if (!P.active) return;
     r.u += (r.dir >= 0 ? 1 : -1) * dt / r.legDur;
     r.run = (r.run + dt * 2.6) % 1;
     if (r.dir >= 0 && r.u >= 1) {
+      /* 베이스에 닿는 순간, 그 베이스에 공을 쥔 야수가 서 있으면 태그 아웃이다.
+         (포수가 홈에서 공을 들고 기다리는데 주자가 그대로 들어와 계속 돌던 문제 · 지시 30)
+         안타로 허락된 진루·포스가 아닌 경우에도, 공이 이미 그 베이스에 있으면 승부는 끝난 것이다. */
+      const arriveBase = Math.min(4, r.from + 1);
+      const holderF = P.holder;
+      if (holderF && !P.throw && !r.tagPending && r.dir > 0 &&
+          (arriveBase === 4 || throwCanOut(r, arriveBase))) {
+        const bt = baseTarget(arriveBase);
+        if (Math.hypot(holderF.x - bt.x, holderF.z - bt.z) < 8.5) {
+          r.u = 0; r.from += 1; r.base = r.from;
+          r.out = true; r.done = true; r.scored = false;
+          addOut(); P.outsOnPlay++;
+          const rp = runnerPos(r);
+          G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
+          spawnDust(rp.x, rp.z, 8);
+          P.closePlay = true;
+          banner('태그 아웃!', holderF.p.n + ' ' + baseName(arriveBase) + '에서 기다렸다');
+          beep('out'); updateHud();
+          if (G.outs >= 3) { P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 0.9); }
+          continue;
+        }
+      }
       r.u = 0; r.from += 1; r.base = r.from;
       if (r.from >= 4) { r.done = true; r.scored = true; r.scoreT = P.t; r.base = 4; continue; }
       if (r.from >= r.target) { r.done = true; continue; }
@@ -11912,6 +12158,28 @@ function updatePlay(dt) {  if (!P.active) return;
 
   tagContactOut();
 
+  /* ---- QA: 이상 현상 감지 ([ANOMALY]) ----
+     · adv    : 주자가 실제로 달리는데 공을 쥔 야수가 1.5초 넘게 송구하지 않음
+     · relay  : 중계수가 공을 받고 1초 넘게 멈춰 있음
+     · long   : 한 플레이가 9초를 넘김 */
+  if (P.active && P.t > 0.5) {
+    const adv = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.06);
+    if (adv.length && !P.throw && P.holder && !P.holdDone) {
+      P.holdSince = P.holdSince || P.t;
+      if (P.t - P.holdSince > 1.5) {
+        diagAnomaly('hold', { holder: P.holder.p.pos, n: adv.length, to: adv[0] ? adv[0].target : 0, cutDone: !!P.cutDone });
+        P.holdSince = P.t;                      // 한 번 찍고 1.5초 뒤 다시 본다
+      }
+    } else P.holdSince = 0;
+    if (P.cutHoldAt) {
+      if (P.t - P.cutHoldAt > 1.0) {
+        diagAnomaly('relayDelay', { f: P.holder ? P.holder.p.pos : '', adv: adv.length });
+        P.cutHoldAt = 0;
+      }
+    }
+    if (P.t > 9) diagAnomaly('longPlay', { type: P.type, adv: adv.length });
+  }
+
   if (P.throw) {
     P.throw.t += dt;
     if (P.throw.t >= P.throw.dur && !P.throw.landed) {      P.throw.landed = true;
@@ -11925,12 +12193,15 @@ function updatePlay(dt) {  if (!P.active) return;
       } else if (P.throw.cut) {
         /* 중계수 포구 — 여기서 다시 한 번 판단한다 */
         P.cutDone = true;
+        P.cutJustCaught = true;          // 중계수는 잡자마자 다음 베이스로 던진다
+        P.cutHoldAt = P.t;               // QA: 중계 뒤 지연 감지용
         P.throw.cut.pose = 'catch';
         P.throw.cut.spd = 0;
+        P.throw.cut.chase = false; P.throw.cut.tx = P.throw.cut.x; P.throw.cut.tz = P.throw.cut.z;
         P.holder = P.throw.cut;          // 중계수가 공을 쥔다 — 지나가는 주자를 태그할 수 있다
         beep('mitt');
         if (P.throw.cut.p) banner('중계 플레이', P.throw.cut.p.n + ' 공을 받았다');
-        P.nextAt = P.t + 0.28;
+        P.nextAt = P.t + 0.20;
       } else {
         beep('mitt');
         /* 베이스로 달려든 야수가 공을 받는다 — 받는 장면이 화면에 남는다 */
@@ -11952,7 +12223,9 @@ function updatePlay(dt) {  if (!P.active) return;
       const wasDp = !!P.dpOut;
       P.throw = null;
       P.dpOut = false;
-      P.defReactAt = P.t + 0.26;      // 송구 뒤 주자가 더 달리면 다시 판단
+      /* 중계수가 방금 공을 받았다면 곷바로 다음 베이스를 본다 (멈칫하지 않게) */
+      P.defReactAt = P.t + (P.cutJustCaught ? 0.04 : 0.26);
+      P.cutJustCaught = false;
       FSCENE.ball = null;
       if (G.outs >= 3) { P.endAt = P.t + 0.8; }
       else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.75; }
@@ -12008,17 +12281,30 @@ function updatePlay(dt) {  if (!P.active) return;
   if (G.off === 'A' && P.active && (P.phase === 'caught' || (P.throwCount || 0) > 0) && !P.throw && !P.endAt && !P.holdDone && P.t >= (P.defReactAt || 0)) {
     const live = P.runners.some(r => !r.out && !r.done && r.u > 0.06 &&
       ((r.dir > 0 && r.target > r.from) || (r.dir < 0 && r.from >= 1)));
+    const liveFwd = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.05);
     const tagWait = P.runners.some(r => r.tagPending && !r.out);
     if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
     else if (live) {
       const lb = pickLiveThrowTarget();
       if (lb) { P.holdEnd = false; startThrow(lb, true); }
-      else P.defReactAt = P.t + 0.30;      // 아직 아니면 조금 뒤 다시 본다
+      else if (liveFwd) {
+        /* 아웃은 어려워도 주자가 달리는 베이스로는 반드시 던진다 (지시: 주자가 뛰는데 송구를 안 하던 문제)
+           — 빈 베이스로 허공 송구하지 않도록, 주자가 실제로 향하는 베이스만 골른다. */
+        const fb = bestDefenceBase();
+        const aimed = fb && P.runners.some(r => !r.out && !r.done &&
+          (((r.dir > 0 ? r.target : r.from) === fb)));
+        if (aimed && !recentThrowTo(fb, 1.0) && !throwerTooClose(fb)) {
+          P.holdEnd = false;
+          startThrow(fb, true);
+        } else P.defReactAt = P.t + 0.35;
+      } else P.defReactAt = P.t + 0.40;          // 귀루 중 — 마무리 판단
     }
   }
 
   /* 덜 것이 없으면 공을 든 채 주자가 베이스에 닿기를 기다린다 (허공 송구 없음) */
   if (P.holdEnd && !P.throw && !P.endAt && allSettled()) P.endAt = P.t + 0.65;
+  /* 어떤 경우에도 플레이가 늘어지지 않게 한다 (공을 쥔 채 주자가 계속 도는 장면 방지) */
+  if (P.active && !P.endAt && P.t > 11) P.endAt = P.t + 0.6;
 
   if (P.afterCatch && !P.throw && !P.holdDone && P.t >= P.allowThrowAt && !allSettled() && !DBG.hold) {
     /* 플라이 아웃 뒤: 귀루 실패를 노리거나, 태그업 뒤 달리는 주자(홈 포함)에게 송구 패드를 띄운다.
@@ -12135,6 +12421,7 @@ function assignCoverForThrow(base, thrower) {
   if (!best) return null;
   if (bd < 4.2) { P.coverTag = { f: best, base: base, still: true }; return best; }
   best.chase = true; best.cover = true; best.role = 'coverT';
+  diag('cover', { base: base, f: best.p.n + '/' + best.p.pos, d: r1(bd) });
   best.tx = tgt.x + (base === 4 ? 2.4 : 3.2) * side;
   best.tz = tgt.z - 2.6;
   best.moveAt = Math.min(best.moveAt || P.t, P.t + 0.06);
@@ -12175,6 +12462,17 @@ function chooseThrowBase() {
   return bestDefenceBase();
 }
 
+/* 공을 쥔 야수가 그 자리에서 t초 뒤에 어느 위치에 있을지 (중계수에게 공을 정확히 보내기 위해) */
+function fielderPosAt(f, t) {
+  if (!f) return null;
+  const dx = (f.tx === undefined ? f.x : f.tx) - f.x;
+  const dz = (f.tz === undefined ? f.z : f.tz) - f.z;
+  const L = Math.hypot(dx, dz);
+  if (!L || !f.chase) return { x: f.x, z: f.z };
+  const step = Math.min(L, (f.spd && f.spd > 1 ? f.spd : 8) * Math.max(0, t));
+  return { x: f.x + (dx / L) * step, z: f.z + (dz / L) * step };
+}
+
 function startThrow(base, forced) {
   if (P.throw) return;
   /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
@@ -12183,8 +12481,10 @@ function startThrow(base, forced) {
      전에는 실책 뒤 자동 송구가 같은 베이스로 계속 던지며 플레이가 늘어졌다. */
   if (base && recentThrowTo(base) && !P.quickThrow) {
     const alt = pickThrowTarget();
-    if (!alt.base || alt.base === base) { P.holdEnd = true; return; }
-    base = alt.cut ? null : alt.base;
+    /* 주자가 아직 달리고 있으면 같은 베이스라도 다시 던지는 게 맞다 (공회전 방지는 1초만) */
+    const liveRun = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === base && r.u > 0.04);
+    if (!alt.base && !liveRun) { P.holdEnd = true; return; }
+    if (alt.base && alt.base !== base) base = alt.cut ? null : alt.base;
   }
   P.backup = null; P.loose = null;
   let cutTo = null;
@@ -12206,7 +12506,18 @@ function startThrow(base, forced) {
   showThrowPad(false);
   P.holdDone = false;
   P.holder = null;                    // 공이 손을 떠난다
-  const tgt = cutTo ? { x: cutTo.x, z: cutTo.z } : baseTarget(base);
+  P.cutHoldAt = 0;                    // 중계 지연 감지 초기화
+  /* 중계수에게 던질 때는 그가 달려가는 중이면 도착 시간만큼 앞선 자리를 향해 던진다.
+     (전에는 던지는 순간의 자리에 보내서, 공이 중계수 뒤 빈 잔디에 떨어지거나
+      중계수가 공을 지나쳐 달려가는 장면이 생겼다) */
+  let cutAim = null;
+  if (cutTo) {
+    const d0 = Math.hypot(ch.x - cutTo.x, ch.z - cutTo.z);
+    const arm0 = (70 + ((ch.p && ch.p.fld) || 3) * 3.6) * defDiff().arm;
+    const eta0 = clamp(d0 / arm0, 0.40, 2.3) + throwWind(d0);
+    cutAim = fielderPosAt(cutTo, eta0 + 0.05) || { x: cutTo.x, z: cutTo.z };
+  }
+  const tgt = cutAim || baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
   const arm = (70 + ch.p.fld * 3.6) * defDiff().arm;
   // the fielder gathers the ball, then the throw flies: 90 ft ≈ 1.5s, 150 ft ≈ 2.3s
@@ -12267,6 +12578,11 @@ function startThrow(base, forced) {
   } : null;
   /* 아슬아슬한 승부(0.3초 이내)는 원작처럼 담장 전광판 리플레이로 다시 보여 준다 */
   if (P.verdict && (Math.abs(margin) < 0.30 || base === 4)) P.closePlay = true;
+  diag('throw', {
+    f: ch.p.n + '/' + ch.p.pos, base: base, cut: cutTo ? 1 : 0, dur: r2(dur),
+    eta: c ? r2(c.eta) : null, out: P.verdict ? (P.verdict.out ? 1 : 0) : null,
+    forced: c ? (c.forced ? 1 : 0) : null, over: over ? 1 : 0, n: P.throwCount || 0
+  });
   if (DEBUG) (window.__throws = window.__throws || []).push({
     t: +P.t.toFixed(2), type: P.type, base: base, dur: +dur.toFixed(2),
     eta: c ? +c.eta.toFixed(2) : null, forced: c ? c.forced : null,
@@ -12281,12 +12597,20 @@ function resolveVerdict() {
   if (!v || v.done) return;
   v.done = true;
   const r = v.runner;
+  diag('verdict', {
+    out: v.out ? 1 : 0, base: v.base, forced: v.forced ? 1 : 0, runner: r.p.n,
+    from: r.from, tgt: r.target, u: r2(r.u), margin: r2(v.margin)
+  });
   /* 태그 아웃은 야수가 주자와 실제로 닿아야 한다.
      공이 먼저 도착했어도 주자가 베이스에서 멀면(3ft 초과) 그 자리에서 아웃을 선언하지 않고,
      야수가 베이스에서 기다렸다가 주자가 닿는 순간 태그한다. */
-  if (v.out && !v.forced && v.base >= 1 && v.base <= 4 && !r.done) {
+  if (v.out && v.base >= 1 && v.base <= 4 && !r.done) {
     const left = (1 - clamp(r.u, 0, 1)) * 88;      // 베이스까지 남은 거리(ft)
-    if (left > 3.2) {
+    const etaLeft = etaTo(r, v.base);
+    /* 주자가 그 베이스에 가까이 오지도 않은 채(1초 이상 남았거나 앞 베이스를 아직 지나지 않은 경우)
+       아웃을 선언하지 않는다. 공은 먼저 왔어도 주자는 아직 그 베이스에 없으므로, 기다렸다가 태그한다. */
+    const far = (r.from + 1 !== v.base) || (etaLeft !== null && etaLeft > 0.95);
+    if (!v.forced ? left > 3.2 : far) {
       r.tagPending = { base: v.base, at: P.t, who: (P.throw && P.throw.who) || '' };
       P.closePlay = true;                       // 태그 장면은 리플레이로 다시 보여 준다
       banner('태그 대기', baseName(v.base) + '에서 주자를 기다린다');
@@ -12381,12 +12705,19 @@ function endPlay() {
     }
     runs++;
   }
+  /* 홈런: 공이 담장을 넘으면 주자 전원 득점이 확정이다 (루타를 짧게 돌려도 점수는 그대로) */
+  if (P.type === 'hr') {
+    let hrRuns = 0;
+    for (const r of P.runners) if (!r.out) hrRuns++;
+    if (hrRuns > runs) runs = hrRuns;
+  }
   if (runs) {
     const pd = pstatOf(G.pitcher);
     pd.r = (pd.r || 0) + runs;                 // 투수 기록: 자책 실점
     const before = G.sc[other(who)] - G.sc[who];
     G.sc[who] += runs;
     const after = G.sc[who] - G.sc[other(who)];
+    diag('runs', { who: who, n: runs, sc: G.sc.A + ':' + G.sc.B });
     banner(runs + '점!', '한꺼번에 들어왔습니다');
     beep('cheer');
     if (before > 0 && after > 0 && after <= runs) say(who === 'A' ? '써니' : '구치', '역전입니다! ' + teamOf(who).name + '가 경기를 뒤집었어요!', who === 'A' ? '' : 'warn');
@@ -12424,6 +12755,7 @@ function endPlay() {
   }
   G.runners = nr;
 
+  diag('playEnd', { type: P.type, who: P.hit.who, runs: runs, outs: G.outs, sc: G.sc.A + ':' + G.sc.B, close: P.closePlay ? 1 : 0 });
   updateHud();
   /* 끝내기: 마지막 이닝 말(연장 포함)에 홈 팀이 앞서는 점수가 들어오면
      3아웃 여부와 상관없이 그 즉시 경기를 끝낸다 (득점은 이미 3아웃 이전 득점만 집계됨) */
@@ -12541,6 +12873,16 @@ function maybeSqueezeStart() {
 
 function runCommand(cmd) {
   if (!P.active || G.off !== 'A') return;
+  /* 홈런은 주루 조작을 받지 않는다 — 멈춤·귀루를 누르면 트롯하던 주자가 서 버려
+     득점과 타석 종료가 안 되고 경기가 멈췄다. 홈런 주자는 무조건 홈까지 달린다. */
+  if (P.type === 'hr' || P.phase === 'trot') {
+    banner('홈런!', '주자는 그대로 홈까지 달립니다');
+    for (const r of P.runners) {
+      if (r.out) continue;
+      r.dir = 1; r.maxU = undefined; r.target = 4; r.done = false;
+    }
+    return;
+  }
   const one = selectedPlayRunner();
   const list = one ? [one] : P.runners;
   const who = one ? one.p.n : '';
@@ -12586,6 +12928,7 @@ function runCommand(cmd) {
     banner(one ? (moved ? who + ' 귀루' : who + '는 귀루 불가') : '귀루', moved || !one ? '베이스로 복귀' : '타자 주자는 1루로만');
     if (P.afterCatch && !P.throw) { P.afterCatch = false; P.allowThrowAt = P.t + 0.2; }
   }
+  diag('cmd', { c: cmd, r: one ? one.p.n : 'all' });
   paintRunnerSel();
   updateHud();
 }
@@ -12600,6 +12943,8 @@ function frame(ts) {
   last = ts;
   dt = Math.min(dt, 0.048) * (G.speed || 1);
   if (G.paused) dt = 0;                 // TIME OUT: 판을 그대로 멈춘다
+  /* 판이 살아 있는데 상태가 어긋나면 되돌린다 — 플레이가 중간에 멈춰 서는 것을 막는 안전장치 */
+  if (P.active && G.phase !== 'play' && !G.over) G.phase = 'play';
   G.clock += dt;
 
   if (G.viewFade > 0) G.viewFade = Math.max(0, G.viewFade - dt * 3.2);
@@ -12920,6 +13265,8 @@ function onCanvasTap(e) {
 window.addEventListener('pointerdown', unlockAudio, { once: true });
 window.addEventListener('keydown', unlockAudio, { once: true });
 window.addEventListener('keydown', e => {
+  /* 신고 창이 열려 있으면 Esc는 그 창만 닫는다 (입력 중이어도) */
+  if (e.key === 'Escape' && UIHOOK.closeBug && UIHOOK.closeBug()) return;
   /* 입력창(로그인·채팅·공지 등)에서는 게임 단축키를 가로채지 않는다 —
      스페이스·엔터 preventDefault 때문에 띄어쓰기 입력과 엔터 전송이 막혔다 */
   const tg = e.target;
@@ -12927,7 +13274,7 @@ window.addEventListener('keydown', e => {
   const onBtn = !!(e.target && e.target.closest && e.target.closest('button'));
   if (G.paused) {
     /* TIME OUT: Esc만 닫고, 스페이스·엔터로 투구·스윙이 나가지 않게 막는다 */
-    if (e.key === 'Escape') closeTimeout();
+    if (e.key === 'Escape') { if (!(UIHOOK.closeBug && UIHOOK.closeBug())) closeTimeout(); }
     return;
   }
   if (e.code === 'Space' || e.code === 'Enter') {
@@ -13207,7 +13554,7 @@ function bindUI() {
 setInterval(() => {
   const pad = $('#runPad');
   if (!pad) return;
-  const show = P.active && G.off === 'A' && (P.phase === 'rolling' || P.phase === 'caught' || P.phase === 'thrown' || P.phase === 'trot' || !!P.throw || P.type === 'flyout');
+  const show = P.active && G.off === 'A' && P.type !== 'hr' && P.phase !== 'trot' && (P.phase === 'rolling' || P.phase === 'caught' || P.phase === 'thrown' || !!P.throw || P.type === 'flyout');
   pad.classList.toggle('show', !!show);
   if ((P.active && G.off === 'A') || G.squeezeGo) { buildMini(false); paintRunnerSel(); }
   if (G.phase === 'ready' && G.off === 'B') {
@@ -13303,18 +13650,40 @@ function autoStep() {
           else if (t >= AUTO.next) {
             AUTO.next = 0;
             if (G.pitchType === 'WALK') doWalk();
+            else if (G.runners.length && Math.random() < 0.05) attemptPickoff();
             else {
               const z = zoneDrawRect();
-              const px = z.x + z.w * (0.10 + Math.random() * 0.80);
-              const py = z.y + z.h * (0.10 + Math.random() * 0.80);
+              /* 가끔은 존 끄트머리·바깥으로 던져 볼넷·경계구 상황도 만든다 */
+              const edge = Math.random() < 0.22;
+              const lo = edge ? -0.12 : 0.10, hi = edge ? 1.12 : 0.90;
+              const px = z.x + z.w * (lo + Math.random() * (hi - lo));
+              const py = z.y + z.h * (lo + Math.random() * (hi - lo));
               playerPitchAt(px, py);
             }
           }
         } else AUTO.next = 0;
       } else AUTO.next = 0;
-      /* 송구 패드가 떠 있으면 가장 좋은 베이스로 자동 송구 */
+      /* QA: 타석마다 스윙 타입을 섮어 번트·당겨치기·밀어치기까지 관찰한다 */
+      if (G.phase === 'pitch' && G.off === 'A' && G.pitch && !G.pitch.resolved && AUTO.ref !== G.pitch && Math.random() < 0.28) {
+        G.swingType = pick(['POWER', 'LINE', 'GROUND', 'BUNT']);
+      }
+      /* QA: 주자가 있을 때 가끔 도루·더블스틸을 걸어 본다 */
+      if (G.phase === 'ready' && G.off === 'A' && G.runners.length && !G.steal && !G.stealPlans.length && Math.random() < 0.07) {
+        const cand = G.runners.filter(r => r.base >= 1 && r.base <= 3 && !stealTargetOccupied(r.base + 1, r));
+        if (cand.length) toggleStealTo(cand[rndi(0, cand.length - 1)].base + 1);
+      }
+      /* QA: 달리는 중에 진루·멈춤·귀루를 섮어 태그·혈공·중계 상황을 만든다 */
+      if (P.active && G.off === 'A' && P.t > 0.4 && !AUTO.cmdAt) AUTO.cmdAt = t + 0.9 + Math.random() * 1.4;
+      if (P.active && G.off === 'A' && AUTO.cmdAt && t >= AUTO.cmdAt) {
+        AUTO.cmdAt = 0;
+        const rr = Math.random();
+        runCommand(rr < 0.62 ? 'agg' : rr < 0.84 ? 'hold' : 'back');
+      }
+      if (!P.active) AUTO.cmdAt = 0;
+      /* 송구 패드가 떠 있으면 상황에 가장 알맞은 베이스로 자동 송구 */
       if (P.active && P.holdDone && !P.throw && !DBG.hold) {
-        startThrow(P.throwAutoBase || 1, true);
+        const tb = pickLiveThrowTarget() || bestDefenceBase() || P.holdBase || 1;
+        startThrow(tb, true);
       }
     }
   } catch (e) { }
@@ -13401,6 +13770,8 @@ window.__test = {
     thrown: Object.assign({}, P.thrownBases || {}),
     cover: P.coverTag ? { p: P.coverTag.f.p.pos, base: P.coverTag.base } : null,
     throws: (window.__throws || []).slice(-4),
+    anoms: DIAG.anom.slice(-4),
+    events: DIAG.ev.length,
     tags: P.active ? P.runners.filter(r => r.tagPending).map(r => r.p.n + '@' + baseName(r.tagPending.base)) : []
   }),
   steal: (to) => {
@@ -13580,7 +13951,7 @@ window.__test = {
     masterCta: q('masterCta'), subLine: q('subLine'),
     oppSheet: q('oppSheet'), oppBody: q('oppBody'), oppSub: q('oppSub'), oppTitle: q('oppTitle'),
     oppX: q('oppX'), oppClose: q('oppClose'),
-    bugBtn: q('bugBtn'), toBug: q('toBug'), bugSheet: q('bugSheet'), bugForm: q('bugForm'),
+    bugBtn: q('bugBtn'), toBug: q('toBug'), bugGame: q('bugGame'), bugSheet: q('bugSheet'), bugForm: q('bugForm'),
     bugTtl: q('bugTtl'), bugBody: q('bugBody'), bugCtx: q('bugCtx'), bugMsg: q('bugMsg'),
     bugGo: q('bugGo'), bugX: q('bugX'), bugClose: q('bugClose'), bugSub: q('bugSub'),
     rec: q('recBtn'), admin: q('adminBtn'),
@@ -14349,7 +14720,37 @@ window.__test = {
     parts.push('난이도 ' + ['쉬움', '보통', '어려움'][(typeof G !== 'undefined' ? G.diff : 1) | 0]);
     if (typeof G !== 'undefined') parts.push(G.innings + '이닝');
     parts.push('화면 ' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0));
+    parts.push('로그 ' + DIAG.ev.length + '건' + (DIAG.err.length ? ' · 오류 ' + DIAG.err.length : ''));
     return parts.join(' · ');
+  }
+  /* 신고 창을 열면 판을 멈춰 둔다 — 닫으면 이어서 플레이한다 (TIME OUT과 같은 규칙) */
+  var BUGPAUSE = { on: false };
+  function bugPauseStart() {
+    try {
+      if (!G.started || G.over || G.phase === 'title') return false;
+      if (G.paused) return false;             // 이미 TIME OUT으로 멈춰 있으면 그대로 둔다
+      G.paused = true;
+      $('#stage').classList.add('paused');
+      diag('pause', { by: 'bug' });
+      return true;
+    } catch (e) { return false; }
+  }
+  function bugPauseEnd() {
+    if (!BUGPAUSE.on) return;
+    BUGPAUSE.on = false;
+    try {
+      if (!G.paused) return;
+      G.paused = false;
+      $('#stage').classList.remove('paused');
+      diag('resume', { by: 'bug', phase: G.phase });
+      /* 멈춰 있는 사이 예약된 투구는 재개 뒤에 이어 던진다 */
+      if (G.wantWindup) {
+        G.wantWindup = false;
+        if (G.phase === 'ready' && G.off === 'A' && !G.over) {
+          setTimeout(function () { if (G.phase === 'ready' && !G.paused) beginWindup(); }, 340);
+        }
+      }
+    } catch (e) { }
   }
   function openBug() {
     if (!ui.bugSheet) return;
@@ -14358,11 +14759,20 @@ window.__test = {
     ui.bugTtl.value = '';
     ui.bugBody.value = '';
     setBugKind('bug');
+    BUGPAUSE.on = bugPauseStart();          // 경기 중이면 그 자리에서 판을 멈춘다
     ui.bugCtx.textContent = bugContext();
     ui.bugSub.textContent = (st.user && st.nick) ? (st.nick + ' 님으로 기록됩니다') : '로그인 없이도 접수됩니다';
     ui.bugSheet.classList.add('show');
     setTimeout(function () { if (ui.bugTtl) ui.bugTtl.focus(); }, 90);
   }
+  function closeBug() {
+    if (!ui.bugSheet || !ui.bugSheet.classList.contains('show')) return false;
+    closeSheet(ui.bugSheet);
+    if (ui.bugMsg) { ui.bugMsg.textContent = ''; ui.bugMsg.className = 'bug-msg'; }
+    bugPauseEnd();                          // 멈춰 둔 판을 이어서
+    return true;
+  }
+  UIHOOK.closeBug = closeBug;
   var BUG_KIND = 'bug';
   function setBugKind(k) {
     BUG_KIND = (k === 'suggest') ? 'suggest' : 'bug';
@@ -14382,24 +14792,28 @@ window.__test = {
     if (st.bugBusy) return;
     var ttl = (ui.bugTtl.value || '').trim();
     var body = (ui.bugBody.value || '').trim();
-    if (ttl.length < 2) { ui.bugMsg.className = 'bug-msg'; ui.bugMsg.textContent = '제목을 2자 이상 적어 주세요.'; ui.bugTtl.focus(); return; }
-    if (body.length < 3) { ui.bugMsg.className = 'bug-msg'; ui.bugMsg.textContent = '내용을 조금 더 적어 주세요.'; ui.bugBody.focus(); return; }
+    var inGame = (typeof G !== 'undefined') && G.started && !G.over;
+    if (ttl.length < 2) { ui.bugMsg.className = 'bug-msg'; ui.bugMsg.textContent = '증상을 한 줄로 적어 주세요 (2자 이상).'; ui.bugTtl.focus(); return; }
+    if (body.length < 3 && !inGame) { ui.bugMsg.className = 'bug-msg'; ui.bugMsg.textContent = '내용을 조금 더 적어 주세요.'; ui.bugBody.focus(); return; }
     if (!BYBCloud.configured || !BYBCloud.reportBug) { ui.bugMsg.className = 'bug-msg'; ui.bugMsg.textContent = '지금은 신고 서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.'; return; }
     st.bugBusy = true;
     ui.bugGo.disabled = true;
     ui.bugGo.textContent = '보내는 중…';
+    var rep = null;
+    try { rep = diagReport(); } catch (e) { rep = null; }
     try {
       await BYBCloud.reportBug({
         title: ttl,
-        body: body,
+        body: body || '(게임 중 즉시 신고 · 본문 없음)',
         context: bugContext(),
         nickname: st.nick || '',
         email: (st.user && st.user.email) || '',
         user_id: (st.user && st.user.id) || null,
-        kind: BUG_KIND
+        kind: BUG_KIND,
+        diag: rep
       });
       ui.bugMsg.className = 'bug-msg ok';
-      ui.bugMsg.textContent = '접수됐어요. 알려 주셔서 고맙습니다!';
+      ui.bugMsg.textContent = '접수됐어요' + (rep ? ' · 플레이 로그 ' + rep.events.length + '건도 함께 보냈습니다' : '') + '!';
       ui.bugTtl.value = '';
       ui.bugBody.value = '';
       say('오류 신고 접수 완료');
@@ -15003,10 +15417,22 @@ window.__test = {
           var who = (r.nickname || '').trim() || '익명';
           if (r.email) who += ' · ' + r.email;
           var tag = r.kind === 'suggest' ? '<i class="kind sug">민원</i>' : '<i class="kind">오류</i>';
+          var d = r.diag || null;
+          var nev = (d && d.events && d.events.length) ? d.events.length : 0;
+          var nerr = (d && d.errors && d.errors.length) ? d.errors.length : 0;
+          var blk = '';
+          if (d) {
+            var json = '';
+            try { json = JSON.stringify(d, null, 1); } catch (e) { json = String(d); }
+            blk = '<details class="bug-diag"><summary>🐛 진단 로그 펼치기 · 이벤트 <b>' + nev + '</b>건' +
+              (nerr ? ' · 오류 <b>' + nerr + '</b>건' : '') + ' · 빌드 ' + esc(String(d.build || '?')) + '</summary>' +
+              '<pre>' + esc(json) + '</pre></details>';
+          }
           return '<div class="bug-row"><div class="h"><b>' + tag + esc(r.title || '(제목 없음)') + '</b><span>' + esc(when) + '</span></div>' +
             '<div class="w">' + esc(who) + '</div>' +
             '<p>' + esc(r.body || '') + '</p>' +
             (r.context ? '<div class="w">' + esc(r.context) + '</div>' : '') +
+            blk +
             '</div>';
         }).join('');
       }
@@ -15209,8 +15635,9 @@ window.__test = {
   on(ui.oppClose, 'click', function () { closeSheet(ui.oppSheet); });
   on(ui.bugBtn, 'click', openBug);
   on(ui.toBug, 'click', openBug);
-  on(ui.bugX, 'click', function () { closeSheet(ui.bugSheet); });
-  on(ui.bugClose, 'click', function () { closeSheet(ui.bugSheet); });
+  on(q('bugGame'), 'click', openBug);        // 경기 중 HUD의 🐛 신고
+  on(ui.bugX, 'click', function () { closeBug(); });
+  on(ui.bugClose, 'click', function () { closeBug(); });
   on(ui.bugForm, 'submit', submitBug);
   var bugKindBox = q('bugKind');
   if (bugKindBox) bugKindBox.addEventListener('click', function (e) {

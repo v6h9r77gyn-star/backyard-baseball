@@ -141,7 +141,9 @@
     return data || [];
   }
 
-  /* 오류 신고 / 민원 — 로그인하지 않아도 접수된다(RLS insert 허용). 목록은 관리자만 읽힌다. */
+  /* 오류 신고 / 민원 — 로그인하지 않아도 접수된다(RLS insert 허용). 목록은 관리자만 읽힌다.
+     payload.diag: 신고 시점의 자동 진단 로그(블랙박스). bug_reports.diag(jsonb) 컬럼에 그대로 저장한다.
+     컬럼이 없는 예전 스키마에서도 신고가 유실되지 않도록, 실패하면 context 끝에 JSON 을 붙여 다시 보낸다. */
   async function reportBug(payload) {
     need();
     const row = {
@@ -154,20 +156,35 @@
       screen: (payload && payload.screen) ? String(payload.screen).slice(0, 40) : null,
       kind: (payload && payload.kind === 'suggest') ? 'suggest' : 'bug'
     };
-    const { error } = await sb.from("bug_reports").insert(row);
-    if (error) throw error;
+    const diag = (payload && payload.diag) ? payload.diag : null;
+    if (diag) row.diag = diag;
+    let res = await sb.from("bug_reports").insert(row);
+    if (res.error && diag && /diag|column|schema/i.test(res.error.message || "")) {
+      delete row.diag;
+      row.context = (row.context + ' · diag=' + JSON.stringify(diag)).slice(0, 60000);
+      res = await sb.from("bug_reports").insert(row);
+    }
+    if (res.error) throw res.error;
     return true;
   }
 
   async function bugReports(limit) {
     need();
-    const { data, error } = await sb
+    let res = await sb
       .from("bug_reports")
-      .select("id, kind, title, body, context, nickname, email, created_at")
+      .select("id, kind, title, body, context, nickname, email, created_at, diag")
       .order("created_at", { ascending: false })
       .limit(limit || 50);
-    if (error) throw error;
-    return data || [];
+    /* diag 컬럼이 없는 예전 스키마면 컬럼 없이 다시 읽는다 */
+    if (res.error && /diag/i.test(res.error.message || "")) {
+      res = await sb
+        .from("bug_reports")
+        .select("id, kind, title, body, context, nickname, email, created_at")
+        .order("created_at", { ascending: false })
+        .limit(limit || 50);
+    }
+    if (res.error) throw res.error;
+    return res.data || [];
   }
 
   /* 채팅·선물 대상 고르기용 회원 목록 (닉네임 + user_id 만, 로그인 사용자만 볼 수 있다) */

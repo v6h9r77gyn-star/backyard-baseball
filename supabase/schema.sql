@@ -281,3 +281,10 @@ create policy "byb gift claim insert" on public.gift_claims
 grant select, insert, delete on public.gifts to authenticated;
 grant select, insert on public.gift_claims to authenticated;
 grant usage on sequence public.gifts_id_seq to authenticated;
+
+-- ─────────────────────────────────────────────────────────────
+-- 8. 오류 신고 자동 진단 로그 (2026-12-09 추가)
+-- ─────────────────────────────────────────────────────────────
+alter table public.bug_reports add column if not exists diag jsonb;
+comment on column public.bug_reports.diag is '신고 시점 자동 진단 로그(블랙박스): build, screen, state, events[], errors[]';
+-- 표 단위 insert 권한이 이미 있어 anon 도 diag 를 함께 넣을 수 있다.
