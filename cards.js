@@ -252,7 +252,47 @@
      3. 보관함 상태 (보유 수량 · 팩 · 라인업)
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
-  var state = { owned: {}, packs: 0, lineup: null, signedIn: false, admin: false };
+  /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, hard: 0 }, packSel: '', lineup: null, signedIn: false, admin: false };
+
+  /* ---------- 난이도별 보상 카드팩 3종 ---------- */
+  var PACKS = {
+    bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈 카드만' },
+    silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
+    hard: { id: 'hard', nm: '하드 팩', tag: '하드', grades: [['S', 0.55], ['B', 0.45]], note: '실버 55%' }
+  };
+  var PACK_ORDER = ['bronze', 'silver', 'hard'];
+  function syncPacks() {
+    state.packs = (state.packsBy.bronze | 0) + (state.packsBy.silver | 0) + (state.packsBy.hard | 0);
+  }
+  function normPacks(raw) {
+    var out = { bronze: 0, silver: 0, hard: 0 };
+    if (raw && typeof raw === 'object') {
+      PACK_ORDER.forEach(function (t) { out[t] = Math.max(0, Math.round(+raw[t] || 0)); });
+    }
+    return out;
+  }
+  function addPack(type, n) {
+    var t = PACKS[type] ? type : 'silver';
+    state.packsBy[t] = Math.max(0, (state.packsBy[t] | 0) + (n === undefined ? 1 : n));
+    syncPacks();
+    return t;
+  }
+  function currentPackType() {
+    if (state.packSel && PACKS[state.packSel] && (state.packsBy[state.packSel] | 0) > 0) return state.packSel;
+    for (var i = 0; i < PACK_ORDER.length; i++) if ((state.packsBy[PACK_ORDER[i]] | 0) > 0) return PACK_ORDER[i];
+    return state.packSel && PACKS[state.packSel] ? state.packSel : 'silver';
+  }
+  function difficultyPack(diff) { return diff === 0 ? 'bronze' : (diff === 1 ? 'silver' : 'hard'); }
+
+  /* ---------- 카드 평균 능력치(OVR) ---------- */
+  function ovrOf(c) {
+    if (!c) return 0;
+    return c.kind === 'pit'
+      ? Math.round(((+c.velo || 0) + (+c.stuff || 0) + (+c.brk || 0)) / 3)
+      : Math.round(((+c.pow || 0) + (+c.acc || 0) + (+c.spd || 0)) / 3);
+  }
+  function ovrById(id) { return ovrOf(byId(id)); }
   var ready = false;
   var quiet = false;
   var onChange = null;
@@ -345,7 +385,8 @@
   function freshState() {
     state.owned = {};
     BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-    state.packs = 0;                    // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
+    state.packsBy = { bronze: 0, silver: 0, hard: 0 };   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
+    syncPacks();
     state.lineup = autoLineup();
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
@@ -355,7 +396,13 @@
     try { raw = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { }
     if (!raw || typeof raw !== 'object') { freshState(); return; }
     state.owned = sanitizeOwned(raw.owned);
-    state.packs = Math.max(0, Math.round(+raw.packs || 0));
+    state.packsBy = normPacks(raw.packsBy);
+    /* 예전 저장(팩 합계만)은 브론즈·실버 팩으로 옮긴다 */
+    if (!state.packsBy.bronze && !state.packsBy.silver && !state.packsBy.hard && +raw.packs > 0) {
+      state.packsBy.silver = Math.max(0, Math.round(+raw.packs || 0));
+    }
+    syncPacks();
+    if (raw.packSel && PACKS[raw.packSel]) state.packSel = raw.packSel;
     var lu = sanitizeLineup(raw.lineup);
     state.welcome = 0;
     if (!Object.keys(state.owned).length) { freshState(); return; }
@@ -469,6 +516,114 @@
   }
 
   /* ============================================================
+     4-b. 난이도별 상대 팀 로스터 — 카드로 짜인 실제 대전 상대
+     쉬움 = 브론즈 9 + 브론즈 선발 · 보통 = 브론즈+실버 · 어려움 = 실버+골드 에이스
+     ============================================================ */
+  var OPP_ROSTERS = {
+    0: {
+      nm: '옆집 꼬마들', tier: '브론즈', tag: '쉬움',
+      order: [['H090', 'CF'], ['H100', '2B'], ['H119', '1B'], ['H094', 'SS'], ['H117', 'C'],
+              ['H081', '3B'], ['H084', 'LF'], ['H116', 'RF'], ['H120', 'DH']],
+      bench: ['H079', 'H088', 'H106'],
+      start: ['P075'], bull: ['P072', 'P060']
+    },
+    1: {
+      nm: '옆집 라이벌', tier: '브론즈+실버', tag: '보통',
+      order: [['H074', 'CF'], ['H088', '2B'], ['H076', '1B'], ['H072', 'SS'], ['H097', 'C'],
+              ['H082', '3B'], ['H033', 'LF'], ['H047', 'RF'], ['H054', 'DH']],
+      bench: ['H065', 'H048', 'H051'],
+      start: ['P031'], bull: ['P028', 'P058']
+    },
+    2: {
+      nm: '옆집 올스타', tier: '실버+골드', tag: '어려움',
+      order: [['H019', 'CF'], ['H026', '2B'], ['H025', '1B'], ['H020', 'SS'], ['H042', 'C'],
+              ['H030', '3B'], ['H006', 'LF'], ['H011', 'RF'], ['H014', 'DH']],
+      bench: ['H010', 'H013', 'H016'],
+      start: ['P001'], bull: ['P017', 'P014']
+    }
+  };
+
+  function opponentOf(diff) { return OPP_ROSTERS[cl(diff | 0, 0, 2)]; }
+
+  /* 보유 여부와 상관없이 카드로 상대 선수를 만든다 */
+  function oppPlayer(id, pos) {
+    var c = byId(id);
+    if (!c) return null;
+    return playerOf(c, pos);
+  }
+
+  /* 상대 팀을 난이도 로스터로 교체한다. 경기 중에는 바꾸지 않는다(force 로만). */
+  function applyOpponent(diff, force) {
+    if (!force && typeof G !== 'undefined' && G.started) return false;
+    var spec = opponentOf(diff);
+    var players = spec.order.map(function (o) { return oppPlayer(o[0], o[1]); }).filter(Boolean);
+    if (players.length !== 9) return false;
+    OP_TEAM.players = players;
+    OP_TEAM.bench = (spec.bench || []).map(function (id) {
+      var c = byId(id);
+      return c ? oppPlayer(id, naturalPos(c)) : null;
+    }).filter(Boolean);
+    function staffOf(ids) { return (ids || []).map(function (id) { return oppPlayer(id, 'P'); }).filter(Boolean); }
+    OP_TEAM.staff = { start: staffOf(spec.start), bull: staffOf(spec.bull) };
+    OP_TEAM.pitcher = OP_TEAM.staff.start[0] || OP_TEAM.staff.bull[0] || null;
+    if (OP_TEAM.pitcher) OP_TEAM.pitcher.pos = 'P';
+    OP_TEAM.name = spec.nm;
+    OP_TEAM.full = spec.nm;
+    OP_TEAM.tier = spec.tier;
+    OP_TEAM.diff = cl(diff | 0, 0, 2);
+    /* 로스터 원본·이름표를 이 로스터로 바꿔 둔다 (restoreRoster('B') 가 카드 선수를 되돌려 쓴다) */
+    players.concat(OP_TEAM.bench).forEach(function (p) {
+      ALL_PLAYERS[p.n] = p;
+      var c = byId(p.cardId);
+      ROSTER_POS[p.n] = c ? naturalPos(c) : p.pos;
+    });
+    /* 선발·불펜 투수도 이름표에 올려 둔다 (rotateOpponent 의 선발 로테이션이 찾는다) */
+    OP_TEAM.staff.start.concat(OP_TEAM.staff.bull).forEach(function (p) {
+      if (!p) return;
+      ALL_PLAYERS[p.n] = p;
+      ROSTER_POS[p.n] = 'P';
+    });
+    if (typeof ROSTER_BASE !== 'undefined' && ROSTER_BASE.B) {
+      ROSTER_BASE.B = { players: players.map(function (p) { return p.n; }), bench: OP_TEAM.bench.map(function (p) { return p.n; }) };
+    }
+    if (typeof OP_ROT !== 'undefined' && OP_ROT.push) {
+      OP_ROT.length = 0;
+      if (OP_TEAM.staff.start[0]) OP_ROT.push(OP_TEAM.staff.start[0].n);
+    }
+    return true;
+  }
+
+  /* 화면 미리보기용 — 이름·등급·포지션·평균 능력치 */
+  function opponentPreview(diff) {
+    var spec = opponentOf(diff);
+    function rows(list, kind) {
+      return (list || []).map(function (x) {
+        var id = String(x).split(':')[0];
+        var pos = String(x).split(':')[1] || '';
+        var c = byId(id);
+        if (!c) return null;
+        return {
+          id: c.id, nm: c.short, g: c.g, ovr: ovrOf(c), kind: kind || (c.kind === 'pit' ? 'pit' : 'bat'),
+          pos: pos || (c.kind === 'pit' ? 'P' : c.pos),
+          stats: statsOf(c), grade: gradeName(c.g),
+          label: c.kind === 'pit' ? (FORM_FULL[c.form] + ' · ' + HAND_NAME[c.hand]) : (c.pos + ' · ' + BAT_NAME[c.bat])
+        };
+      }).filter(Boolean);
+    }
+    var batters = rows(spec.order.map(function (o) { return o[0] + ':' + o[1]; }), 'bat');
+    var starters = rows(spec.start, 'pit');
+    var bull = rows(spec.bull, 'pit');
+    var all = batters.concat(starters);
+    var sum = 0;
+    all.forEach(function (r) { sum += r.ovr; });
+    return {
+      nm: spec.nm, tier: spec.tier, tag: spec.tag, diff: cl(diff | 0, 0, 2),
+      batters: batters, starters: starters, bull: bull,
+      avg: all.length ? Math.round(sum / all.length) : 0
+    };
+  }
+
+  /* ============================================================
      5. 화면 조각
      ============================================================ */
   function el(id) { return doc.getElementById(id); }
@@ -501,12 +656,20 @@
   }
 
   /* ---------- 타이틀 카운터 ---------- */
+  function packSummary() {
+    var parts = [];
+    PACK_ORDER.forEach(function (t) {
+      var n = state.packsBy[t] | 0;
+      if (n > 0) parts.push(PACKS[t].tag + ' ' + n);
+    });
+    return parts.length ? parts.join(' · ') : '없음';
+  }
   function updateCounters() {
     var c = el('collCnt'); if (c) c.textContent = ownedCount();
     var p = el('packCnt'); if (p) p.textContent = state.packs;
     var pb = el('packCnt');
     if (pb && pb.parentNode) pb.parentNode.classList.toggle('hot', state.packs > 0);
-    var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs;
+    var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs + (state.packs ? ' · ' + packSummary() : '');
     var cs = el('collSum'); if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + TOTAL;
   }
 
@@ -540,6 +703,7 @@
     grid.innerHTML = list.map(function (c) {
       var o = owned(c.id);
       return '<button type="button" class="ctile g-' + c.g + (o ? '' : ' lock') + '" data-id="' + c.id + '">' +
+        '<span class="ovr">' + ovrOf(c) + '</span>' +
         '<span class="cf">' + faceSVG(visOf(c)) + '</span>' +
         '<b>' + esc(c.short) + '</b>' +
         '<i>' + esc(posLabel(c)) + '</i>' +
@@ -574,6 +738,7 @@
         '<div class="nm">' + esc(c.short) + '</div>' +
         (c.nm !== c.short ? '<div class="en">' + esc(c.nm) + '</div>' : '<div class="en">' + esc(posLabel(c)) + '</div>') +
         '<div class="tags"><span class="tag g-' + c.g + '">' + gradeName(c.g) + '</span>' +
+          '<span class="tag ovr-tag">평균 <b>' + ovrOf(c) + '</b></span>' +
           '<span class="tag">' + esc(posLabel(c)) + '</span>' +
           (c.kind === 'pit' ? '<span class="tag">' + FORM_NAME[c.form] + ' · ' + HAND_NAME[c.hand] + '</span>' : '') +
         '</div>' +
@@ -632,14 +797,14 @@
     var live = (typeof G !== 'undefined' && G.started && MY_TEAM.players[i]) ? MY_TEAM.players[i].n : '';
     var who = live || (c ? c.short : '—');
     var st = c ? statsOf(c).slice(0, 4).map(function (r) { return '<span>' + r[0].slice(0, 1) + ' <b>' + r[1] + '</b></span>'; }).join('') : '';
-    return '<div class="lu-row' + (L2.slot === i ? ' sel' : '') + '">' +
+    return '<div class="lu-row g-' + (c ? c.g : 'B') + (L2.slot === i ? ' sel' : '') + '">' +
       '<div class="lu-mv"><button type="button" data-mv="-1"' + (L2.readOnly || i === 0 ? ' disabled' : '') + '>▲</button>' +
       '<button type="button" data-mv="1"' + (L2.readOnly || i === 8 ? ' disabled' : '') + '>▼</button></div>' +
       '<span class="lu-no">' + (i + 1) + '</span>' +
       '<button type="button" class="lu-pos' + (L2.slot === i ? ' pick' : '') + '" data-posrow="' + i + '">' + it.pos + '</button>' +
       '<button type="button" class="lu-who" data-who="' + i + '">' +
         '<span class="f">' + (c ? faceSVG(v) : '') + '</span>' +
-        '<span class="t"><b>' + esc(who) + '</b><i>' + (c ? esc(c.nm !== c.short ? c.nm : posLabel(c)) : '') + '</i></span>' +
+        '<span class="t"><b>' + esc(who) + (c ? '<em class="ovrmini">' + ovrOf(c) + '</em>' : '') + '</b><i>' + (c ? esc(c.nm !== c.short ? c.nm : posLabel(c)) : '') + '</i></span>' +
       '</button>' +
       '<div class="lu-st">' + st + '</div>' +
     '</div>';
@@ -664,12 +829,12 @@
         return '<span>' + r[0].slice(0, 1) + ' <b>' + r[1] + '</b></span>';
       }).join('');
     }
-    return '<div class="lu-row bench' + (c ? '' : ' empty') + '" data-slot="' + kind + ':' + i + '">' +
+    return '<div class="lu-row bench g-' + (c ? c.g : 'B') + (c ? '' : ' empty') + '" data-slot="' + kind + ':' + i + '">' +
       '<div class="lu-mv"><span class="badge">' + badge + '</span></div>' +
       '<span class="lu-no">' + (i + 1) + '</span>' +
       '<span class="lu-pos">' + (posName || (c ? naturalPos(c) : '–')) + '</span>' +
       '<div class="lu-who">' + (c ? '<span class="f">' + faceSVG(visOf(c)) + '</span>' : '') +
-        '<span class="t"><b>' + (c ? esc(c.short) : '＋ 비어 있음') + '</b>' +
+        '<span class="t"><b>' + (c ? esc(c.short) : '＋ 비어 있음') + (c ? '<em class="ovrmini">' + ovrOf(c) + '</em>' : '') + '</b>' +
         '<i>' + (c ? esc(posLabel(c)) : '눌러서 선수를 넣으세요') + '</i></span></div>' +
       '<div class="lu-st">' + tags + '</div>' +
     '</div>';
@@ -818,7 +983,7 @@
       return '<button type="button" class="pick-row g-' + c.g + (cur ? ' cur' : '') + (used && !cur ? ' used' : '') + '" data-pick="' + c.id + '">' +
         '<span class="f">' + faceSVG(visOf(c)) + '</span>' +
         '<span class="t"><b>' + esc(c.short) + '</b><i>' + esc(c.nm) + ' · ' + esc(posLabel(c)) + '</i></span>' +
-        '<span class="st">' + miniStats(c) + (cur ? '<em>지금 배치</em>' : used ? '<em>' + used + '</em>' : '<em>보유</em>') + '</span>' +
+        '<span class="st"><span class="ovr">' + ovrOf(c) + '</span>' + miniStats(c) + (cur ? '<em>지금 배치</em>' : used ? '<em>' + used + '</em>' : '<em>보유</em>') + '</span>' +
       '</button>';
     }).join('');
     var titles = { order: (pos || '타순') + ' 자리 선수', bench: '후보 선수', start: '선발 투수', bull: '불펜 투수' };
@@ -947,6 +1112,7 @@
     var guest = !state.signedIn;
     var gbox = el('packGuest');
     if (gbox) gbox.hidden = !guest;
+    renderPackTypes();
     if (el('packOpen')) {
       el('packOpen').disabled = false;
       el('packOpen').textContent = guest ? '로그인하고 뽑기' : (state.packs > 0 ? '팩 열기' : '팩이 없어요');
@@ -954,26 +1120,55 @@
     el('packSheet').classList.add('show');
   }
 
-  /* 팩 등급 — 골드는 나오지 않는다 (실버 28% · 브론즈 72%) */
-  function rollGrade() {
-    var r = Math.random();
-    return r < 0.28 ? 'S' : 'B';
+  /* 팩 종류 선택 줄 — 브론즈 / 브론즈·실버 / 하드 */
+  function renderPackTypes() {
+    var box = el('packTypes');
+    if (!box) return;
+    var sel = currentPackType();
+    box.innerHTML = PACK_ORDER.map(function (t) {
+      var n = state.packsBy[t] | 0;
+      return '<button type="button" class="ptype p-' + t + (t === sel ? ' on' : '') + (n ? '' : ' off') + '" data-t="' + t + '">' +
+        '<b>' + PACKS[t].tag + '</b><i>' + n + '</i><em>' + PACKS[t].note + '</em></button>';
+    }).join('');
+    Array.prototype.forEach.call(box.querySelectorAll('[data-t]'), function (b) {
+      b.addEventListener('click', function () {
+        state.packSel = b.getAttribute('data-t');
+        saveLocal();
+        renderPackTypes();
+        var o = el('packOpen');
+        if (o && state.signedIn) o.textContent = state.packs > 0 ? '팩 열기' : '팩이 없어요';
+      });
+    });
+  }
+
+  /* 팩 등급 — 팩마다 확률표가 다르다. 골드는 나오지 않는다. */
+  function rollGrade(pack) {
+    var r = Math.random(), acc = 0;
+    var g = pack.grades;
+    for (var i = 0; i < g.length; i++) {
+      acc += g[i][1];
+      if (r < acc) return g[i][0];
+    }
+    return g[g.length - 1][0];
   }
 
   function drawOne() {
     if (!state.signedIn) return null;
-    if (state.packs <= 0) return null;
-    var grade = rollGrade();
+    var type = currentPackType();
+    if ((state.packsBy[type] | 0) <= 0) return null;
+    var pack = PACKS[type];
+    var grade = rollGrade(pack);
     var pool = POOL[grade];
     var card = pool[Math.floor(Math.random() * pool.length)];
-    state.packs -= 1;
+    state.packsBy[type] -= 1;
+    syncPacks();
     var before = owned(card.id);
     state.owned[card.id] = before + 1;
     saveLocal();
     emit();
     updateCounters();
     if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
-    return { card: card, dup: before > 0, count: before + 1 };
+    return { card: card, dup: before > 0, count: before + 1, pack: type };
   }
 
   function openPackAnim() {
@@ -987,7 +1182,7 @@
     }
     if (state.packs <= 0) {
       el('packRes').className = 'pack-res none';
-      el('packRes').textContent = '보유한 팩이 없어요 · 경기 1판을 마치면 랜덤팩을 받습니다';
+      el('packRes').textContent = '보유한 팩이 없어요 · 경기에서 이기면 난이도별 팩을 받습니다';
       return;
     }
     packBusy = true;
@@ -1004,8 +1199,8 @@
       var c = res.card;
       stage.innerHTML = '<div class="cardout g-' + c.g + '">' +
         '<div class="big">' + faceSVG(visOf(c)) + '</div>' +
-        '<div class="nm">' + esc(c.short) + '</div>' +
-        '<div class="sub">' + gradeName(c.g) + ' · ' + esc(posLabel(c)) + '</div>' +
+        '<div class="nm">' + esc(c.short) + ' <u class="ovrbadge g-' + c.g + '">OVR ' + ovrOf(c) + '</u></div>' +
+        '<div class="sub">' + gradeName(c.g) + ' · ' + esc(posLabel(c)) + ' · ' + PACKS[res.pack || 'silver'].nm + '</div>' +
         '<div class="st">' + miniStats(c) + ' · 수 <b>' + c.fld + '</b></div>' +
         '</div>';
       var r = el('packRes');
@@ -1045,7 +1240,10 @@
     if (typeof baseResetRosters === 'function') {
       W.resetRosters = function () {
         var r = baseResetRosters.apply(this, arguments);
-        if (ready) { try { applyTeam(); } catch (e) { } }
+        if (ready) {
+          try { applyTeam(); } catch (e) { }
+          try { applyOpponent(typeof G !== 'undefined' ? G.diff : 1); } catch (e) { }
+        }
         return r;
       };
     }
@@ -1062,13 +1260,19 @@
         return r;
       }
       var n = 1 + (win ? 1 : 0);
-      state.packs += n;
+      /* 난이도별 승리 보상 — 이기면 그 난이도의 팩 1개, 지거나 비기면 보상 없음 */
+      if (!win) {
+        pendingRewardLine = tie ? '무승부 · 보상 팩 없음' : '패배 · 보상 팩 없음';
+        return r;
+      }
+      var ptype = difficultyPack(typeof G !== 'undefined' ? (G.diff | 0) : 1);
+      addPack(ptype, 1);
       saveLocal();
       emit();
       updateCounters();
       try {
-        pendingRewardLine = '카드 보상 · 랜덤팩 +' + n + (win ? ' (승리 +1)' : '');
-        ctoast('랜덤팩 +' + n + ' · 카드 뽑기에서 열어 보세요');
+        pendingRewardLine = '승리 보상 · ' + PACKS[ptype].nm + ' +1 (' + PACKS[ptype].note + ')';
+        ctoast(PACKS[ptype].nm + ' +1 · 카드 뽑기에서 열어 보세요');
       } catch (e) { }
       return r;
     };
@@ -1080,7 +1284,11 @@
         try {
           if (pendingRewardLine) {
             var ol = el('overLines');
-            if (ol && !ol.querySelector('.cardrw')) {
+            if (ol) {
+              /* 지난 판의 보상 줄이 남아 있으면 지우고 이번 판 보상만 보여 준다 */
+              Array.prototype.forEach.call(ol.querySelectorAll('.cardrw'), function (n) {
+                if (n.parentNode) n.parentNode.removeChild(n);
+              });
               var s = doc.createElement('span');
               s.className = 'cardrw';
               s.textContent = pendingRewardLine;
@@ -1306,10 +1514,10 @@
   function cloudLineup() {
     return {
       cardLineup: lineupPayload(),
-      cards: { ownedCards: state.owned, packs: state.packs, v: 2 }
+      cards: { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, v: 3 }
     };
   }
-  function cloudStats() { return { ownedCards: state.owned, packs: state.packs }; }
+  function cloudStats() { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; }
   /* 계정 복원 — 서버 기록이 정본이다.
      보유 카드는 합집합으로 합쳐(기기에서 받은 카드가 사라지지 않게), 팩은 큰 쪽을 남긴다. */
   function applyCloud(lu) {
@@ -1323,7 +1531,13 @@
     Object.keys(state.owned).forEach(function (k) { merged[k] = state.owned[k]; });
     Object.keys(own).forEach(function (k) { merged[k] = Math.max(merged[k] || 0, own[k]); });
     state.owned = merged;
-    state.packs = Math.max(0, Math.round(+c.packs || 0), state.packs || 0);
+    var pb = normPacks(c.packsBy);
+    /* 예전 형태(팩 합계만 있는 저장)는 브론즈·실버 팩으로 본다 */
+    if (!pb.bronze && !pb.silver && !pb.hard && +c.packs > 0) pb.silver = Math.max(0, Math.round(+c.packs || 0));
+    PACK_ORDER.forEach(function (t) {
+      state.packsBy[t] = Math.max(state.packsBy[t] | 0, pb[t] | 0);
+    });
+    syncPacks();
     var line = lu.cardLineup ? sanitizeLineup(lu.cardLineup) : null;
     var bad = false;
     if (line) {
@@ -1399,6 +1613,7 @@
   function start() {
     loadLocal();
     applyTeam();
+    try { applyOpponent(typeof G !== 'undefined' ? G.diff : 1); } catch (e) { }
     ready = true;
     bind();
     hookGame();
@@ -1424,7 +1639,16 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; },
+    ovr: ovrOf,
+    ovrById: ovrById,
+    packs: PACKS,
+    packOrder: PACK_ORDER,
+    packsBy: function () { return { bronze: state.packsBy.bronze | 0, silver: state.packsBy.silver | 0, hard: state.packsBy.hard | 0 }; },
+    difficultyPack: difficultyPack,
+    opponentOf: opponentOf,
+    opponentPreview: opponentPreview,
+    applyOpponent: applyOpponent,
     applyTeam: applyTeam,
     refresh: refreshTeam,
     openCollection: openColl,
@@ -1449,7 +1673,7 @@
     },
     grantWelcome: function () {
       if (state.packs > 0) return 0;
-      state.packs = 2;
+      addPack('silver', 2);
       saveLocal(); emit(); updateCounters();
       return 2;
     },
@@ -1477,7 +1701,8 @@
     resetGuest: function () {
       state.owned = {};
       BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-      state.packs = 0;
+      state.packsBy = { bronze: 0, silver: 0, hard: 0 };
+      syncPacks();
       state.lineup = autoLineup();
       state.signedIn = false; state.admin = false;
       saveLocal(); refreshTeam(); updateCounters();

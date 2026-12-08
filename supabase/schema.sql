@@ -74,3 +74,67 @@ from public.player_saves
 where coalesce(nickname, '') <> '';
 
 grant select on public.leaderboard to anon, authenticated;
+
+-- ─────────────────────────────────────────────────────────────
+-- 5. 오류 신고 테이블 (2026-12-08 추가)
+--    누구나(비로그인 포함) 신고를 넣을 수 있고, 목록은 관리자만 읽는다.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.bug_reports (
+  id         bigserial   primary key,
+  title      text        not null,
+  body       text        not null default '',
+  context    text,                      -- 화면·이닝·점수·난이도 등 당시 상황
+  nickname   text,                      -- 로그인 사용자면 닉네임
+  email      text,                      -- 로그인 사용자면 이메일
+  user_id    uuid,
+  screen     text,
+  created_at timestamptz not null default now()
+);
+
+comment on table public.bug_reports is '동네 뒷마당 야구 오류 신고';
+
+alter table public.bug_reports enable row level security;
+
+drop policy if exists "byb bug insert anyone" on public.bug_reports;
+create policy "byb bug insert anyone" on public.bug_reports
+  for insert to anon, authenticated
+  with check (true);
+
+drop policy if exists "byb bug select admin" on public.bug_reports;
+create policy "byb bug select admin" on public.bug_reports
+  for select to authenticated
+  using (coalesce(auth.jwt() ->> 'email', '') = 'admin@baseball.com');
+
+grant insert on public.bug_reports to anon, authenticated;
+grant select on public.bug_reports to authenticated;
+grant usage on sequence public.bug_reports_id_seq to anon, authenticated;
+
+-- ─────────────────────────────────────────────────────────────
+-- 6. 오류·민원 구분 + 실시간 5초 공지 (2026-12-08 추가)
+-- ─────────────────────────────────────────────────────────────
+alter table public.bug_reports add column if not exists kind text not null default 'bug';  -- bug | suggest
+
+create table if not exists public.notices (
+  id         bigserial   primary key,
+  message    text        not null,
+  target     text,                      -- null = 전체, 값이 있으면 그 닉네임에게만
+  created_at timestamptz not null default now()
+);
+
+comment on table public.notices is '동네 뒷마당 야구 실시간 5초 공지';
+
+alter table public.notices enable row level security;
+
+drop policy if exists "byb notice select all" on public.notices;
+create policy "byb notice select all" on public.notices
+  for select to anon, authenticated
+  using (true);
+
+drop policy if exists "byb notice insert admin" on public.notices;
+create policy "byb notice insert admin" on public.notices
+  for insert to authenticated
+  with check (coalesce(auth.jwt() ->> 'email', '') = 'admin@baseball.com');
+
+grant select on public.notices to anon, authenticated;
+grant insert on public.notices to authenticated;
+grant usage on sequence public.notices_id_seq to authenticated;
