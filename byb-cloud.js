@@ -141,6 +141,88 @@
     return data || [];
   }
 
+  /* ---------- 비로그인(익명) 게스트 세션 ----------
+   * 로그인하지 않은 플레이어도 브라우저마다 고유 id(g_...)와 표시명(게스트 #1234)을 만들어
+   * 접속 상태·활동·경기 기록을 guest_sessions 에 남긴다. 읽기는 관리자(admin@baseball.com)만.
+   * 쓰기는 byb_guest_touch() RPC 하나로만 한다 — 게스트 id 형식은 서버 함수가 검사하고,
+   * 표에 직접 insert/update 하는 권한은 anon 에게 주지 않는다. */
+  const GUEST_ID_RE = /^g_[0-9a-z]{8,40}$/;
+  function guestStore(key, val) {
+    try {
+      if (val === undefined) return localStorage.getItem(key) || "";
+      localStorage.setItem(key, val);
+    } catch (e) { }
+    return "";
+  }
+  function guestInfo() {
+    let id = guestStore("byb.guest_id");
+    if (!GUEST_ID_RE.test(id)) {
+      const abc = "0123456789abcdefghijklmnopqrstuvwxyz";
+      let t = "", buf = null;
+      try { buf = new Uint8Array(12); (window.crypto || window.msCrypto).getRandomValues(buf); } catch (e) { buf = null; }
+      for (let i = 0; i < 12; i++) t += abc[(buf ? buf[i] : Math.floor(Math.random() * 256)) % 36];
+      id = "g_" + t;
+      guestStore("byb.guest_id", id);
+    }
+    let label = guestStore("byb.guest_label");
+    if (!/^게스트 #[0-9]{4}$/.test(label)) {
+      label = "게스트 #" + ("000" + Math.floor(Math.random() * 10000)).slice(-4);
+      guestStore("byb.guest_label", label);
+    }
+    return { id: id, label: label };
+  }
+  function guestRow(payload) {
+    const g = guestInfo();
+    return {
+      p_guest: g.id,
+      p_label: g.label,
+      p_activity: (payload && payload.activity) || {},
+      p_stats: (payload && payload.stats) || {}
+    };
+  }
+  async function guestTouch(payload) {
+    need();
+    const res = await sb.rpc("byb_guest_touch", guestRow(payload));
+    if (res.error) throw res.error;
+    return true;
+  }
+  /* 탭을 닫거나 앱을 전환하는 순간의 마지막 전송 (동기 keepalive) */
+  function guestTouchKeepalive(payload) {
+    if (!configured) return false;
+    try {
+      fetch(cfg.url + "/rest/v1/rpc/byb_guest_touch", {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: "Bearer " + cfg.anonKey,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify(guestRow(payload))
+      }).catch(function () { });
+      return true;
+    } catch (e) { return false; }
+  }
+  /* 관리자 패널용 — 최근 순 게스트 목록 (RLS: admin@baseball.com 만 읽힌다) */
+  async function guestSessions(limit) {
+    need();
+    const { data, error } = await sb
+      .from("guest_sessions")
+      .select("guest_id, label, activity, stats, created_at, updated_at")
+      .order("updated_at", { ascending: false })
+      .limit(limit || 200);
+    if (error) throw error;
+    return data || [];
+  }
+  /* 관리자 — 오래된 게스트 행 정리 (id 를 지정해서만 지운다) */
+  async function guestDelete(ids) {
+    need();
+    if (!ids || !ids.length) return false;
+    const { error } = await sb.from("guest_sessions").delete().in("guest_id", ids);
+    if (error) throw error;
+    return true;
+  }
+
   /* 오류 신고 / 민원 — 로그인하지 않아도 접수된다(RLS insert 허용). 목록은 관리자만 읽힌다.
      payload.diag: 신고 시점의 자동 진단 로그(블랙박스). bug_reports.diag(jsonb) 컬럼에 그대로 저장한다.
      컬럼이 없는 예전 스키마에서도 신고가 유실되지 않도록, 실패하면 context 끝에 JSON 을 붙여 다시 보낸다. */
@@ -233,6 +315,11 @@
     save: save,
     load: load,
     leaderboard: leaderboard,
+    guestInfo: guestInfo,
+    guestTouch: guestTouch,
+    guestTouchKeepalive: guestTouchKeepalive,
+    guestSessions: guestSessions,
+    guestDelete: guestDelete,
     saveKeepalive: saveKeepalive,
     rememberSession: rememberSession,
     session: function () { return SESSION; },

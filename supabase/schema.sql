@@ -288,3 +288,72 @@ grant usage on sequence public.gifts_id_seq to authenticated;
 alter table public.bug_reports add column if not exists diag jsonb;
 comment on column public.bug_reports.diag is '신고 시점 자동 진단 로그(블랙박스): build, screen, state, events[], errors[]';
 -- 표 단위 insert 권한이 이미 있어 anon 도 diag 를 함께 넣을 수 있다.
+
+-- ─────────────────────────────────────────────────────────────
+-- 9. 비로그인(익명) 게스트 접속·플레이 기록 (2026-12-09 추가)
+--    로그인하지 않은 플레이어도 브라우저마다 고유 id(g_...)와 표시명(게스트 #1234)을 만들어
+--    접속 상태·활동·경기 기록을 남긴다. 관리자(admin@baseball.com)만 읽는다.
+--    쓰기는 byb_guest_touch() RPC 하나로만 — 게스트 id 형식은 서버 함수가 검사하고,
+--    표에 직접 insert/update 하는 권한은 anon 에게 주지 않는다.
+-- ─────────────────────────────────────────────────────────────
+create table if not exists public.guest_sessions (
+  guest_id   text primary key,
+  label      text,
+  activity   jsonb       not null default '{}'::jsonb,   -- {s, d, at} 현재 화면·활동
+  stats      jsonb       not null default '{}'::jsonb,   -- {g,w,l,t,hr,runs,inn,...recent[],sessions[]}
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+comment on table public.guest_sessions is '동네 뒷마당 야구 비로그인(익명) 게스트 접속·플레이 기록';
+comment on column public.guest_sessions.stats is '게스트 전적·최근 경기·플레이 구간 (byb.guest)';
+
+create index if not exists byb_guest_sessions_updated_idx on public.guest_sessions (updated_at desc);
+
+drop trigger if exists byb_guest_sessions_touch on public.guest_sessions;
+create trigger byb_guest_sessions_touch
+  before update on public.guest_sessions
+  for each row execute function public.byb_touch_updated_at();
+
+alter table public.guest_sessions enable row level security;
+
+/* 읽기·삭제: 관리자만 */
+drop policy if exists "byb guest select admin" on public.guest_sessions;
+create policy "byb guest select admin" on public.guest_sessions
+  for select to authenticated
+  using (coalesce(auth.jwt() ->> 'email', '') = 'admin@baseball.com');
+
+drop policy if exists "byb guest delete admin" on public.guest_sessions;
+create policy "byb guest delete admin" on public.guest_sessions
+  for delete to authenticated
+  using (coalesce(auth.jwt() ->> 'email', '') = 'admin@baseball.com');
+
+grant select, delete on public.guest_sessions to authenticated;
+
+/* 쓰기 통로 — 게스트 id 형식을 서버에서 검사하고 upsert 한다.
+   anon 에게는 표 권한을 주지 않고 이 함수 실행 권한만 준다. */
+create or replace function public.byb_guest_touch(
+  p_guest text, p_label text, p_activity jsonb, p_stats jsonb
+) returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if p_guest is null or p_guest !~ '^g_[0-9a-z]{8,40}$' then
+    raise exception 'byb: invalid guest id';
+  end if;
+  insert into public.guest_sessions (guest_id, label, activity, stats, updated_at)
+  values (p_guest, left(coalesce(p_label, ''), 40),
+          coalesce(p_activity, '{}'::jsonb), coalesce(p_stats, '{}'::jsonb), now())
+  on conflict (guest_id) do update
+    set label = excluded.label,
+        activity = excluded.activity,
+        stats = excluded.stats,
+        updated_at = now();
+end;
+$$;
+
+revoke all on function public.byb_guest_touch(text, text, jsonb, jsonb) from public;
+grant execute on function public.byb_guest_touch(text, text, jsonb, jsonb) to anon, authenticated;
+revoke insert, update on public.guest_sessions from anon, authenticated;

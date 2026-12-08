@@ -1814,6 +1814,11 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .adm-live b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-live .adm-act{font-size:8.5px;color:#4a3413;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .adm-live .adm-ago{font-size:8px;color:#7a5a24;white-space:nowrap}
+.adm-live.tap{cursor:pointer}
+.adm-live.tap:active{transform:translateY(1px)}
+.adm-live .adm-badge{display:inline-block;margin-left:3px;padding:0 4px;border-radius:5px;font-size:6.8px;
+  font-style:normal;font-weight:700;color:#3a2800;background:linear-gradient(#ffeaa4,#ffc42e);border:1px solid #6b4a00;
+  vertical-align:1px;letter-spacing:.02em}
 .adm-notice{display:grid;grid-template-columns:minmax(0,1fr) 98px;gap:4px;margin:2px 0 4px}
 .adm-notice input{height:30px;padding:0 8px;border-radius:8px;border:1.5px solid rgba(74,52,19,.3);background:#fffdf7;
   font-family:var(--ui);font-size:10px;color:#2a1c06;min-width:0}
@@ -9488,7 +9493,9 @@ function beginSteal() {
     const spd = r.p.spd || 3;
     /* 2루 주자는 3루 쪽으로 더 큰 리드를 잡고 출발한다 (3루 도루가 더 쉽다) */
     const leadJump = plan.to === 3 ? 0.88 : 1;
-    const leg = Math.max(1.5, legTime(r.p, r.base, r.base + 1) * (0.94 - spd * 0.016) * leadJump * jumpMul + rnd(-0.04, 0.08));
+    /* 도루는 투구와 함께 이미 달리고 있어 90ft를 2.4~3.8초에 끊는다 —
+       포수 송구(포구 0.5~0.6초 + 2루까지 1.3초)와 진짜 승부가 나도록 주자 쪽도 빠릿하게 */
+    const leg = Math.max(1.5, legTime(r.p, r.base, r.base + 1) * (0.80 - spd * 0.012) * leadJump * jumpMul + rnd(-0.04, 0.08));
     S.entries.push({
       r: r, id: r.id, from: r.base, to: plan.to, u: 0, legDur: leg,
       delay: rnd(-0.08, 0.28), run: 0, arrived: false, arrivedT: 0, out: false, safe: false
@@ -9536,15 +9543,15 @@ function startCatcherThrow() {
   const fld = (cf && cf.p ? cf.p.fld : 3) || 3;
   const lead = S.entries.slice().sort((a, b) => b.to - a.to)[0];
   if (!lead) return;
-  const pop0 = 0.58 + (5 - fld) * 0.045 + rnd(-0.08, 0.09);   // fld5 0.50~0.67초, fld3 0.59~0.76초
+  const pop0 = 0.50 + (5 - fld) * 0.035 + rnd(-0.06, 0.07);   // fld5 0.44~0.57초, fld3 0.51~0.64초
   const pop = pop0 + (lead.to >= 4 && Math.random() < 0.40 ? 1.15 : 0);   // 홈 스틸은 투수가 방심해야 산다
-  const armSpd = 48 + fld * 3.0;                                 // 포수 송구 속도 ft/s
+  const armSpd = 86 + fld * 4.5;                                 // 포수 송구 속도 ft/s (fld3 ≈ 100 → 2루까지 1.3초)
   const tgt = lead.to >= 4 ? { x: 0, z: 0.5 } : BASES[lead.to];
   const dist = Math.hypot(tgt.x, tgt.z);
   const wildP = clamp(0.10 - fld * 0.012, 0.02, 0.09);
   const wild = Math.random() < wildP + (G.pitch && G.pitch.wild ? 0.30 : 0);
-  const delay = G.pitch && G.pitch.wild ? 0.32 : 0;             // 폭투면 포수가 공을 쫓는다
-  const dur = lead.to >= 4 ? 0.26 : dist / armSpd + 0.12 + (lead.to === 3 ? 0.22 : 0);   // 3루 송구는 타자·주자를 피해 던진다
+  const delay = G.pitch && G.pitch.wild ? 0.24 : 0;             // 폭투면 포수가 공을 쫓는다
+  const dur = lead.to >= 4 ? 0.24 : dist / armSpd + 0.08 + (lead.to === 3 ? 0.16 : 0);   // 3루 송구는 타자·주자를 피해 던진다
   S.throw = {
     startAt: S.catchT + Math.max(0.42, pop) + delay, dur: dur + (wild ? 0.45 : 0),
     to: lead.to, entry: lead, wild: wild, fld: fld
@@ -9552,6 +9559,7 @@ function startCatcherThrow() {
   let last = S.t;
   for (const e of S.entries) last = Math.max(last, e.arrivedT || (e.delay + e.legDur));
   S.verdictAt = Math.max(last, S.throw.startAt + S.throw.dur) + 0.12;
+  diag('stealThrow', { to: lead.to, fld: fld, pop: r2(Math.max(0.42, pop) + delay), dur: r2(S.throw.dur), wild: wild ? 1 : 0, eta: r2(last) });
   beep('catch');
   if (cf) cf.pose = 'throw';
   banner('포수 송구!', (cf ? cf.p.n : '포수') + ' → ' + baseName(lead.to) + (wild ? ' · 악송구!' : ''));
@@ -10821,7 +10829,7 @@ function startPlay(hit) {
     const bEta = legTime(hit.batter, 0, 1) + 0.10;
     const t1 = baseTarget(1);
     const dd = Math.hypot(meet.x - t1.x, meet.z - t1.z);
-    const armv = (70 + ((meet.f.p.fld || 3)) * 3.6) * defDiff().arm;
+    const armv = throwArmOf(meet.f);
     const fieldT = meet.score + 0.17 + clamp(dd / armv, 0.40, 2.3) + 0.06;
     groundOut = fieldT < bEta - 0.10;
   }
@@ -11117,6 +11125,17 @@ function assignDefence(o) {
    수비 판단(arrive·cpuThrowBeats·tagUpChance)과 실제 릴리스(startThrow)가 같은 값을 쓰도록 한다. */
 function throwWind(d) { return d < 105 ? 0.10 : 0.16; }
 
+/* ---- 포수 송구 (지시: "포수 송구 너무 느려") ----
+   실제 포수는 포구 뒤 곧바로 릴리스하고, 송구도 내야수보다 빠르다.
+   화면의 송구 비행 시간(dur)과 수비 판정(땅불 아웃·중계 판단·태그업)이
+   같은 값을 쓰도록 여기 한 곳에서만 계산한다. */
+const CATCHER_ARM_K = 1.38;          // 같은 수비력의 내야수보다 38% 빠른 송구
+function isCatcher(f) { return !!(f && f.p && f.p.pos === 'C'); }
+function throwArmOf(f) {
+  const fld = (f && f.p && f.p.fld) || 3;
+  return (70 + fld * 3.6) * defDiff().arm * (isCatcher(f) ? CATCHER_ARM_K : 1);
+}
+
 /* 방금 같은 베이스로 던졌는가 — 공회전 방지. 시간이 지나 상황이 바뀌면 다시 던질 수 있다. */
 function recentThrowTo(base, win) {
   const t = (P.thrownBases || {})[base];
@@ -11151,7 +11170,7 @@ function pickThrowTarget() {
   const arrive = (base) => {
     const tg = baseTarget(base);
     const dd = Math.hypot(ch.x - tg.x, ch.z - tg.z);
-    const arm2 = (70 + ((ch.p.fld || 3)) * 3.6) * defDiff().arm;
+    const arm2 = throwArmOf(ch);
     return clamp(dd / arm2, 0.40, 2.3) + throwWind(dd) + (P.gatherDelay || 0);
   };
   /* ① 병살 */
@@ -11238,7 +11257,7 @@ function tagUpChance() {
     if (eta === null) continue;
     const tgt = baseTarget(base);
     const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-    const arm = (70 + ((ch.p.fld || 3)) * 3.6) * defDiff().arm;
+    const arm = throwArmOf(ch);
     const dur = clamp(d / arm, 0.40, 2.3) + 0.09;
     const m = eta - (dur + 0.11);
     if (m > -0.06 && m < bm) { bm = m; best = base; }
@@ -11319,7 +11338,7 @@ function cpuThrowBeats(base, grace) {
   if (!ch) return false;
   const tgt = baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-  const arm = (70 + (((ch.p && ch.p.fld) || 3)) * 3.6) * defDiff().arm;
+  const arm = throwArmOf(ch);
   const dur = clamp(d / arm, 0.40, 2.3) + (P.quickThrow ? 0.05 : throwWind(d)) + (P.gatherDelay || 0);
   return (dur + (c.forced ? 0.02 : 0.11)) < c.eta + 0.06 + (grace || 0);
 }
@@ -11854,7 +11873,7 @@ function updatePlay(dt) {  if (!P.active) return;
         if (G.off === 'A') {
           /* 태그업을 노리는 주자가 있으면 그 판단만큼만 기다리고, 아니면 곷바로 송구한다 */
           const tagging = P.runners.some(r => !r.out && !r.done && r.tagging);
-          P.autoThrowAt = P.t + (tagging ? 0.95 : 0.45);
+          P.autoThrowAt = P.t + (tagging ? 0.95 : (isCatcher(P.chaser) ? 0.25 : 0.45));
         }
         else { P.afterCatch = true; P.allowThrowAt = P.t + 0.35; }
         return;
@@ -12044,7 +12063,7 @@ function updatePlay(dt) {  if (!P.active) return;
         P.lastLand = { x: ball.x, z: ball.z };
         /* 공을 잡은 뒤 자세를 잡고(gather) 던진다 — 잡자마자 송구하지 않는다 */
         ch.pose = 'catch'; ch.spd = 0; ch.tx = ch.x; ch.tz = ch.z;
-        P.gatherAt = P.t + (Math.hypot(ch.x, ch.z) < 86 ? 0.17 : 0.26) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.035;
+        P.gatherAt = P.t + (isCatcher(ch) ? 0.10 : (Math.hypot(ch.x, ch.z) < 86 ? 0.17 : 0.26)) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.035;
       }
     }
     if (P.t > 6.5 && !P.picked) { P.picked = true; FSCENE.ball = null; P.lastLand = { x: ball.x, z: ball.z }; P.gatherAt = P.t + 0.4; }
@@ -12232,7 +12251,7 @@ function updatePlay(dt) {  if (!P.active) return;
       P.throw = null;
       P.dpOut = false;
       /* 중계수가 방금 공을 받았다면 곷바로 다음 베이스를 본다 (멈칫하지 않게) */
-      P.defReactAt = P.t + (P.cutJustCaught ? 0.04 : 0.26);
+      P.defReactAt = P.t + (P.cutJustCaught ? 0.04 : (isCatcher(P.holder) ? 0.10 : 0.26));
       P.cutJustCaught = false;
       FSCENE.ball = null;
       if (G.outs >= 3) { P.endAt = P.t + 0.8; }
@@ -12266,7 +12285,7 @@ function updatePlay(dt) {  if (!P.active) return;
             if (hb && contestFor(hb)) t2 = { base: hb, late: true };
           }
           if (!t2.base) P.holdEnd = true;
-          else { P.autoThrowAt = P.t + (t2.cut ? 0.24 : 0.5); P.autoThrowBase = t2.cut ? null : t2.base; }
+          else { P.autoThrowAt = P.t + (t2.cut ? 0.24 : (isCatcher(P.holder) ? 0.16 : 0.5)); P.autoThrowBase = t2.cut ? null : t2.base; }
         }
       }
     }
@@ -12464,7 +12483,7 @@ function chooseThrowBase() {
     if (lead && ch) {
       const tgt = baseTarget(2);
       const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-      const dur = clamp(d / ((70 + ch.p.fld * 3.6) * defDiff().arm), 0.40, 2.3) + throwWind(d);
+      const dur = clamp(d / throwArmOf(ch), 0.40, 2.3) + throwWind(d);
       const eta = etaTo(lead, 2);
       if (eta !== null && dur + 0.10 < eta) return 2;
     }
@@ -12524,13 +12543,13 @@ function startThrow(base, forced) {
   let cutAim = null;
   if (cutTo) {
     const d0 = Math.hypot(ch.x - cutTo.x, ch.z - cutTo.z);
-    const arm0 = (70 + ((ch.p && ch.p.fld) || 3) * 3.6) * defDiff().arm;
+    const arm0 = throwArmOf(ch);
     const eta0 = clamp(d0 / arm0, 0.40, 2.3) + throwWind(d0);
     cutAim = fielderPosAt(cutTo, eta0 + 0.05) || { x: cutTo.x, z: cutTo.z };
   }
   const tgt = cutAim || baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-  const arm = (70 + ch.p.fld * 3.6) * defDiff().arm;
+  const arm = throwArmOf(ch);
   // the fielder gathers the ball, then the throw flies: 90 ft ≈ 1.5s, 150 ft ≈ 2.3s
   const gather = P.gatherDelay || 0;      // 실책 뒤 공을 줍고 다듬는 시간
   P.gatherDelay = 0;
@@ -14403,7 +14422,7 @@ window.__test = {
   }
   /* 탭을 닫거나 앱을 전환하는 순간의 마지막 저장 — 디바운스를 기다리지 않고 바로 보낸다 */
   function flushNow() {
-    if (!st.user) return;
+    if (!st.user) { flushGuest(); return; }
     clearTimeout(st.timer);
     var payload = null;
     try { payload = { nickname: st.nick || '플레이어', stats: readStats(), lineup: readLineup() }; } catch (e) { payload = null; }
@@ -14415,6 +14434,50 @@ window.__test = {
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'hidden') flushNow();
   });
+
+  /* ---------- 익명(게스트) 접속 추적 ----------
+     로그인하지 않은 플레이어도 접속 현황·활동·경기 기록이 관리자 패널에 보이도록
+     브라우저마다 고유 게스트 id(byb.guest_id)로 heartbeat 를 보낸다.
+     로그인하면 여기서는 아무것도 보내지 않고 회원(player_saves) 저장만 돈다. */
+  function guestPayload() {
+    var g = readGuest();
+    var a = currentActivity();
+    return {
+      activity: { s: a[0], d: a[1], at: new Date().toISOString() },
+      stats: {
+        g: g.g, w: g.w, l: g.l, t: g.t, hr: g.hr, runs: g.runs, ra: g.ra,
+        hits: g.hits, ks: g.ks, errs: g.errs, psec: g.psec, inn: g.inn,
+        best: +(lsGet('byb.best') || 0),
+        byDiff: g.byDiff, recent: (g.recent || []).slice(0, 10), sessions: (g.sessions || []).slice(0, 20)
+      }
+    };
+  }
+  var guestBusy = false;
+  async function pushGuest() {
+    if (st.user || guestBusy || !BYBCloud.guestTouch) return false;
+    guestBusy = true;
+    try { await BYBCloud.guestTouch(guestPayload()); return true; }
+    catch (e) { return false; }
+    finally { guestBusy = false; }
+  }
+  function flushGuest() {
+    if (st.user) return;
+    var p = null;
+    try { p = guestPayload(); } catch (e) { p = null; }
+    if (p && BYBCloud.guestTouchKeepalive) BYBCloud.guestTouchKeepalive(p);
+  }
+  /* 로그인 직전 마지막 게스트 상태 — 관리자 패널에 '회원으로 이어서 플레이' 로 남는다 */
+  async function guestFarewell(nick) {
+    if (!BYBCloud.guestTouch) return;
+    var p = null;
+    try { p = guestPayload(); } catch (e) { p = null; }
+    try {
+      await BYBCloud.guestTouch({
+        activity: { s: 'login', d: '로그인해서 회원으로 이어 플레이' + (nick ? ' · ' + nick : ''), at: new Date().toISOString() },
+        stats: (p && p.stats) || {}
+      });
+    } catch (e) { }
+  }
 
   async function hydrate(opts) {
     var quiet = opts && opts.quiet;
@@ -14572,6 +14635,7 @@ window.__test = {
         await BYBCloud.signUp(email, pw, nick);
         var u = await BYBCloud.currentUser();
         if (!u) throw new Error('가입 확인 메일이 필요해요. 메일함을 확인해 주세요.');
+        await guestFarewell(nick);          /* 익명 접속 기록을 '회원 전환'으로 닫는다 */
         st.user = u; st.nick = nick;
         await hydrate({ quiet: true });
         renderAuth();
@@ -14582,6 +14646,7 @@ window.__test = {
         await BYBCloud.signIn(email, pw);
         var u2 = await BYBCloud.currentUser();
         if (!u2) throw new Error('로그인 세션을 받지 못했어요.');
+        await guestFarewell(lsGet(NICK_KEY));
         st.user = u2;
         st.nick = (lsGet(NICK_KEY) || '').trim();
         await hydrate({ quiet: true });
@@ -14645,7 +14710,8 @@ window.__test = {
   var ACT_LABEL = {
     title: '타이틀 화면', coll: '카드 보관함', card: '카드 상세', pack: '카드팩 개봉', lineup: '라인업 편집',
     game: '경기 중', master: '랭킹 마스터 대결', rank: '순위표', admin: '관리자 패널', record: '내 기록',
-    bug: '오류 신고 작성', auth: '로그인 화면', player: '플레이어 정보', opp: '상대 라인업', over: '경기 결과'
+    bug: '오류 신고 작성', auth: '로그인 화면', player: '플레이어 정보', opp: '상대 라인업', over: '경기 결과',
+    login: '로그인 · 회원 전환'
   };
   function activityLabel(a) {
     if (!a || !a.s) return '기록 없음';
@@ -15003,7 +15069,7 @@ window.__test = {
   function openPlayer(row) {
     CUR_PLAYER = row;
     if (!ui.playerSheet) return;
-    ui.playerTitle.textContent = row.nick + (row.admin ? ' 👑' : '');
+    ui.playerTitle.textContent = row.nick + (row.admin ? ' 👑' : '') + (row.guest ? ' · 익명' : '');
     var r = row.roster;
     /* 타순 9 + 선발 1의 카드 평균 */
     var teamAvg = 0;
@@ -15020,10 +15086,19 @@ window.__test = {
       '<span>이닝 <b>' + row.innings + '</b></span><span>홈런 <b>' + row.hrs + '</b></span>' +
       '<span>최고 <b>' + row.best + '</b>점</span>' +
       (teamAvg ? '<span>팀 평균 <b>' + teamAvg + '</b></span>' : '') +
+      (row.guest ? '<span>안타 <b>' + (+row.hits || 0) + '</b></span><span>실점 <b>' + (+row.ra || 0) + '</b></span>' +
+        '<span>플레이 <b>' + Math.round((+row.psec || 0) / 60) + '</b>분</span>' : '') +
       (row.master.g ? '<span>마스터 <b>' + row.master.w + '승 ' + row.master.l + '패 · ' + row.master.rating + '</b></span>' : '') +
       '</div>';
+    if (row.guest) {
+      html += '<div class="ps-sec">현재 활동</div><div class="sess-row"><b>' + esc(activityLabel(row.activity)) + '</b>' +
+        '<em>' + (row.updated ? '최근 접속 ' + fmtDT(row.updated) : '접속 기록 없음') + '</em>' +
+        '<u>로그인하지 않은 플레이어 · 이 브라우저에 남은 기록을 서버로 보내는 중</u></div>';
+    }
     if (!r) {
-      html += '<div class="rv-empty">아직 불러온 선수단 정보가 없어요.<br>본인이 로그인해 한 번 저장하면 여기에 보입니다.</div>';
+      html += row.guest
+        ? '<div class="rv-empty">로그인하지 않고 플레이 중인 게스트예요.<br>카드 선수단은 없고, 아래에 플레이 이닝과 최근 경기 결과가 나옵니다.</div>'
+        : '<div class="rv-empty">아직 불러온 선수단 정보가 없어요.<br>본인이 로그인해 한 번 저장하면 여기에 보입니다.</div>';
     } else {
       html += '<div class="ps-sec">보유 카드 ' + ((r.own || []).length) + '종</div>';
       html += '<div class="ps-sec">타순 9명</div>' + lineupRows(r.order, cpos);
@@ -15053,7 +15128,7 @@ window.__test = {
       });
     }
     if (!sess.length) html += '<div class="ps-sec">플레이 시간대</div><div class="rv-empty">기록이 아직 없어요(이 기능이 들어간 뒤 플레이부터 쌓입니다).</div>';
-    html += '<button class="sh-go" id="playerFight" type="button" style="margin-top:10px">⚔ 9이닝 자동 대결</button>';
+    if (!row.guest) html += '<button class="sh-go" id="playerFight" type="button" style="margin-top:10px">⚔ 9이닝 자동 대결</button>';
     html += '<button class="sh-guest" id="playerShut" type="button">닫기</button>';
     ui.playerBody.innerHTML = html;
     var f = q('playerFight');
@@ -15061,6 +15136,22 @@ window.__test = {
     var sh = q('playerShut');
     if (sh) sh.addEventListener('click', function () { closeSheet(ui.playerSheet); });
     ui.playerSheet.classList.add('show');
+  }
+
+  /* 관리자 — 익명 게스트 상세: 플레이 이닝·전적·최근 경기 결과 (회원 상세 시트를 그대로 쓴다) */
+  function openGuest(g) {
+    var s = (g && g.stats) || {};
+    openPlayer({
+      nick: (g && g.label) || '게스트', guest: true, admin: false, qa: false,
+      games: +(s.g || 0), wins: +(s.w || 0), losses: +(s.l || 0), ties: +(s.t || 0),
+      hrs: +(s.hr || 0), best: +(s.best || 0), runs: +(s.runs || 0), innings: +(s.inn || 0),
+      hits: +(s.hits || 0), ra: +(s.ra || 0), psec: +(s.psec || 0),
+      roster: null,
+      sessions: Array.isArray(s.sessions) ? s.sessions : [],
+      master: { g: 0, w: 0, l: 0, rating: 1000 },
+      updated: g && g.at ? new Date(g.at).toISOString() : '',
+      activity: (g && g.a) || null, gid: (g && g.id) || ''
+    });
   }
 
   /* ---------- 랭킹 마스터 대결 ---------- */
@@ -15309,8 +15400,26 @@ window.__test = {
     fillGiftTargets();
   }
 
-  /* 관리자 패널 — 실시간 접속 현황 */
+  /* 관리자 패널 — 실시간 접속 현황 (회원 + 익명 게스트) */
   var adminLiveTimer = 0;
+  var LIVE_GUESTS = [];
+  function agoText(ago) {
+    if (ago < 0) return '—';
+    if (ago <= 30) return ago + '초 전';
+    if (ago < 3600) return Math.round(ago / 60) + '분 전';
+    if (ago < 86400) return Math.round(ago / 3600) + '시간 전';
+    return Math.round(ago / 86400) + '일 전';
+  }
+  function guestRecLine(s) {
+    s = s || {};
+    var g = +(s.g || 0);
+    if (!g) return '';
+    var t = g + '경기 ' + (+(s.w || 0)) + '승';
+    if (+(s.l || 0)) t += ' ' + (+s.l) + '패';
+    if (+(s.t || 0)) t += ' ' + (+s.t) + '무';
+    if (+(s.inn || 0)) t += ' · ' + (+s.inn) + '이닝';
+    return t;
+  }
   async function renderAdminLive() {
     if (!st.admin || !ui.adminBody) return;
     var wrap = q('adminLive');
@@ -15322,6 +15431,9 @@ window.__test = {
     wrap.innerHTML = '<div class="rm-hd"><b>접속 현황</b><span>불러오는 중…</span></div>';
     try {
       var rows = (await BYBCloud.leaderboard(500)) || [];
+      /* 익명 게스트도 같은 주기로 같이 읽어 온다 (RLS: 관리자만 읽힌다) */
+      var gs = [];
+      try { gs = BYBCloud.guestSessions ? ((await BYBCloud.guestSessions(150)) || []) : []; } catch (e) { gs = []; }
       var now = Date.now();
       var list = rows.map(function (r) {
         var s = r.stats || {};
@@ -15333,22 +15445,59 @@ window.__test = {
         };
       }).filter(function (x) { return !x.qa; });
       list.sort(function (a, b) { return a.ago - b.ago; });
+      var glist = gs.map(function (r) {
+        var s = r.stats || {};
+        var t = r.updated_at ? Date.parse(r.updated_at) : 0;
+        return {
+          id: String(r.guest_id || ''), label: String(r.label || '게스트'),
+          a: r.activity || null, stats: s, qa: !!s.qa,
+          ago: t ? Math.max(0, Math.round((now - t) / 1000)) : -1, at: t
+        };
+      }).filter(function (x) {
+        return x.id && !x.qa && !/QA|test/i.test(x.label) && x.ago >= 0 && x.ago <= 86400;
+      });
+      glist.sort(function (a, b) { return a.ago - b.ago; });
+      LIVE_GUESTS = glist;
       var online = list.filter(function (x) { return x.ago >= 0 && x.ago <= 30; }).length;
-      var h = '<div class="rm-hd"><b>접속 현황</b><span>🟢 온라인 ' + online + '명 / 전체 ' + list.length + '명 · 4초마다 자동 갱신</span></div>';
+      var gon = glist.filter(function (x) { return x.ago <= 30; }).length;
+      var h = '<div class="rm-hd"><b>접속 현황</b><span>🟢 온라인 ' + online + '명 / 회원 ' + list.length + '명 · 익명 ' + glist.length + '명 · 4초마다 자동 갱신</span></div>';
       if (!list.length) {
         h += '<div class="rank-empty" style="padding:10px 6px">아직 회원이 없어요.</div>';
       } else {
         list.forEach(function (x) {
           var on = x.ago >= 0 && x.ago <= 30;
-          var when = x.ago < 0 ? '—' : (on ? x.ago + '초 전' : (x.ago < 3600 ? Math.round(x.ago / 60) + '분 전' : (x.ago < 86400 ? Math.round(x.ago / 3600) + '시간 전' : Math.round(x.ago / 86400) + '일 전')));
           h += '<div class="adm-live"><span class="adm-dot' + (on ? ' on' : '') + '">●</span>' +
             '<b>' + esc(x.nick) + '</b>' +
             '<span class="adm-act">' + esc(activityLabel(x.a)) + '</span>' +
-            '<span class="adm-ago">' + esc(when) + '</span></div>';
+            '<span class="adm-ago">' + esc(agoText(x.ago)) + '</span></div>';
         });
-        h += '<p class="rank-hint">온라인 = 최근 30초 안에 화면을 보낸 회원 · 상태는 4초마다 새로 받아 옵니다.</p>';
+        h += '<p class="rank-hint">온라인 = 최근 30초 안에 화면을 보낸 플레이어 · 상태는 4초마다 새로 받아 옵니다.</p>';
+      }
+      /* ---- 익명(로그인 없이) 플레이어 ---- */
+      h += '<div class="rm-hd" style="margin-top:9px"><b>익명 게스트</b><span>' +
+        (glist.length ? '🟡 접속 ' + gon + '명 / 최근 24시간 ' + glist.length + '명 · 로그인 없이 플레이' : '지금은 없음') +
+        '</span></div>';
+      if (!glist.length) {
+        h += '<div class="rank-empty" style="padding:8px 6px">로그인 없이 플레이 중인 게스트가 없어요.</div>';
+      } else {
+        glist.forEach(function (x, i) {
+          var on = x.ago <= 30;
+          var rec = guestRecLine(x.stats);
+          h += '<div class="adm-live tap" data-g="' + i + '"><span class="adm-dot' + (on ? ' on' : '') + '">●</span>' +
+            '<b>' + esc(x.label) + '<i class="adm-badge">익명</i></b>' +
+            '<span class="adm-act">' + esc(activityLabel(x.a)) + (rec ? ' · ' + esc(rec) : '') + '</span>' +
+            '<span class="adm-ago">' + esc(agoText(x.ago)) + '</span></div>';
+        });
+        h += '<p class="rank-hint">줄을 누르면 그 게스트의 플레이 이닝·전적·최근 경기 결과를 봅니다.</p>';
       }
       wrap.innerHTML = h;
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-g]'), function (b) {
+        b.addEventListener('click', function () {
+          var g = LIVE_GUESTS[+b.getAttribute('data-g')];
+          if (g) openGuest(g);
+        });
+      });
+      if (ui.adminSub) ui.adminSub.textContent = '회원 ' + list.length + '명 · 익명 게스트 ' + glist.length + '명';
       /* 공지 대상 드롭다운도 함께 새로 고친다 */
       fillNoticeTargets(list);
     } catch (e) {
@@ -15622,6 +15771,7 @@ window.__test = {
         /* 로그인 없이 플레이한 판도 상세히 남긴다 (지시 28·29) */
         addGuestGame(!!arguments[0], !!arguments[1]);
         maybeGuestBar(true);
+        pushGuest();                     /* 익명 플레이어의 경기 기록을 관리자 쪽에 남긴다 */
       }
       return r;
     };
@@ -15698,19 +15848,29 @@ window.__test = {
   /* ---------- 시작 ---------- */
   renderAuth();
   try { renderOppLine(); } catch (e) { }
-  /* 접속 현황 하트비트 — 화면이 바뀌었거나 12초가 지나면 조용히 저장한다 */
-  var lastActKey = '', lastPushAt = 0;
+  /* 접속 현황 하트비트 — 화면이 바뀌었거나 12초가 지나면 조용히 저장한다.
+     로그인 전에는 같은 주기로 익명 게스트 heartbeat 를 보낸다(관리자 접속 현황). */
+  var lastActKey = '', lastPushAt = 0, lastGuestKey = '', lastGuestAt = 0;
   setInterval(function () {
-    if (!st.user) return;
     var a = currentActivity();
     var key = a[0] + '|' + a[1];
     var now = Date.now();
-    if (key !== lastActKey || now - lastPushAt > 12000) {
-      lastActKey = key;
-      lastPushAt = now;
-      push('silent');
+    if (st.user) {
+      if (key !== lastActKey || now - lastPushAt > 12000) {
+        lastActKey = key;
+        lastPushAt = now;
+        push('silent');
+      }
+      return;
+    }
+    if (key !== lastGuestKey || now - lastGuestAt > 12000) {
+      lastGuestKey = key;
+      lastGuestAt = now;
+      pushGuest();
     }
   }, 6000);
+  /* 첫 화면을 열자마자 한 번 — 관리자 접속 현황에 바로 뜬딜 */
+  setTimeout(function () { if (!st.user) { lastGuestKey = ''; lastGuestAt = Date.now(); pushGuest(); } }, 1500);
   /* 5초 공지 — 처음 한 번 기준점을 잡고, 이후 4초마다 새 공지를 확인한다 */
   setTimeout(function () { pollNotices(true); }, 1200);
   setInterval(function () { pollNotices(false); }, 4000);
