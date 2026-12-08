@@ -15869,7 +15869,7 @@ window.__test = {
       pushGuest();
     }
   }, 6000);
-  /* 첫 화면을 열자마자 한 번 — 관리자 접속 현황에 바로 뜬딜 */
+  /* 첫 화면을 열자마자 한 번 — 관리자 접속 현황에 바로 뜨도록 */
   setTimeout(function () { if (!st.user) { lastGuestKey = ''; lastGuestAt = Date.now(); pushGuest(); } }, 1500);
   /* 5초 공지 — 처음 한 번 기준점을 잡고, 이후 4초마다 새 공지를 확인한다 */
   setTimeout(function () { pollNotices(true); }, 1200);
