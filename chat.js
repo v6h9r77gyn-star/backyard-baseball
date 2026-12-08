@@ -391,12 +391,29 @@
         window.BYBAcct && window.BYBAcct.say && window.BYBAcct.say('보내지 못했어요 · ' + ((e && e.message) || ''));
       } finally { if (go) go.disabled = false; inp.focus(); }
     });
+    /* 입력창에서 Enter로 바로 보내기 (전역 단축키가 막아 전송이 안 되던 문제) */
+    var gi = el('chatGlobalInput'), ggo = el('chatGlobalSend');
+    if (gi) gi.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); if (ggo) ggo.click(); }
+    });
+    var di = el('chatDmInput');
+    if (di) di.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !ev.shiftKey) { ev.preventDefault(); if (df && df.requestSubmit) df.requestSubmit(); }
+    });
     var login = el('chatLogin');
     if (login) login.addEventListener('click', function () {
       closeChat();
       if (window.BYBAcct && window.BYBAcct.openAuth) window.BYBAcct.openAuth('up');
     });
-    /* 다른 시트(랭킹 등)가 위에 열리면 채팅은 닫는다 */
+    /* 다른 시트(랭킹·카드·팩·기록·로그인 등)가 위에 열리면 채팅은 닫는다 */
+    try {
+      var watch = new MutationObserver(function () {
+        if (!S.open) return;
+        var other = document.querySelector('#rankSheet.show, #cardSheet.show, #packSheet.show, #collSheet.show, #pickSheet.show, #masterSheet.show, #recSheet.show, #playerSheet.show, #adminSheet.show, #authSheet.show, #oppSheet.show, #bugSheet.show');
+        if (other) closeChat();
+      });
+      watch.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    } catch (e) { }
     document.addEventListener('keydown', function (ev) {
       if (ev.key === 'Escape' && S.open) { closeChat(); }
     });

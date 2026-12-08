@@ -9290,8 +9290,8 @@ function pickTopPitcher() {
       if (!p) continue;
       const q = pstatOf(p);
       if (!q.pitches) continue;
-      const sc = (q.k | 0) * 0.9 - (q.bb | 0) * 0.5 + (q.outs | 0) * 0.12
-        - (q.r | 0) * 0.6 + (k === winTeam ? 0.8 : 0);
+      const sc = (q.outs | 0) * 0.30 - (q.r | 0) * 0.90 + (q.k | 0) * 0.25
+        - (q.bb | 0) * 0.40 + (k === winTeam ? 1.2 : 0);
       if (sc > bs) { bs = sc; best = { p: p, ps: q, team: k }; }
     }
   }
@@ -9483,7 +9483,8 @@ function saveRecord(win, tie) {
     if (!win && !tie) localStorage.setItem('byb.losses', String(+(localStorage.getItem('byb.losses') || 0) + 1));
     if (tie) localStorage.setItem('byb.ties', String(+(localStorage.getItem('byb.ties') || 0) + 1));
     localStorage.setItem('byb.hrs', String(+(localStorage.getItem('byb.hrs') || 0) + G.hr));
-    const best = +(localStorage.getItem('byb.best') || 0);
+    const bestRaw = +(localStorage.getItem('byb.best') || 0);
+    const best = Number.isFinite(bestRaw) ? bestRaw : 0;
     if (G.sc.A > best) localStorage.setItem('byb.best', String(G.sc.A));
     /* 누적 득점 · 이닝 · 최근 경기 (내 기록 판) */
     localStorage.setItem('byb.runs', String(+(localStorage.getItem('byb.runs') || 0) + (G.sc.A || 0)));
@@ -9746,11 +9747,14 @@ function startPlay(hit) {
     groundOut = fieldT < bEta - 0.10;
   }
   if (groundOut) type = 'ground';
+  /* 담장을 넘어간 타구는 홈런이다 — 아래 2루타·3루타 판정이 이걸 덮어쓰면
+     공이 담장 밖으로 계속 날아가 플레이가 멈춘 것처럼 보였다 */
+  else if (pred.over) type = 'hr';
   else if (!grounder && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
   else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 3) type = 'triple';
   else if (!grounder && dist > fenceR(hit.dir) * 0.80) type = 'double';
-  if (P.under) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
-  if (P.cbunt) type = 'single';                          // 크레이지 번트는 누구도 잡지 못한다
+  if (P.under && !pred.over) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
+  if (P.cbunt && !pred.over) type = 'single';                          // 크레이지 번트는 누구도 잡지 못한다
   P.type = type;
 
   // ---- infield fly: <2 outs, runners on 1st and 2nd, a pop an infielder can get ----
@@ -10367,12 +10371,18 @@ function updatePlay(dt) {  if (!P.active) return;
 
     /* 담장 판정: 펜스 두께만큼(0.6ft)만 넘으면 맞은 것으로 보고, 공을 펜스면에 붙인다 */
     if (P.t > 0.2 && Math.hypot(ball.x, ball.z) > fenceAt(ball.x, ball.z) + 0.6) {
+      const wallH = fenceHAt(Math.atan2(ball.x, ball.z) * R2D);
+      if (P.type !== 'hr' && ball.h >= wallH) {
+        /* 예측과 실제 궤적이 달라 담장 위로 넘어갔으면 홈런으로 정리한다.
+           (전에는 이 경우 아무 판정도 없어 공이 구장 밖 400ft까지 날아갔다) */
+        forceHomer();
+      }
       if (P.type === 'hr') {
         P.phase = 'trot';
         FSCENE.ball = null;
         spawnDust(ball.x, ball.z, 10);
         FSCENE.flash = RM ? 0.25 : 1;
-      } else if (ball.h < fenceHAt(Math.atan2(ball.x, ball.z) * R2D)) {
+      } else if (ball.h < wallH) {
         /* 맞은 공은 수평·수직 모두 반사되고, 펜스면 위로 되돌아온다 */
         const rr = Math.hypot(ball.x, ball.z) || 1;
         const fr = fenceAt(ball.x, ball.z) * 0.985;
@@ -10393,6 +10403,16 @@ function updatePlay(dt) {  if (!P.active) return;
           banner('담장 맞고', '공이 펜스에 맞고 되돌아옵니다', 'warn');
         }
       }
+    }
+
+    /* 안전장치: 어떤 이유로든 공이 담장 밖으로 멀리 나가면 그 자리에서 되돌린다.
+       (담장 판정을 빠져나가 공이 구장 밖으로 사라지면 플레이가 멈춘 것처럼 보였다) */
+    if (Math.hypot(ball.x, ball.z) > fenceAt(ball.x, ball.z) + 25) {
+      const rr = Math.hypot(ball.x, ball.z) || 1;
+      const fr = fenceAt(ball.x, ball.z) * 0.97;
+      ball.x = ball.x / rr * fr; ball.z = ball.z / rr * fr;
+      ball.vx *= -0.28; ball.vz *= -0.28; ball.vy = -Math.abs(ball.vy) * 0.35 - 1.5;
+      ball.h = Math.min(ball.h, 6);
     }
 
     if (P.type === 'flyout' && P.chaser && !P.errFly) {
@@ -10524,6 +10544,17 @@ function updatePlay(dt) {  if (!P.active) return;
     }
     ball.x += ball.vx * dt * rollCarry(); ball.z += ball.vz * dt * rollCarry();
     ball.h = 0.15;
+    /* 굴러가는 공도 담장을 통과하지 않는다 — 넘어가면 야수가 펜스 앞에 막혀
+       공을 영원히 쫓게 되고 플레이가 끝나지 않는다 */
+    {
+      const rr2 = Math.hypot(ball.x, ball.z) || 1;
+      const lim2 = fenceAt(ball.x, ball.z) - 0.8;
+      if (rr2 > lim2) {
+        const k2 = lim2 / rr2;
+        ball.x *= k2; ball.z *= k2;
+        ball.vx *= -0.28; ball.vz *= -0.28;
+      }
+    }
     const ch = P.chaser;
     if (ch && !P.picked) {
       const d = Math.hypot(ch.x - ball.x, ch.z - ball.z);
@@ -10780,6 +10811,13 @@ function chooseThrowBase() {
 
 function startThrow(base, forced) {
   if (P.throw) return;
+  /* 같은 플레이에서 이미 던졌던 베이스로 또 던지지 않는다(자동 플레이 포함).
+     전에는 실책 뒤 자동 송구가 같은 베이스로 계속 던지며 플레이가 늘어졌다. */
+  if (base && P.thrownBases && P.thrownBases[base] && !P.quickThrow) {
+    const alt = pickThrowTarget();
+    if (!alt.base) { P.holdEnd = true; return; }
+    base = alt.cut ? null : alt.base;
+  }
   P.backup = null; P.loose = null;
   let cutTo = null;
   if (base === undefined || base === null) {
@@ -10918,6 +10956,21 @@ function throwPos() {
     x: lerp(t.x0, t.x1, u), z: lerp(t.z0, t.z1, u),
     h: lerp(t.h0, t.h1, u) + Math.sin(Math.PI * u) * (t.arc || 6)
   };
+}
+
+/* 타구가 뒤늦게 담장을 넘어갔을 때 홈런으로 정리한다 (예측·실제 궤적 불일치 대비) */
+function forceHomer() {
+  if (!P.active || P.type === 'hr') return;
+  P.type = 'hr';
+  P.picked = true; P.endAt = 0; P.holdDone = false; P.afterCatch = false;
+  for (const r of P.runners) {
+    if (r.out) continue;
+    r.dir = 1; r.done = false; r.maxU = undefined; r.tagging = false; r.tagWait = 0;
+    r.target = 4; r.fast = true;
+  }
+  banner(hrLabel(P.hit ? P.hit.dir : 0), (P.hit ? P.hit.batter.n : '타자') + '의 대형 타구');
+  beep('hr');
+  crowdCheer(P.hit && P.hit.who === 'A' ? 'hr' : 'sigh', 3.0);
 }
 
 function endPlay() {
@@ -11444,6 +11497,10 @@ function onCanvasTap(e) {
 window.addEventListener('pointerdown', unlockAudio, { once: true });
 window.addEventListener('keydown', unlockAudio, { once: true });
 window.addEventListener('keydown', e => {
+  /* 입력창(로그인·채팅·공지 등)에서는 게임 단축키를 가로채지 않는다 —
+     스페이스·엔터 preventDefault 때문에 띄어쓰기 입력과 엔터 전송이 막혔다 */
+  const tg = e.target;
+  if (tg && (tg.tagName === 'INPUT' || tg.tagName === 'TEXTAREA' || tg.tagName === 'SELECT' || tg.isContentEditable)) return;
   const onBtn = !!(e.target && e.target.closest && e.target.closest('button'));
   if (G.paused) {
     /* TIME OUT: Esc만 닫고, 스페이스·엔터로 투구·스윙이 나가지 않게 막는다 */
@@ -12081,7 +12138,7 @@ window.__test = {
       losses: +(lsGet('byb.losses') || 0),
       ties: +(lsGet('byb.ties') || 0),
       hrs: +(lsGet('byb.hrs') || 0),
-      best: +(lsGet('byb.best') || 0),
+      best: (function () { var v = +(lsGet('byb.best') || 0); return Number.isFinite(v) ? v : 0; })(),
       runs: +(lsGet('byb.runs') || 0),
       innings: +(lsGet('byb.innings') || 0),
       recent: readRecent(),
@@ -13564,7 +13621,9 @@ window.__test = {
 
   /* 보상 수령 — 로그인 계정에만 팩을 넣는다(카드팩은 계정 귀속).
      다른 기기에서 이미 받았을 수 있으므로 서버 기록을 한 번 읽어 보고 결정한다. */
+  var claiming = false;      /* 연타 방지 락: 수령 요청이 진행 중이면 두 번 지급하지 않는다 */
   function claim(quiet) {
+    if (claiming) return false;
     var o = load();
     if (o.claimed) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
     if (o.inn < GOAL) { if (!quiet) toast('이번 주 ' + (GOAL - o.inn) + '이닝만 더 플레이하면 받을 수 있어요'); return false; }
@@ -13576,6 +13635,8 @@ window.__test = {
       return false;
     }
     if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    claiming = true;
+    var done = function (v) { claiming = false; return v; };
     /* 서버를 먼저 확인 — 이미 받은 기록이 있으면 팩을 더 주지 않는다 */
     var give = function () { return grant(o); };
     try {
@@ -13586,14 +13647,14 @@ window.__test = {
             o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now();
             save(o); paint();
             if (!quiet) toast('이번 주 보상은 이미 받았어요');
-            return false;
+            return done(false);
           }
           if (sv && String(sv.key) === o.key) o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
-          return grant(o);
-        }).catch(function () { return grant(o); });
+          return done(grant(o));
+        }).catch(function () { return done(grant(o)); });
       }
     } catch (e) { }
-    return give();
+    return done(give());
   }
 
   function grant(o) {
