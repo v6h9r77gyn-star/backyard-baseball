@@ -2500,7 +2500,7 @@ const PARKS = [
   {
     key: 'steele', name: '스틸 스타디움', short: 'STEELE STADIUM', tab: '스틸',
     sub: '에르니네 뒷마당 · 수영장 홈런', tip: '왼쪽 수영장 · 중견 펜스가 파고든다',
-    LF: 120, CF: 140, RF: 134, wall: 7.5, wallStyle: 'wood', surface: 'grass',
+    LF: 156, CF: 190, RF: 172, wall: 7.5, wallStyle: 'wood', surface: 'grass', pow: 1.317,
     grass: ['#5cae4c', '#52a044', '#5aa94b'], grassDark: '#3f8038',
     dirt: '#cd9f6a', sky: ['#77c4ee', '#a8dcf2', '#d8f0f3'], far: 'houses',
     swatch: 'linear-gradient(180deg,#8fd0ef 0 40%,#5aa94b 40% 100%)',
@@ -2514,7 +2514,7 @@ const PARKS = [
   {
     key: 'eckman', name: '에크먼 에이커스', short: 'ECKMAN ACRES', tab: '에크먼',
     sub: '킴미네 정원 · 짧은 펜스', tip: '짧은 펜스 · 왼쪽 애기풀장',
-    LF: 110, CF: 136, RF: 108, wall: 7, wallStyle: 'hedge', surface: 'grass',
+    LF: 141, CF: 174, RF: 138, wall: 7, wallStyle: 'hedge', surface: 'grass', pow: 1.262,
     grass: ['#64b851', '#59aa48', '#61b24e'], grassDark: '#3c8a36',
     dirt: '#cfa26d', sky: ['#7fc9f0', '#b2e0f4', '#dcf1f4'], far: 'hedge',
     swatch: 'linear-gradient(180deg,#8fd0ef 0 40%,#61b24e 40% 100%)',
@@ -2528,7 +2528,7 @@ const PARKS = [
   {
     key: 'parks', name: '파크스 2구장', short: 'PARKS DEPT #2', tab: '파크스',
     sub: '공원 야구장 · 전광판', tip: '넓은 외야 · 중견 전광판',
-    LF: 144, CF: 158, RF: 148, wall: 13, wallStyle: 'chain', surface: 'grass',
+    LF: 170, CF: 190, RF: 174, wall: 13, wallStyle: 'chain', surface: 'grass', pow: 1.175,
     grass: ['#55a347', '#4b9741', '#55a347'], grassDark: '#357a30',
     dirt: '#c79a66', sky: ['#6fbfe9', '#a4d8ee', '#d2ecf1'], far: 'trees',
     swatch: 'linear-gradient(180deg,#8fd0ef 0 40%,#4b9741 40% 100%)',
@@ -2542,7 +2542,7 @@ const PARKS = [
   {
     key: 'tincan', name: '깡통 골목', short: 'TIN CAN ALLEY', tab: '깡통',
     sub: '아스팔트 · 높은 담장', tip: '높은 담장 · 홈런이 담장 맞고 떨어진다',
-    LF: 152, CF: 164, RF: 150, wall: 24, wallStyle: 'concrete', surface: 'asphalt',
+    LF: 174, CF: 192, RF: 172, wall: 24, wallStyle: 'concrete', surface: 'asphalt', pow: 1.122,
     grass: ['#8b8f92', '#7f8386', '#888c8f'], grassDark: '#6b6f72',
     dirt: '#a6aaac', sky: ['#9fc6d8', '#bfdae4', '#dce8e7'], far: 'city',
     swatch: 'linear-gradient(180deg,#9fc6d8 0 40%,#84888b 40% 100%)',
@@ -2556,7 +2556,7 @@ const PARKS = [
   {
     key: 'playground', name: '플레이그라운드 커먼스', short: 'PLAYGROUND COMMONS', tab: '놀이터',
     sub: '공원 운동장 · 왼쪽 짧은 펜스', tip: '왼쪽 짧은 펜스 · 오른쪽 높은 담장 · 오른쪽 밴',
-    LF: 116, CF: 148, RF: 140, wall: 6.5, wallStyle: 'wood', surface: 'grass',
+    LF: 146, CF: 186, RF: 172, wall: 6.5, wallStyle: 'wood', surface: 'grass', pow: 1.235,
     grass: ['#5fb44e', '#55a646', '#5cae4b'], grassDark: '#3d8a36',
     dirt: '#c99c67', sky: ['#79c6ef', '#abdcef', '#d8eef3'], far: 'trees',
     swatch: 'linear-gradient(180deg,#8fd0ef 0 40%,#57a848 40% 100%)',
@@ -2571,7 +2571,7 @@ const PARKS = [
   {
     key: 'sandy', name: '샌디 플랫', short: 'SANDY FLATS', tab: '샌디',
     sub: '모래사장 · 낮은 로프 펜스', tip: '모래가 땅볼을 삼킨다 · 담장이 거의 없다',
-    LF: 178, CF: 205, RF: 182, wall: 2.4, wallStyle: 'rope', surface: 'sand',
+    LF: 196, CF: 222, RF: 200, wall: 2.4, wallStyle: 'rope', surface: 'sand', pow: 1.087,
     grass: ['#e8d8a6', '#dfcd97', '#e4d29f'], grassDark: '#c9b482',
     dirt: '#c9ad78', sky: ['#8fc8e6', '#c3dfe8', '#ecd9ae'], far: 'desert',
     swatch: 'linear-gradient(180deg,#9fd0ea 0 46%,#e0cd97 46% 100%)',
@@ -2589,7 +2589,7 @@ const PARKS = [
   {
     key: 'cement', name: '시멘트 가든', short: 'CEMENT GARDENS', tab: '시멘트',
     sub: '골목 주차장 · 낮은 벽돌 담', tip: '단단한 바닥 · 왼쪽 라인 홈런 · 중견 덤프스터',
-    LF: 108, CF: 126, RF: 122, wall: 9, wallStyle: 'brick', surface: 'cement',
+    LF: 138, CF: 166, RF: 158, wall: 9, wallStyle: 'brick', surface: 'cement', pow: 1.286,
     grass: ['#9a9d99', '#90938f', '#989b97'], grassDark: '#777a76',
     dirt: '#b7b4ab', sky: ['#9dc8dc', '#c3dbe4', '#e2e8e4'], far: 'city',
     swatch: 'linear-gradient(180deg,#9fc6d8 0 40%,#8f928e 40% 100%)',
@@ -2604,7 +2604,7 @@ const PARKS = [
   {
     key: 'dirt', name: '더트 야즈', short: 'DIRT YARDS', tab: '더트',
     sub: '공사판 흙 운동장 · 파란 건물', tip: '네모난 흙바닥 · 오른쪽 중견 파란 건물이 홈런을 막는다',
-    LF: 168, CF: 150, RF: 168, wall: 9, wallStyle: 'construction', surface: 'dirt',
+    LF: 192, CF: 176, RF: 192, wall: 9, wallStyle: 'construction', surface: 'dirt', pow: 1.154,
     grass: ['#c79a5c', '#bf9253', '#c69a5d'], grassDark: '#8f6a3b',
     dirt: '#b98a4f', sky: ['#8ec8e2', '#bad9e2', '#e2ddc0'], far: 'city',
     swatch: 'linear-gradient(180deg,#8fd0ef 0 40%,#bd9052 40% 100%)',
@@ -2686,34 +2686,72 @@ const ZONE_DRAW = 1.0;
    (이 창이 없으면 사용자 스윙은 언제나 "빠름"이 된다) */
 const LATE_WIN = 0.22;
 
-/* ---------------- bird-eye (field) projection ---------------- */
-/* 원작 97의 수비 화면은 파크 전체(담장·덕아웃·관중석)가 한눈에 들어오는 넓은 부감이다.
-   예전 값은 다이아몬드가 화면을 꽉 채워 공 하나하나가 과장돼 보였다. */
-/* 수비 화면 투영 — 포수 뒤 높은 곳에서 살짝 눕혀 내려다보는 원근 시점.
-   · 가까울수록 크게(persp): 내야가 넓고 외야가 좁아져 "눕힌 각"이 생긴다
-   · 높이(y): 화면 위로 확실히 떠오르게 yft 를 키워, 뜬공과 땅볼이 눈으로 구분된다
-   · 담장 벽면도 같은 yft 로 그려지므로 물리 담장 높이와 화면 담장 높이가 일치한다 */
-const FV = { bot: 0.905, top: 0.120, pxft: 0.0051, yft: 0.0056, widen: 0.24, curve: 2.15, hgt: 0.95, hgtNear: 0.26 };
-function setupField() { FV.pxft = W * 0.0051; FV.yft = H * 0.0056; }
+/* ---------------- field projection: real 3D camera ---------------- */
+/* 수비 화면은 이제 2D 세로 늘이기가 아니라 **실제 3D 카메라**다.
+   카메라 = 홈플레이트 뒤 `back` ft, 높이 `high` ft, 아래로 `pitch` 각도로 내려다본다.
+   월드 좌표 (x: 좌우 ft, z: 홈에서 외야 쪽 ft, h: 높이 ft) → 화면은 표준 원근 투영:
+       depth = high·sinθ + (z+back)·cosθ
+       sx = W/2 + f·x/depth
+       sy = cy − f·((h·hEx − high)·cosθ + (z+back)·sinθ)/depth
+   · f(초점거리)는 1루가 화면 폭의 halfW 에 오도록 잡는다 → 다이아몬드가 가로:세로 ≈ 1:0.8
+   · 세로로 긴 다이아몬드(예전 1:2.4)가 사라지고, 외야는 원근 때문에 납작해지지 않는다
+   · 높이 h 는 hEx 배로 과장한다(공·담장·그림자가 모두 같은 척도 — 화면에서 떠 보이게)
+   · 원경일수록 sc(스프라이트 배율)가 작아져 야수·공이 실제처럼 멀어 보인다 */
+const FCAM = {
+  back: 300, high: 300, pitch: 71 * D2R,  // 카메라: 홈 뒤 300ft·높이 300ft·내려보는 각 71°
+  halfW: 0.44, homeY: 0.845,               // 1루 화면 폭 비율 · 홈플레이트 화면 y 비율
+  hVY: 4.0,                                // 화면 세로: 높이 1ft 를 4px 로 (스프라이트·담장·공이 같은 척도)
+  hEx: 3.0,                                // 계산된 높이 과장 배율 (setupField 가 pitch 로부터 구한다)
+  sp: 1, cp: 0, f: 0, cy: 0, d0: 0
+};
+function setupField() {
+  const sp = Math.sin(FCAM.pitch), cp = Math.cos(FCAM.pitch);
+  FCAM.sp = sp; FCAM.cp = cp;
+  const dep1 = FCAM.high * sp + (63.6 + FCAM.back) * cp;
+  FCAM.f = W * FCAM.halfW * dep1 / 63.6;
+  const dep0 = FCAM.high * sp + FCAM.back * cp;
+  /* 홈플레이트를 하단 HUD(타자 카드·전광판) 바로 위에 둔다 — 화면 높이가 바뀌어도 가려지지 않게 */
+  FCAM.homeY = clamp((H - 132) / H, 0.72, 0.90);
+  FCAM.cy = H * FCAM.homeY + FCAM.f * ((FCAM.back * sp - FCAM.high * cp) / dep0);
+  FCAM.d0 = FCAM.high * sp + (24 + FCAM.back) * cp;
+  /* 높이 1ft 가 화면에서 항상 같은 세로 길이로 보이게 과장 배율을 잡는다 */
+  FCAM.hEx = (FCAM.hVY * dep0) / Math.max(0.05, FCAM.f * cp);
+}
 function pf(x, z, h) {
-  h = h || 0;
-  const t = clamp(z / FIELD_R, -0.5, 1.42);
-  const tc = t <= 0 ? t * 0.82 : Math.pow(t, FV.curve);
-  const near = clamp(1 - t, 0, 1);
-  const persp = 1 + FV.widen * near * near;
-  const sx = W * 0.5 + x * FV.pxft * persp;
-  const sy = H * (FV.bot - (FV.bot - FV.top) * tc) - h * FV.yft * (FV.hgt + FV.hgtNear * near);
-  return { sx: sx, sy: sy, t: t, sc: 0.64 + 0.44 * near };
+  const sp = FCAM.sp, cp = FCAM.cp, E = FCAM.high, B = FCAM.back, f = FCAM.f;
+  const depth = E * sp + (z + B) * cp;
+  const hh = (h || 0) * FCAM.hEx;
+  return {
+    sx: W * 0.5 + f * x / depth,
+    sy: FCAM.cy - f * ((hh - E) * cp + (z + B) * sp) / depth,
+    t: clamp(z / FIELD_R, -0.5, 1.6),
+    sc: clamp(FCAM.d0 / depth, 0.56, 1.12),
+    d: depth
+  };
 }
 
 /* ---------------- behind-plate (batting) camera ---------------- */
-const BC = { eye: [0, -22, 15.5], pitch: 18.5 * D2R, f: 0, dir: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1] };
-function setupBatCam() {
-  const a = BC.pitch;
+/* 타석 카메라 — 포수 뒤에서 살짝 높은 눈높이. 투수·내야(2루/유격수)·외야 담장이
+   한 화면에 같이 들어오도록 위치를 잡고, 홈플레이트가 화면의 plateY 위치에 오도록
+   내려보는 각을 자동으로 푼다(카메라 높이·거리를 바꿔도 구도가 무너지지 않는다). */
+const BC = { eye: [0, -18, 20], pitch: 18.5 * D2R, f: 0, fk: 0.85, plateY: 0.79,
+             dir: [0, 1, 0], right: [1, 0, 0], up: [0, 0, 1] };
+function batDirs(a) {
   BC.dir = [0, Math.cos(a), -Math.sin(a)];
   BC.right = [1, 0, 0];
   BC.up = [0, Math.sin(a), Math.cos(a)];
-  BC.f = H * 0.85;
+}
+function setupBatCam() {
+  BC.f = H * (BC.fk || 0.85);
+  let lo = 0.015, hi = 1.35;
+  for (let i = 0; i < 40; i++) {
+    const m = (lo + hi) / 2;
+    batDirs(m);
+    const q = pb(0, PLATE_Z, 0);
+    if (q.sy > H * BC.plateY) lo = m; else hi = m;   // 각을 키우면 화면에서 올라간다
+  }
+  BC.pitch = (lo + hi) / 2;
+  batDirs(BC.pitch);
 }
 function pb(x, z, h) {
   h = h || 0;
@@ -3398,50 +3436,38 @@ function drawBackdrop(g) {
   }
 
   if (p.far === 'city') {
-    // brick blocks and water towers beyond the alley wall
-    for (let i = 0; i < 9; i++) {
-      const bw = 30 + hash(i * 4.7) * 34;
-      const bh = 40 + hash(i * 2.3) * 70;
-      const bx = -20 + i * (W + 40) / 9;
-      const by = fenceY + 8 - bh;
-      g.fillStyle = 'rgb(' + Math.round(118 + 34 * hash(i * 3.1)) + ',' + Math.round(112 + 26 * hash(i * 5.1)) + ',' + Math.round(108 + 22 * hash(i * 7.1)) + ')';
-      g.fillRect(bx, by, bw, bh);
-      g.fillStyle = 'rgba(40,44,46,.55)';
-      for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 3; c2++) {
-        g.fillRect(bx + 5 + c2 * (bw - 12) / 3, by + 7 + r2 * (bh - 14) / 3, Math.max(3, bw * 0.13), Math.max(4, bh * 0.09));
-      }
-      if (i % 3 === 1) {
-        g.fillStyle = '#8b8f92';
-        g.beginPath(); g.ellipse(bx + bw * 0.5, by - 6, 8, 10, 0, 0, TAU); g.fill();
+    /* 골목 너머 도시 스카이라인 — 담장 위로 빌딩 숲이 이어진다 */
+    for (let row = 0; row < 2; row++) {
+      const n = row ? 7 : 9;
+      for (let i = 0; i < n; i++) {
+        const bw = (row ? 46 : 32) + hash(i * 4.7 + row * 3.1) * (row ? 46 : 34);
+        const bh = (row ? 130 : 60) + hash(i * 2.3 + row * 7.7) * (row ? 150 : 90);
+        const bx = -20 + i * (W + 40) / n + (hash(i * 1.7 + row) - 0.5) * 16;
+        const by = fenceY + 8 - bh;
+        const shadeK = row ? 0.84 : 1;
+        g.fillStyle = 'rgb(' + Math.round((118 + 34 * hash(i * 3.1)) * shadeK) + ',' + Math.round((112 + 26 * hash(i * 5.1)) * shadeK) + ',' + Math.round((108 + 22 * hash(i * 7.1)) * shadeK) + ')';
+        g.fillRect(bx, by, bw, bh);
+        g.fillStyle = 'rgba(40,44,46,.55)';
+        for (let r2 = 0; r2 < Math.min(6, Math.round(bh / 22)); r2++) for (let c2 = 0; c2 < 3; c2++) {
+          g.fillRect(bx + 5 + c2 * (bw - 12) / 3, by + 7 + r2 * (bh - 14) / Math.max(2, Math.round(bh / 22)), Math.max(3, bw * 0.13), Math.max(4, bh * 0.035));
+        }
+        if (i % 3 === 1) {
+          g.fillStyle = '#8b8f92';
+          g.beginPath(); g.ellipse(bx + bw * 0.5, by - 6, 8, 10, 0, 0, TAU); g.fill();
+        }
       }
     }
   } else {
     // distant hills
     g.fillStyle = p.far === 'hedge' ? '#79b76a' : p.far === 'desert' ? '#d9c393' : '#6fae62';
     g.beginPath();
-    g.moveTo(0, fenceY - 26);
+    g.moveTo(0, fenceY - 96);
     for (let i = 0; i <= 12; i++) {
       const x = i * W / 12;
-      g.lineTo(x, fenceY - 30 - Math.sin(i * 1.7) * 10 - hash(i * 2.2) * 8);
+      g.lineTo(x, fenceY - 104 - Math.sin(i * 1.7) * 16 - hash(i * 2.2) * 12);
     }
     g.lineTo(W, fenceY + 10); g.lineTo(0, fenceY + 10);
     g.closePath(); g.fill();
-
-    if (p.far === 'houses' || p.far === 'hedge') {
-      // the neighbours' houses over the fence
-      for (let i = 0; i < 3; i++) {
-        const hw = 62 + hash(i * 8.3) * 26, hh = 34 + hash(i * 3.7) * 16;
-        const hx = W * (0.12 + i * 0.34) + (hash(i * 5.9) - 0.5) * 18;
-        const hy = fenceY - 6 - hh;
-        g.fillStyle = i % 2 ? '#f2ead4' : '#e6ddc4';
-        g.fillRect(hx, hy, hw, hh);
-        g.fillStyle = i % 2 ? '#7f5d47' : '#8a6550';
-        g.beginPath(); g.moveTo(hx - 5, hy); g.lineTo(hx + hw * 0.5, hy - 20); g.lineTo(hx + hw + 5, hy); g.closePath(); g.fill();
-        g.fillStyle = 'rgba(110,140,170,.75)';
-        g.fillRect(hx + hw * 0.16, hy + 9, hw * 0.2, hh * 0.3);
-        g.fillRect(hx + hw * 0.56, hy + 9, hw * 0.2, hh * 0.3);
-      }
-    }
 
     if (p.far === 'desert') {
       // 모래 언덕과 선인장 실루엣
@@ -3464,13 +3490,13 @@ function drawBackdrop(g) {
       }
     }
 
-    // tree belt
-    for (let row = 0; row < (p.far === 'desert' ? 0 : 3); row++) {
-      const yBase = fenceY - 6 - row * 20;
-      const rad = 26 - row * 4;
-      for (let i = 0; i < 15 - row * 2; i++) {
-        const x = -30 + i * (W + 60) / (14 - row * 2) + (hash(i * 2.7 + row * 9.1) - 0.5) * 22;
-        const y = yBase + (hash(i * 1.7 + row * 3.3) - 0.5) * 12;
+    // tree belt — 담장 위로 이어지는 동네 나무들
+    for (let row = 0; row < (p.far === 'desert' ? 0 : 5); row++) {
+      const yBase = fenceY - 4 - row * 42;
+      const rad = 44 - row * 5;
+      for (let i = 0; i < 16 - row * 2; i++) {
+        const x = -30 + i * (W + 60) / (15 - row * 2) + (hash(i * 2.7 + row * 9.1) - 0.5) * 24;
+        const y = yBase + (hash(i * 1.7 + row * 3.3) - 0.5) * 14;
         const r = rad * (0.66 + hash(i * 4.3 + row) * 0.6);
         g.fillStyle = 'rgb(' + Math.round(32 + 30 * hash(i + row * 2)) + ',' + Math.round(86 + 44 * hash(i * 3 + row * 5)) + ',' + Math.round(44 + 22 * hash(i * 5 + row)) + ')';
         g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill();
@@ -3478,6 +3504,23 @@ function drawBackdrop(g) {
         g.beginPath(); g.arc(x - r * 0.3, y - r * 0.36, r * 0.5, 0, TAU); g.fill();
       }
     }
+
+    if (p.far === 'houses' || p.far === 'hedge') {
+      // the neighbours' houses over the fence
+      for (let i = 0; i < 3; i++) {
+        const hw = 78 + hash(i * 8.3) * 30, hh = 54 + hash(i * 3.7) * 26;
+        const hx = W * (0.10 + i * 0.34) + (hash(i * 5.9) - 0.5) * 18;
+        const hy = fenceY - 34 - hh;
+        g.fillStyle = i % 2 ? '#f2ead4' : '#e6ddc4';
+        g.fillRect(hx, hy, hw, hh);
+        g.fillStyle = i % 2 ? '#7f5d47' : '#8a6550';
+        g.beginPath(); g.moveTo(hx - 7, hy); g.lineTo(hx + hw * 0.5, hy - 30); g.lineTo(hx + hw + 7, hy); g.closePath(); g.fill();
+        g.fillStyle = 'rgba(110,140,170,.75)';
+        g.fillRect(hx + hw * 0.16, hy + 12, hw * 0.2, hh * 0.3);
+        g.fillRect(hx + hw * 0.56, hy + 12, hw * 0.2, hh * 0.3);
+      }
+    }
+
   }
 }
 
@@ -4138,6 +4181,8 @@ function drawGround(g) {
     if (Math.abs(t.x) > 100 && t.z < 50) continue;
     const p = pf(t.x, t.z, 0);
     if (p.sy < 10 || p.sy > H) continue;
+    /* 내야 흙(스킨) 위에는 풀포기 금지 */
+    if (Math.hypot(t.x, t.z) < 120 && Math.abs(Math.atan2(t.x, t.z) * R2D) < 45) continue;
     const s = (1.0 + t.s * 2.0) * p.sc;
     g.strokeStyle = t.c > 0.55 ? 'rgba(120,190,95,.45)' : 'rgba(40,100,40,.30)';
     g.beginPath(); g.moveTo(p.sx, p.sy); g.lineTo(p.sx + (t.c - 0.5) * 1.6, p.sy - s * 2.2); g.stroke();
@@ -4148,23 +4193,31 @@ function drawGround(g) {
   drawBases(g);
 }
 
-function pathQuad(g, ax, az, bx, bz, w) {
-  const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz) || 1;
-  const nx = -dz / L * w, nz = dx / L * w;
-  const pts = [
-    pf(ax + nx, az + nz), pf(bx + nx, bz + nz), pf(bx - nx, bz - nz), pf(ax - nx, az - nz)
-  ];
-  g.fillStyle = PARK().dirt;
-  fillPoly(g, pts, PARK().dirt);
-}
-
 function drawInfieldDirt(g) {
-  // base path bands
-  const bw = 9.6;
-  pathQuad(g, 0, 0, BASES[1].x, BASES[1].z, bw);
-  pathQuad(g, BASES[1].x, BASES[1].z, BASES[2].x, BASES[2].z, bw);
-  pathQuad(g, BASES[2].x, BASES[2].z, BASES[3].x, BASES[3].z, bw);
-  pathQuad(g, BASES[3].x, BASES[3].z, 0, 0, bw);
+  const p = PARK();
+  /* 내야 전체가 흙인 "스킨" 다이아몬드 (원작 영상 14:30과 같은 모양).
+     · 바깥 경계: 홈을 중심으로 한 부채꼴(파울라인 ±45°) 반지름 122ft
+     · 안쪽: 베이스 패스 안쪽의 잔디 사각형 — 다이아몬드 가운데만 풀이다 */
+  const R = 120;
+  const fan = [pf(0, 0, 0)];
+  for (let i = 0; i <= 48; i++) {
+    const a = lerp(-45, 45, i / 48) * D2R;
+    fan.push(pf(Math.sin(a) * R, Math.cos(a) * R, 0));
+  }
+  fillPoly(g, fan, p.dirt);
+
+  /* 안쪽 잔디 사각형: 네 베이스를 다이아몬드 중심(0, 63.6) 쪽으로 7ft 당긴 사각형 */
+  const ins = 7, cx0 = 0, cz0 = 63.6;
+  const inner = BASES.map(b => {
+    const dx = cx0 - b.x, dz = cz0 - b.z, L = Math.hypot(dx, dz) || 1;
+    return pf(b.x + dx / L * ins, b.z + dz / L * ins, 0);
+  });
+  fillPoly(g, inner, p.grass[1]);
+  /* 잔디 사각형 가장자리에 살짝 그늘 — 흙과 풀의 경계가 또렷해진다 */
+  g.strokeStyle = 'rgba(40,80,30,.22)'; g.lineWidth = 1.4;
+  g.beginPath();
+  for (let i = 0; i < inner.length; i++) { if (i === 0) g.moveTo(inner[i].sx, inner[i].sy); else g.lineTo(inner[i].sx, inner[i].sy); }
+  g.closePath(); g.stroke();
 
   // home plate dirt circle
   dirtCircle(g, 0, 1, 12.5);
@@ -4205,12 +4258,22 @@ function drawChalk(g) {
   g.strokeStyle = 'rgba(252,250,240,.92)';
   g.lineWidth = 2;
   g.lineCap = 'round';
+  /* 파울 라인 */
   for (const sgn of [-1, 1]) {
     const a = sgn * 45 * D2R;
     const r = fenceR(sgn * 44.6);
     const p0 = pf(0, 0, 0), p1 = pf(Math.sin(a) * r, Math.cos(a) * r, 0);
     g.beginPath(); g.moveTo(p0.sx, p0.sy); g.lineTo(p1.sx, p1.sy); g.stroke();
   }
+  /* 베이스 패스 — 흙과 잔디 사각형의 경계를 따라 긋는다 */
+  g.lineWidth = 1.6;
+  g.strokeStyle = 'rgba(252,250,240,.85)';
+  g.beginPath();
+  for (let i = 0; i <= 3; i++) {
+    const q = pf(BASES[i].x, BASES[i].z, 0);
+    if (i === 0) g.moveTo(q.sx, q.sy); else g.lineTo(q.sx, q.sy);
+  }
+  g.stroke();
 }
 
 function drawBases(g) {
@@ -4267,12 +4330,12 @@ function drawDust(g) {
 /* 담장 충돌 파편 — 나무 펜스가 맞으면 조각과 섬광이 튄다 */
 function spawnSparks(x, z, h, n) {
   FSCENE.sparks = FSCENE.sparks || [];
-  const cols = ['255,186,84', '255,230,150', '214,150,80', '255,246,214', '255,138,40'];
-  for (let i = 0; i < (n || 16); i++) {
+  const cols = ['255,186,84', '255,236,170', '226,150,72', '255,252,232', '255,128,28'];
+  for (let i = 0; i < (n || 22); i++) {
     FSCENE.sparks.push({
       x: x, z: z, h: h + rnd(-0.4, 0.6),
-      vx: rnd(-16, 16), vz: rnd(-13, 10), vh: rnd(4, 22),
-      life: 1, max: rnd(0.4, 0.95), c: pick(cols), s: rnd(1.2, 2.8)
+      vx: rnd(-18, 18), vz: rnd(-15, 12), vh: rnd(5, 26),
+      life: 1, max: rnd(0.9, 1.25), c: pick(cols), s: rnd(2.6, 5.2)
     });
   }
   if (FSCENE.sparks.length > 90) FSCENE.sparks.splice(0, FSCENE.sparks.length - 90);
@@ -4292,8 +4355,11 @@ function drawSparks(g) {
   for (const s of list) {
     const p = pf(s.x, s.z, s.h);
     const a = clamp(s.life, 0, 1);
-    g.fillStyle = 'rgba(' + s.c + ',' + (0.85 * a) + ')';
+    /* 파편은 잠깐 동안 또렷하게 — 어두운 테두리를 먼저 깔아 배경과 분리한다 */
     const w = s.s * p.sc * (0.8 + a);
+    g.fillStyle = 'rgba(60,24,0,' + (0.42 * a) + ')';
+    g.fillRect(p.sx - w * 0.72, p.sy - w * 0.72, w * 1.44, w * 3.2);
+    g.fillStyle = 'rgba(' + s.c + ',' + (0.95 * a) + ')';
     g.fillRect(p.sx - w * 0.5, p.sy - w * 0.5, w, w * 2.4);
   }
 }
@@ -4892,10 +4958,10 @@ function renderField(now, dim) {
     const air = b.h > 2.4;
 
     /* ---- 1) 바닥 그림자: 빛은 오른쪽 위 → 그림자는 왼쪽 아래로 길게 떨어진다 ---- */
-    const shW = (rolling ? 5.2 : 5.8 + b.h * 0.16) * ps;
-    const shH = (rolling ? 2.1 : 2.2 + b.h * 0.048) * ps;
-    const ox = (rolling ? 0.8 : 1.3 + b.h * 0.035) * ps;
-    const oy = (rolling ? 0.8 : 1.6 + b.h * 0.02) * ps;
+    const shW = (rolling ? 5.2 : 6.0 + b.h * 0.20) * ps;
+    const shH = (rolling ? 2.1 : 2.3 + b.h * 0.055) * ps;
+    const ox = (rolling ? 0.8 : 1.2 + b.h * 0.10) * ps;
+    const oy = (rolling ? 0.8 : 1.5 + b.h * 0.05) * ps;
     g.fillStyle = walled ? 'rgba(120,52,8,.16)' : 'rgba(10,24,7,' + (rolling ? 0.17 : 0.13) + ')';
     g.beginPath(); g.ellipse(gp.sx - ox * 1.2, gp.sy + oy * 1.3, shW * 1.45, shH * 1.6, 0, 0, TAU); g.fill();
     g.fillStyle = walled ? 'rgba(150,58,6,.42)' : 'rgba(8,20,6,' + (rolling ? 0.62 : (0.30 + 0.22 * (1 - up))).toFixed(2) + ')';
@@ -4956,22 +5022,22 @@ function renderField(now, dim) {
     /* 담장 충돌 섬광: 맞은 자리에서 주황 충격파가 퍼진다 */
     if (P.wallHit) {
       const age = P.t - P.wallHit.t;
-      if (age < 0.6) {
+      if (age < 0.8) {
         const q = pf(P.wallHit.x, P.wallHit.z, P.wallHit.h);
-        const k2 = clamp(age / 0.6, 0, 1);
+        const k2 = clamp(age / 0.8, 0, 1);
         g.save();
-        g.fillStyle = 'rgba(255,206,120,' + (0.5 * (1 - k2)).toFixed(2) + ')';
-        g.beginPath(); g.arc(q.sx, q.sy, 34 * (1 - k2 * 0.4), 0, TAU); g.fill();
+        g.fillStyle = 'rgba(255,206,120,' + (0.6 * (1 - k2)).toFixed(2) + ')';
+        g.beginPath(); g.arc(q.sx, q.sy, 40 * (1 - k2 * 0.4), 0, TAU); g.fill();
         g.strokeStyle = 'rgba(255,' + Math.round(226 - 60 * k2) + ',150,' + (0.95 * (1 - k2)).toFixed(2) + ')';
-        g.lineWidth = 5 * (1 - k2) + 1;
-        g.beginPath(); g.arc(q.sx, q.sy, 10 + 56 * k2, 0, TAU); g.stroke();
-        g.fillStyle = 'rgba(255,240,190,' + (0.55 * (1 - k2)).toFixed(2) + ')';
-        g.beginPath(); g.arc(q.sx, q.sy, Math.max(3, 16 * (1 - k2)), 0, TAU); g.fill();
+        g.lineWidth = 6 * (1 - k2) + 1.4;
+        g.beginPath(); g.arc(q.sx, q.sy, 10 + 62 * k2, 0, TAU); g.stroke();
+        g.fillStyle = 'rgba(255,246,205,' + (0.7 * (1 - k2)).toFixed(2) + ')';
+        g.beginPath(); g.arc(q.sx, q.sy, Math.max(3, 18 * (1 - k2)), 0, TAU); g.fill();
         g.restore();
-      } else if (age > 1.4) P.wallHit = null;
+      } else if (age > 1.6) P.wallHit = null;
     }
     /* ---- 4) 공: 높이 뜰수록 커지고(원근), 땅볼은 지면에 붙어 작게 ---- */
-    const r = clamp((rolling ? 8.6 : 10.2) * (0.70 + 0.44 * gp.sc) * (1 + Math.pow(Math.max(0, b.h), 1.18) / 125), 7.5, 27);
+    const r = clamp((rolling ? 7.0 : 8.2) * (0.70 + 0.44 * gp.sc) * (1 + Math.pow(Math.max(0, b.h), 1.18) / 125), 6, 21);
     if (G.night) {
       const ng = g.createRadialGradient(bp.sx, bp.sy, 1, bp.sx, bp.sy, r * 3.4);
       ng.addColorStop(0, 'rgba(255,250,215,.55)');
@@ -5554,7 +5620,7 @@ function drawZone(g, alpha) {
   const L = Math.min(r.w, r.h) * 0.34;
   g.save();
   g.strokeStyle = 'rgba(255,226,84,' + (alpha === undefined ? 0.95 : alpha) + ')';
-  g.lineWidth = 3.2; g.lineCap = 'square';
+  g.lineWidth = Math.max(3.6, r.w * 0.075); g.lineCap = 'square';
   const corners = [[r.x, r.y, 1, 1], [r.x + r.w, r.y, -1, 1], [r.x, r.y + r.h, 1, -1], [r.x + r.w, r.y + r.h, -1, -1]];
   for (const c of corners) {
     g.beginPath();
@@ -6141,7 +6207,7 @@ function drawBatterFigure(g, x, y, S, o) {
 }
 
 /* ---------- dynamic render ---------- */
-const BAT_ANCHOR = { xf: 0.700, yf: 0.802, hf: 0.292 };
+const BAT_ANCHOR = { xf: 0.700, yf: 0.868, hf: 0.292 };
 
 /* ---- 주자·도루를 배팅뷰(포수 뒤)에 실제로 그린다 ---- */
 function runnerTrackPos(from, u) {
@@ -6456,7 +6522,9 @@ function renderBat(now, dim) {
   if (BSCENE.batter) {
     const b = BSCENE.batter;
     const lh = (b.hand === 'L');
-    const bx = W * (lh ? BAT_ANCHOR.xf : (1 - BAT_ANCHOR.xf)), by = H * BAT_ANCHOR.yf, bh = H * BAT_ANCHOR.hf;
+    const bx = W * (lh ? BAT_ANCHOR.xf : (1 - BAT_ANCHOR.xf));
+    const by = Math.min(H * BAT_ANCHOR.yf, H - 150);
+    const bh = H * BAT_ANCHOR.hf;
     // 야간 타석: 홈플레이트 주위에 내리쬐는 라이트 웅덩이와 빛줄기
     if (G.night) {
       g.save();
@@ -6505,13 +6573,13 @@ function renderBat(now, dim) {
         const q2 = pitchPos(pt, uu);
         const tp = pb(q2.x, q2.z, q2.h);
         if (tp.d < 1) continue;
-        const rr3 = clamp(0.55 * BC.f / tp.d, 12, 40);
+        const rr3 = clamp(0.62 * BC.f / tp.d, 15, 40);
         g.fillStyle = 'rgba(255,255,255,' + (0.07 * (5 - i)) + ')';
         g.beginPath(); g.arc(tp.sx, tp.sy, rr3 * (0.5 + (5 - i) * 0.12), 0, TAU); g.fill();
       }
     }
     if (bp.d > 1) {
-      const r = clamp(0.55 * BC.f / bp.d, 12, 42);
+      const r = clamp(0.62 * BC.f / bp.d, 15, 42);
       const sp = pt.special;
       if (sp === 'FIRE') {
         for (let i = 0; i < 4; i++) {
@@ -7327,12 +7395,19 @@ function buildFielders() {
     }
   }
 }
+/* 외야수 기본 위치 — 담장 모양을 따라간다(구장마다 깊이·모양이 달라도 펜스 앞 15ft) */
+function outfieldSpot(pos) {
+  if (pos === 'CF') return { x: 0, z: Math.max(60, fenceR(0) - 16) };
+  const deg = (pos === 'LF' ? -26 : 26);
+  const r = Math.max(60, fenceR(deg) - 15);
+  const a = deg * D2R;
+  return { x: Math.sin(a) * r, z: Math.cos(a) * r };
+}
 function applyShift(instant) {
-  const depth = clamp(PARK().CF / 140, 1, 1.42);   // 깊은 구장은 외야수가 더 뒤로
   for (const f of G.fielders) {
     const pos = f.p.pos, base = POS_DEF[pos];
-    const d = (pos === 'LF' || pos === 'CF' || pos === 'RF')
-      ? { x: base.x, z: base.z * depth } : base;
+    /* 외야수는 담장에서 15ft 앞, 좌우 26° — 구장이 깊어지면 자리도 함께 넓어진다 */
+    const d = (pos === 'LF' || pos === 'CF' || pos === 'RF') ? outfieldSpot(pos) : base;
     let dx = 0, dz = 0;
     if (pos === 'C') { f.hx = d.x; f.hz = d.z; if (instant) { f.x = d.x; f.z = d.z; } continue; }
     if (G.shift === 0) {                 // 내야 전진: 코너가 홈 쪽으로 파고든다
@@ -7348,7 +7423,7 @@ function applyShift(instant) {
       else if (pos === '2B') { dz = 8; dx = 4; }
       else if (pos === 'SS') { dz = 8; dx = -4; }
       else if (pos === 'P') { dz = 2; }
-      else { dz = 13 + (pos === 'CF' ? 3 : 0); dx = d.x * 0.10; }
+      else { dz = 9 + (pos === 'CF' ? 2 : 0); dx = d.x * 0.10; }
     }
     f.hx = d.x + dx; f.hz = d.z + dz;
     /* 야수 직접 지정(대시): 그 야수만 앞으로 달려들게 한다 */
@@ -7361,8 +7436,7 @@ function applyShift(instant) {
   paintShift();
   if (typeof buildMini === 'function') buildMini();
 }
-function paintShift() {
-  $$('#shiftSeg button').forEach(b => b.classList.toggle('on', (parseInt(b.dataset.s, 10) || 0) === G.shift));
+function paintShift() {  $$('#shiftSeg button').forEach(b => b.classList.toggle('on', (parseInt(b.dataset.s, 10) || 0) === G.shift));
 }
 function setShift(n) {
   if (P.active) { banner('지금은 안 됩니다', '플레이 중에는 시프트를 바꿀 수 없어요', 'warn'); return; }
@@ -7476,15 +7550,16 @@ function maybeCpuSwap(force) {
   return true;
 }
 
+/* pf 의 지면(h=0) 역투영 — 탭한 화면 좌표를 필드 좌표로 되돌린다 */
 function unprojectField(sx, sy) {
-  const k = (FV.bot - sy / H) / (FV.bot - FV.top);
-  const tc = clamp(k, -0.5, 1.4);
-  const t = tc <= 0 ? tc / 0.82 : Math.pow(tc, 1 / FV.curve);
-  const z = t * PARK().CF;
-  const near = clamp(1 - t, 0, 1);
-  const persp = 1 + FV.widen * near * near;
-  const x = (sx - W * 0.5) / (FV.pxft * persp);
-  return { x: x, z: z };
+  const sp = FCAM.sp, cp = FCAM.cp, E = FCAM.high, B = FCAM.back, f = FCAM.f;
+  const c = (sy - FCAM.cy) / f;
+  const den = sp + c * cp;
+  if (Math.abs(den) < 1e-6) return { x: 0, z: 260 };
+  const u = Math.max(1, E * (cp - c * sp) / den);     // z + back
+  const depth = E * sp + u * cp;
+  const x = (sx - W * 0.5) * depth / f;
+  return { x: clamp(x, -160, 160), z: clamp(u - B, -14, 260) };
 }
 
 /* ---------------- lineup ---------------- */
@@ -7985,6 +8060,7 @@ function paintPark() {
 /* 120ms 갱신 루프가 매번 SVG를 다시 그리지 않도록, 미니에 영향을 주는 상태만
    짧은 문자열로 모아 비교한다 (같으면 innerHTML 재작성 생략) */
 let MINI_SIG = '';
+let MINI_K = { x: 0.40, z: 0.46 };
 function miniSig() {
   let s = G.off + '|' + G.phase + '|' + G.shift + '|' + (G.selRunner || '') + '|' + PARK().key + (G.night ? 'n' : '') + '|';
   s += G.dashPos ? G.dashPos.team + G.dashPos.pos : '-';
@@ -8001,14 +8077,20 @@ function miniSig() {
   for (const f of G.fielders) s += 'f' + f.p.pos + Math.round(f.hx) + ',' + Math.round(f.hz) + (f.chase ? 1 : 0);
   return s;
 }
+function miniScale() {
+  const p = PARK();
+  const R = Math.max(p.CF, p.LF, p.RF, 120);
+  return { x: 50 / R, z: 94 / R };
+}
 function buildMini(force) {
   const svg = $('#miniSvg');
   if (!svg) return;
   const sig = miniSig();
   if (force === false && sig === MINI_SIG) return;
   MINI_SIG = sig;
-  const mx = x => 60 + x * 0.40;
-  const my = z => 100 - z * 0.46;
+  MINI_K = miniScale();
+  const mx = x => 60 + x * MINI_K.x;
+  const my = z => 104 - z * MINI_K.z;
   const p0 = PARK();
   const R = Math.max(p0.CF, 132);
   let s = '<rect x="1.5" y="1.5" width="117" height="117" rx="11" fill="#2a7433" stroke="#0d2c12" stroke-width="3"/>';
@@ -9272,6 +9354,7 @@ function resolveContact(q, tau, who, bat) {
   if (pr.top) ang -= Math.max(0, 0.66 - q) * pr.top;
   if (st === 'BUNT') speed = 15 + bat.spd * 2.0 + q * 3;
   speed *= batPop();                 // 배트 반발력: 타구 초기 속도·비거리에 그대로 곱한다
+  speed *= (PARK().pow || 1);        // 구장이 깊아진 만큼 타구도 그만큼 멀리 (홈런 빈도 유지)
   const spread = pr.spread;
   /* 원작 대조: 공을 앞에서 맞히면 당겨치기(풀) 쪽, 늦게 맞히면 반대 방향으로 간다.
      스탠스는 클로즈=당겨치기, 오픈=밀어치기 쪽으로 살짝 튼다. */
@@ -10876,10 +10959,10 @@ function updatePlay(dt) {  if (!P.active) return;
           if (P.pred) P.pred.land = { x: bx, z: bz };
         } catch (e) { }
         spawnDust(ball.x, ball.z, 8, '226,184,120');
-        spawnSparks(ball.x, ball.z, ball.h, 28);
+        spawnSparks(ball.x, ball.z, ball.h, 30);
         P.wallHit = { x: ball.x, z: ball.z, h: ball.h, t: P.t };
-        FSCENE.flash = Math.max(FSCENE.flash, 0.34);
-        G.shake = Math.max(G.shake || 0, 6);
+        FSCENE.flash = Math.max(FSCENE.flash, 0.46);
+        G.shake = Math.max(G.shake || 0, 8);
         beep('bounce');
         /* 펜스에 맞고 튕긴 공: 쫓던 야수의 목표를 즉시 되돌아오는 공으로 바꾼다.
            (전에는 담장 밖 예상 착지점을 향해 계속 달려 벽 앞에서 빙 돌았다) */
