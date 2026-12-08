@@ -1339,7 +1339,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 /* ---- 저장 알림 ---- */
 .toast{
   position:absolute;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));z-index:45;
-  max-width:calc(100% - 34px);padding:8px 13px;border-radius:12px;text-align:center;
+  max-width:min(340px, calc(100% - 34px));padding:9px 13px;border-radius:12px;text-align:center;
   background:rgba(8,24,10,.9);border:1.5px solid rgba(255,255,255,.25);
   font-family:var(--ui);font-size:10.5px;line-height:1.4;color:#f2f7e6;
   opacity:0;transform:translate(-50%,12px);transition:opacity .2s,transform .2s;pointer-events:none;
@@ -1798,6 +1798,24 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   .title .hint{margin-top:5px}
   .wmiss{margin-top:4px;padding:4px 8px 5px}
   .wmiss .cta{height:18px;line-height:16px;font-size:9px;margin-top:3px}
+}
+/* 390×660 처럼 아주 짧은 화면: 주간 미션 상자와 아래 안내까지 첫 화면에 여유 있게 들어오게 더 조인다 */
+@media (max-height:680px){
+  .title{padding-top:calc(2px + env(safe-area-inset-top));padding-bottom:calc(2px + env(safe-area-inset-bottom))}
+  .title .kick{font-size:7px;letter-spacing:.22em;margin-bottom:1px}
+  .title h1{font-size:clamp(23px,8.1vw,33px);-webkit-text-stroke:4px #1c2f12}
+  .title h1 em{-webkit-text-stroke:4px #46300a}
+  .title .sub{margin-top:3px;padding:1px 7px;font-size:8.5px}
+  .parksel{margin-top:4px}
+  .parkrow{margin-bottom:0}
+  .title .play{margin-top:6px;padding:6px 20px;font-size:16px}
+  .title .ctarow{margin-top:5px}
+  .title .rec{margin-top:4px;font-size:8.5px}
+  .title .hint{margin-top:3px;font-size:8.5px;line-height:1.2}
+  .wmiss{margin-top:3px;padding:3px 8px 4px}
+  .wmiss .hd{font-size:9px}
+  .wmiss .body{margin-top:2px;font-size:9px}
+  .wmiss .cta{height:17px;line-height:15px;font-size:8.5px;margin-top:2px}
 }
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
@@ -2658,15 +2676,21 @@ const LATE_WIN = 0.22;
 /* ---------------- bird-eye (field) projection ---------------- */
 /* 원작 97의 수비 화면은 파크 전체(담장·덕아웃·관중석)가 한눈에 들어오는 넓은 부감이다.
    예전 값은 다이아몬드가 화면을 꽉 채워 공 하나하나가 과장돼 보였다. */
-const FV = { bot: 0.90, top: 0.43, pxft: 0.0059, yft: 0.0033, widen: 0.14, curve: 0.94 };
-function setupField() { FV.pxft = W * 0.0059; FV.yft = H * 0.00334; }
+/* 수비 화면 투영 — 포수 뒤 높은 곳에서 살짝 눕혀 내려다보는 원근 시점.
+   · 가까울수록 크게(persp): 내야가 넓고 외야가 좁아져 "눕힌 각"이 생긴다
+   · 높이(y): 화면 위로 확실히 떠오르게 yft 를 키워, 뜬공과 땅볼이 눈으로 구분된다
+   · 담장 벽면도 같은 yft 로 그려지므로 물리 담장 높이와 화면 담장 높이가 일치한다 */
+const FV = { bot: 0.92, top: 0.395, pxft: 0.0059, yft: 0.0033, widen: 0.34, curve: 1.10, hgt: 0.92, hgtNear: 0.16 };
+function setupField() { FV.pxft = W * 0.0059; FV.yft = H * 0.0052; }
 function pf(x, z, h) {
   h = h || 0;
   const t = clamp(z / FIELD_R, -0.5, 1.42);
-  const tc = t <= 0 ? t * 0.8 : Math.pow(t, FV.curve);
-  const sx = W * 0.5 + x * FV.pxft * (1 + FV.widen * Math.pow(clamp(1 - t, 0, 1), 2));
-  const sy = H * (FV.bot - (FV.bot - FV.top) * tc) - h * FV.yft * (0.86 + 0.24 * clamp(1 - t, 0, 1));
-  return { sx: sx, sy: sy, t: t, sc: 0.74 + 0.34 * clamp(1 - t * 0.9, 0, 1) };
+  const tc = t <= 0 ? t * 0.82 : Math.pow(t, FV.curve);
+  const near = clamp(1 - t, 0, 1);
+  const persp = 1 + FV.widen * near * near;
+  const sx = W * 0.5 + x * FV.pxft * persp;
+  const sy = H * (FV.bot - (FV.bot - FV.top) * tc) - h * FV.yft * (FV.hgt + FV.hgtNear * near);
+  return { sx: sx, sy: sy, t: t, sc: 0.64 + 0.44 * near };
 }
 
 /* ---------------- behind-plate (batting) camera ---------------- */
@@ -4617,18 +4641,6 @@ function renderField(now, dim) {
       arm: a.p ? a.p.arm : null, hand: a.p ? a.p.hand : null,
       batColor: a.batColor, t: now
     });
-    if (a.cover && it.k === 'p') {
-      const yy = p.sy - s * 0.95;
-      g.save();
-      g.font = '700 ' + Math.round(clamp(s * 0.22, 7, 12)) + 'px "Black Han Sans", sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      const tw = g.measureText('커버').width + 7;
-      g.fillStyle = 'rgba(12,60,120,.88)';
-      roundRect(g, p.sx - tw / 2, yy - 6, tw, 12, 5); g.fill();
-      g.fillStyle = '#dff0ff';
-      g.fillText('커버', p.sx, yy);
-      g.restore();
-    }
     if (a.confuse && it.k === 'p') drawDizzy(g, p.sx, p.sy - s * 1.06, s, now);
     /* 야수 직접 지정(대시) 직후: 머리 위에 노란 '대시!' 표시 — 지시가 먹었다는 것이 바로 보이게 */
     if (it.k === 'p' && a.dashT > 0) {
@@ -4670,43 +4682,67 @@ function renderField(now, dim) {
 
   drawDust(g);
 
-  /* 원작의 'can't-miss shadow': 뜬공 예상 착지점을 바닥에 옅은 원으로 보여 준다 */
+  /* 원작의 'can't-miss shadow': 뜬공 예상 착지점을 바닥에 옅은 원으로 보여 준다.
+     담장을 맞고 튕겨 나온 공은 일반 플라이와 헷갈리지 않게 주황 링으로 표시한다. */
   if (P.active && P.phase === 'flight' && P.hit && P.pred && !P.pred.over && P.hit.ang >= 12) {
+    const rebound = !!P.wallFx;                     // 담장 맞고 리바운드된 타구
     const L = P.pred.land;
     const sp = pf(L.x, L.z, 0);
     const rr = 15 * (0.65 + 0.5 * sp.sc);
-    const pulse = 0.55 + 0.25 * Math.sin(G.clock * 6);
+    const pulse = 0.55 + 0.25 * Math.sin(G.clock * (rebound ? 9 : 6));
     g.save();
     // 바닥 그림자
-    g.fillStyle = 'rgba(9,22,6,.34)';
+    g.fillStyle = rebound ? 'rgba(60,28,4,.34)' : 'rgba(9,22,6,.34)';
     g.beginPath(); g.ellipse(sp.sx, sp.sy, rr, rr * 0.40, 0, 0, TAU); g.fill();
-    // 점선 고리 (눈에 띄게)
-    g.strokeStyle = 'rgba(255,244,190,' + (0.85 * pulse + 0.15).toFixed(2) + ')';
-    g.lineWidth = 2.2;
-    g.setLineDash([6, 5]);
+    // 점선 고리 (뜬공=크림색, 담장 맞고 튕긴 공=주황색)
+    g.strokeStyle = rebound
+      ? 'rgba(255,157,59,' + (0.80 * pulse + 0.20).toFixed(2) + ')'
+      : 'rgba(255,244,190,' + (0.85 * pulse + 0.15).toFixed(2) + ')';
+    g.lineWidth = rebound ? 2.8 : 2.2;
+    g.setLineDash(rebound ? [9, 4] : [6, 5]);
     g.beginPath(); g.ellipse(sp.sx, sp.sy, rr * 1.45, rr * 0.58, 0, 0, TAU); g.stroke();
     g.setLineDash([]);
     // 십자 표시
-    g.strokeStyle = 'rgba(255,250,225,.85)'; g.lineWidth = 1.6;
+    g.strokeStyle = rebound ? 'rgba(255,190,110,.95)' : 'rgba(255,250,225,.85)'; g.lineWidth = 1.6;
     g.beginPath();
     g.moveTo(sp.sx - rr * 0.42, sp.sy); g.lineTo(sp.sx + rr * 0.42, sp.sy);
     g.moveTo(sp.sx, sp.sy - rr * 0.20); g.lineTo(sp.sx, sp.sy + rr * 0.20);
     g.stroke();
+    // 담장 맞은 타구는 링 위에 '튕김' 꼬리표
+    if (rebound) {
+      g.font = '700 10px "Black Han Sans", sans-serif';
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      const tw = g.measureText('담장 맞고 튕김').width + 10;
+      g.fillStyle = 'rgba(255,140,36,.92)';
+      roundRect(g, sp.sx - tw / 2, sp.sy - rr * 1.0 - 13, tw, 13, 6); g.fill();
+      g.fillStyle = '#3a1c00';
+      g.fillText('담장 맞고 튕김', sp.sx, sp.sy - rr * 1.0 - 6);
+    }
     g.restore();
   }
 
-  // ball + shadow
+  // ball + shadow — 뜬공은 공과 그림자 사이가 벌어지고, 땅볼은 그림자와 딱 붙는다
   if (FSCENE.ball) {
     const b = FSCENE.ball;
     const gp = pf(b.x, b.z, 0);
     const bp = pf(b.x, b.z, b.h);
-    const hgt = clamp(1 - b.h / 90, 0.25, 1);
+    const ps = p_scale(gp);
+    const up = clamp(b.h / 46, 0, 1);            // 0 = 땅, 1 = 아주 높은 뜬공
     if (G.night) {
-      g.fillStyle = 'rgba(10,14,8,' + (0.22 * hgt) + ')';
-      g.beginPath(); g.ellipse(gp.sx + (10 + b.h * 0.14) * p_scale(gp), gp.sy + 2, (7.5 + b.h * 0.10) * p_scale(gp), (3 + b.h * 0.04) * p_scale(gp), 0, 0, TAU); g.fill();
+      g.fillStyle = 'rgba(10,14,8,' + (0.24 + 0.20 * (1 - up)).toFixed(2) + ')';
+      g.beginPath(); g.ellipse(gp.sx + (7 + b.h * 0.12) * ps, gp.sy + 1.5,
+        (6.5 + b.h * 0.16) * ps, (2.6 + b.h * 0.055) * ps, 0, 0, TAU); g.fill();
     }
-    g.fillStyle = 'rgba(20,35,12,' + (0.34 * hgt) + ')';
-    g.beginPath(); g.ellipse(gp.sx, gp.sy, (7.5 + b.h * 0.10) * p_scale(gp), (3 + b.h * 0.04) * p_scale(gp), 0, 0, TAU); g.fill();
+    /* 바닥 그림자: 지면에 붙어 있을 때는 짙고 작게, 높이 뜨면 크고 옅게 */
+    g.fillStyle = 'rgba(12,26,8,' + (0.22 + 0.36 * (1 - up)).toFixed(2) + ')';
+    g.beginPath(); g.ellipse(gp.sx, gp.sy, (5.5 + b.h * 0.17) * ps, (2.2 + b.h * 0.058) * ps, 0, 0, TAU); g.fill();
+    /* 공과 그림자가 멀리 떨어져 있을 때만 얇은 높이 안내선 (뜬공 표시) */
+    if (b.h > 10) {
+      g.strokeStyle = 'rgba(255,255,255,' + (0.10 + 0.16 * up).toFixed(2) + ')';
+      g.lineWidth = 1; g.setLineDash([3, 5]);
+      g.beginPath(); g.moveTo(gp.sx, gp.sy - 2 * ps); g.lineTo(bp.sx, bp.sy + 4); g.stroke();
+      g.setLineDash([]);
+    }
     const r = clamp(11 * (0.7 + 0.4 * gp.sc) * (1 + b.h / 240), 8, 19);
     // tapered trail
     const tr = FSCENE.trail;
@@ -6877,7 +6913,7 @@ function showThrowPad(on) {
   const el = $('#throwPad');
   if (!el) return;
   if (!on) { el.classList.remove('show'); return; }
-  P.throwAutoBase = autoThrowBase();
+  P.throwAutoBase = P.holdBase || autoThrowBase();     // 태그업·중계처럼 이미 정해 둔 베이스가 있으면 그것을 쓴다
   P.holdT = P.t;
   const who = pickThrower();
   const whoEl = $('#tpWho');
@@ -7211,10 +7247,11 @@ function maybeCpuSwap(force) {
 function unprojectField(sx, sy) {
   const k = (FV.bot - sy / H) / (FV.bot - FV.top);
   const tc = clamp(k, -0.5, 1.4);
-  const t = tc <= 0 ? tc / 0.8 : Math.pow(tc, 1 / FV.curve);
+  const t = tc <= 0 ? tc / 0.82 : Math.pow(tc, 1 / FV.curve);
   const z = t * PARK().CF;
-  const widen = 1 + FV.widen * Math.pow(clamp(1 - t, 0, 1), 2);
-  const x = (sx - W * 0.5) / (FV.pxft * widen);
+  const near = clamp(1 - t, 0, 1);
+  const persp = 1 + FV.widen * near * near;
+  const x = (sx - W * 0.5) / (FV.pxft * persp);
   return { x: x, z: z };
 }
 
@@ -9967,6 +10004,35 @@ function assignDefence(o) {
       b1.tx = BASES[1].x - 1.6; b1.tz = BASES[1].z - 1.6;
     }
   }
+  /* 3루: 주자가 3루로 달리면 3루수가 베이스를 지키거나 커버로 들어간다 */
+  const b3 = by('3B');
+  if (b3 && b3 !== best && !b3.chase) {
+    const to3 = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === 3);
+    if (to3) {
+      b3.chase = true; b3.cover = true; b3.role = 'cover3';
+      b3.tx = BASES[3].x + 2.0; b3.tz = BASES[3].z - 2.0;
+      P.coverers.push(b3);
+    }
+  }
+  /* 투수: 중계·송구 방향 뒤로 백업 (외야 타구에서 포수 앞 빈자리를 메운다) */
+  if (pit && pit !== best && !pit.chase) {
+    const targetBase = (P.cutF && P.cutBase) ? P.cutBase : leadBase;
+    if (!infield) {
+      const bt2 = baseTarget(targetBase);
+      pit.chase = true; pit.role = 'backupP';
+      pit.tx = bt2.x + (bt2.x >= 0 ? 12 : -12);
+      pit.tz = bt2.z - 18;
+    }
+  }
+  /* 나머지 야수도 가만히 서 있지 않는다: 타구 쪽으로 반 발짝씩 따라 움직이며 플레이를 본다 */
+  for (const f of G.fielders) {
+    if (f.chase || f.cover || f.role || f.p.pos === 'C') continue;
+    const dx = tgt.x - f.x, dz = tgt.z - f.z, d = Math.hypot(dx, dz) || 1;
+    const step = grounder ? 6.5 : 4.0;
+    f.chase = true; f.role = 'shift';
+    f.tx = f.x + (dx / d) * step;
+    f.tz = f.z + (dz / d) * step;
+  }
 }
 
 /* CPU 수비의 송구 판단 — 야구 상식 순서
@@ -10049,11 +10115,30 @@ function tagUpChance() {
   return best;
 }
 
+/* 플라이 아웃 뒤 송구 패드에 띄울 베이스 — ① 귀루 실패를 노릴 수 있으면 그 베이스,
+   ② 아니면 태그업 뒤 달리는 주자의 베이스(홈 포함). 홈은 아웃이 어려워도 일단 던져 본다. */
+function catchThrowBase() {
+  const tb = tagUpChance();
+  if (tb) return tb;
+  for (const r of P.runners) {
+    if (r.out || r.done || r.dir <= 0) continue;
+    const base = r.target;
+    if (base < 2) continue;
+    if (base === 4) return 4;                 // 희생플라이 홈 송구
+    if (cpuThrowBeats(base)) return base;
+  }
+  return 0;
+}
+
 function bestDefenceBase() {
   /* 야구 상식: ① 포스 아웃이 걸린 선행 주자의 베이스 중 가장 급한 곳,
-     ② 정말 잡을 수 있는 태그 플레이(홈 포함), ③ 아니면 타자 주자의 1루. */
+     ② 정말 잡을 수 있는 태그 플레이(홈 포함),
+     ③ 아웃이 어려워도 실제 주자가 달려 있는 베이스로는 반드시 던진다
+        — 타자 주자가 2루 이상을 향하면 그 베이스(2루타 → 2루),
+        아니면 가장 앞선 주자의 베이스(홈·3루·2루). 빈 1루로 공을 보내지 않는다. */
   let forceBest = 1, forceEta = 1e9;
   let tagBest = 0, tagEta = 1e9;
+  let liveBest = 0, liveEta = -1e9;        // 아웃은 어려워도 주자가 달려 있는 베이스
   for (const r of P.runners) {
     if (r.out || r.done || r.dir < 0) continue;
     const base = r.target;
@@ -10062,11 +10147,27 @@ function bestDefenceBase() {
     if (eta === null) continue;
     if (base >= 2 && base <= 3 && isForcedAt(r, base)) {
       if (eta < forceEta) { forceEta = eta; forceBest = base; }
-    } else if (eta < tagEta) { tagEta = eta; tagBest = base; }
+    } else if (eta < tagEta && throwCanOut(r, base)) {
+      tagEta = eta; tagBest = base;
+    }
+    if (!r.isBatter && eta > liveEta) { liveEta = eta; liveBest = base; }
   }
   if (forceEta < 1e9) return forceBest;
   if (tagBest && cpuThrowBeats(tagBest)) return tagBest;
+  /* ③ 아웃이 되지 않아도 빈 베이스로 공을 보내지 않는다 */
+  const bat = batterRunner();
+  if (bat && bat.dir > 0 && !bat.done && bat.target >= 2) return bat.target;
+  if (liveBest) return liveBest;
+  if (tagBest) return tagBest;
   return 1;
+}
+/* 송구로 실제 아웃 판정이 날 수 있는 승부인가 — 클린 히트에서 타자 주자와 한 베이스 진루 주자는
+   세이프로 판정되므로(startThrow 의 skip) 아웃 후보로 세지 않는다 */
+function throwCanOut(r, base) {
+  const hitPlay = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
+  if (!hitPlay) return true;
+  if (r.isBatter) return false;
+  return (r.target - r.from) > 1;
 }
 /* CPU 수비: 그 베이스로 던져서 실제로 아웃을 잡을 수 있을 때만 송구한다.
    맨몸으로 들어오는 주자에게 계속 던지며 플레이가 질질 끄는 것을 막는다. */
@@ -10378,18 +10479,28 @@ function updatePlay(dt) {  if (!P.active) return;
         forceHomer();
       }
       if (P.type === 'hr') {
-        P.phase = 'trot';
-        FSCENE.ball = null;
-        spawnDust(ball.x, ball.z, 10);
-        FSCENE.flash = RM ? 0.25 : 1;
+        /* 홈런: 담장 상단 위를 지나 구장 밖으로 날아간 뒤 사라진다
+           (전에는 펜스면에 닿는 순간 공이 사라져 "담장에 맞고 떨어진" 것처럼 보였다) */
+        if (Math.hypot(ball.x, ball.z) > fenceAt(ball.x, ball.z) + 14 || ball.h < wallH - 1) {
+          P.phase = 'trot';
+          FSCENE.ball = null;
+          spawnDust(ball.x, ball.z, 10);
+          FSCENE.flash = RM ? 0.25 : 1;
+        }
       } else if (ball.h < wallH) {
         /* 맞은 공은 수평·수직 모두 반사되고, 펜스면 위로 되돌아온다 */
         const rr = Math.hypot(ball.x, ball.z) || 1;
         const fr = fenceAt(ball.x, ball.z) * 0.985;
         ball.x = ball.x / rr * fr;
         ball.z = ball.z / rr * fr;
-        ball.vx *= -0.28; ball.vz *= -0.28;
-        ball.vy = -Math.abs(ball.vy) * 0.35 - 1.5;
+        ball.vx *= -0.34; ball.vz *= -0.34;
+        ball.vy = -Math.abs(ball.vy) * 0.32 - 2.0;
+        /* 리바운드된 공이 떨어질 자리를 다시 계산해 착지 표시를 옮긴다 */
+        try {
+          let bx = ball.x, bz = ball.z, bh = ball.h, bvy = ball.vy, t2 = 0;
+          while (t2 < 2.5 && bh > 0.3) { t2 += 0.04; bx += ball.vx * 0.04; bz += ball.vz * 0.04; bh += bvy * 0.04; bvy -= 32.2 * 0.04; }
+          if (P.pred) P.pred.land = { x: bx, z: bz };
+        } catch (e) { }
         spawnDust(ball.x, ball.z, 8);
         beep('bounce');
         /* 펜스에 맞고 튕긴 공: 쫓던 야수의 목표를 즉시 되돌아오는 공으로 바꾼다.
@@ -10433,6 +10544,7 @@ function updatePlay(dt) {  if (!P.active) return;
         }
         P.phase = 'caught';
         P.catchAt = P.t;
+        P.catchSpot = { x: ball.x, z: ball.z };       // 잡은 자리 — 희생플라이(깊은 플라이) 판단용
         FSCENE.ball = null;
         beep('mitt'); spawnDust(ball.x, ball.z, 4);
         if (P.dive) P.chaser.diveT = 0.85;
@@ -10629,9 +10741,25 @@ function updatePlay(dt) {  if (!P.active) return;
   for (const r of P.runners) {
     if (r.out || r.done) continue;
     if (r.wait > 0) { r.wait -= dt; continue; }
-    /* 베이스에 붙어 태그업을 기다리는 주자: 시간이 다 되면 그대로 멈춘다 */
+    /* 베이스에 붙어 태그업을 기다리는 주자: 시간이 다 되면 그 자리에 멈추거나, 깊은 플라이면 다음 베이스로 달린다 */
     if (r.tagging && r.maxU === 0 && r.u <= 0.001) {
-      if (r.tagWait && P.t >= r.tagWait) { r.done = true; r.tagging = false; r.tagWait = 0; }
+      if (r.tagWait && P.t >= r.tagWait) {
+        r.tagging = false; r.tagWait = 0;
+        const deepFly = !!(P.type === 'flyout' && P.catchSpot &&
+          Math.hypot(P.catchSpot.x, P.catchSpot.z) > 92);
+        const thirdTaken = P.runners.some(x => x !== r && x.from === 3 && !x.out);
+        if (deepFly && r.from === 3 && !r.out) {
+          /* 희생플라이: 3루 주자가 홈으로 달린다 */
+          r.dir = 1; r.maxU = undefined; r.target = 4; r.done = false;
+          r.legDur = legTime(r.p, 3, 4);
+          banner('태그업!', r.p.n + ' 홈으로 달린다');
+        } else if (deepFly && r.from === 2 && !thirdTaken && !r.out) {
+          r.dir = 1; r.maxU = undefined; r.target = 3; r.done = false;
+          r.legDur = legTime(r.p, 2, 3);
+        } else {
+          r.done = true;
+        }
+      }
       continue;
     }
     if (r.dir > 0 && r.maxU !== undefined && r.u >= r.maxU) continue;
@@ -10644,12 +10772,13 @@ function updatePlay(dt) {  if (!P.active) return;
       r.legDur = legTime(r.p, r.from, r.from + 1) * (r.fast ? 0.55 : 1);
     } else if (r.dir < 0 && r.u <= 0) {
       r.u = 0; r.base = r.from;
-      if (r.tagging && r.team === 'A') {
-        /* 베이스에 닿아도 태그업 기회는 남는다: 그 자리에 서서 '진루' 신호를 기다린다 */
+      if (r.tagging) {
+        /* 베이스에 닿아도 태그업 기회는 남는다: 그 자리에 서서 판단한다.
+           사람 팀은 '진루' 신호를 기다리고, CPU 주자는 잠깐 뒤 스스로 출발한다. */
         r.dir = 1; r.maxU = 0; r.done = false; r.target = r.from;
-        if (!r.tagWait) r.tagWait = P.t + 1.45;   // 자동 송구(1.2초) 직후 정리 — 플레이가 늘어지지 않게
+        if (!r.tagWait) r.tagWait = P.t + (r.team === 'A' ? 1.45 : 0.80);
       } else {
-        r.dir = 1; r.done = true; r.tagging = false;
+        r.dir = 1; r.done = true;
       }
     }
   }
@@ -10662,10 +10791,25 @@ function updatePlay(dt) {  if (!P.active) return;
     if (behind.from + behind.u > lim) behind.u = Math.max(0, lim - behind.from);
   }
 
+  /* 공을 먼저 잡은 야수가 베이스에서 주자를 기다렸다가, 주자가 닿는 순간 태그한다 */
+  for (const r of P.runners) {
+    if (!r.tagPending || r.out) continue;
+    if (r.done) {
+      r.out = true; r.done = true; r.tagPending = null; r.scored = false;   // 홈에서 막혔으면 득점은 취소
+      addOut(); P.outsOnPlay++;
+      const rp = runnerPos(r);
+      G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
+      banner('태그 아웃!', '공을 쥔 야수가 주자와 닿았다');
+      beep('out'); updateHud();
+      if (G.outs >= 3) { P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 1.0); }
+    } else if (P.t - r.tagPending.at > 3.6) {
+      r.tagPending = null;              // 너무 오래 기다리지 않는다 (플레이가 늘어지지 않게)
+    }
+  }
+
   if (P.throw) {
     P.throw.t += dt;
-    if (P.throw.t >= P.throw.dur && !P.throw.landed) {
-      P.throw.landed = true;
+    if (P.throw.t >= P.throw.dur && !P.throw.landed) {      P.throw.landed = true;
       P.lastLand = { x: P.throw.x1, z: P.throw.z1 };
       if (P.throw.over) { P.phase = 'thrown'; P.ball.x = P.throw.x1; P.ball.z = P.throw.z1; P.ball.h = 0.3; }
       spawnDust(P.throw.x1, P.throw.z1, 4);
@@ -10696,19 +10840,26 @@ function updatePlay(dt) {  if (!P.active) return;
       else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.75; }
       else if (G.off === 'B') {
         const nb = wasDp ? 1 : bestDefenceBase();
-        if (!wasDp && (!contestFor(nb) || !cpuThrowBeats(nb))) {
-          // 더 잡을 수 있는 주자가 없다: 송구 패드를 다시 띄우지 않고 플레이 종료
+        const pendingTag = P.runners.some(r => r.tagPending);
+        /* 아웃이 어려워 보여도 주자가 달려 있는 베이스라면 송구 패드를 띄운다 */
+        if (pendingTag) {
+          /* 야수가 베이스에서 주자를 기다리는 중 — 태그가 끝날 때까지 플레이를 이어 간다 */
+        } else if (!wasDp && !contestFor(nb)) {
           P.endAt = P.t + 0.8;
         } else {
-          P.holdDone = true; P.holdT = P.t; P.holdBase = wasDp ? 1 : bestDefenceBase();
+          P.holdDone = true; P.holdT = P.t; P.holdBase = wasDp ? 1 : nb;
           showThrowPad(true);
           if (wasDp) banner('병살 기회!', '1루로 중계 송구');
         }
       } else {
         if (wasDp) { P.autoThrowAt = P.t + 0.12; P.autoThrowBase = 1; P.quickThrow = true; }
         else {
-          /* 아직 잡을 수 있는 주자가 있으면 한 번 더, 없으면 주자가 멈출 때까지 기다렸다가 끝낸다 */
-          const t2 = pickThrowTarget();
+          /* 주자가 아직 달리고 있으면 잡을 수 있는 곳이 없어도 일단 송구한다 */
+          let t2 = pickThrowTarget();
+          if (!t2.base && !allSettled()) {
+            const hb = bestDefenceBase();
+            if (hb && contestFor(hb)) t2 = { base: hb, late: true };
+          }
           if (!t2.base) P.holdEnd = true;
           else { P.autoThrowAt = P.t + (t2.cut ? 0.24 : 0.5); P.autoThrowBase = t2.cut ? null : t2.base; }
         }
@@ -10721,7 +10872,8 @@ function updatePlay(dt) {  if (!P.active) return;
     const ab = P.autoThrowBase; P.autoThrowBase = null;
     if (!allSettled()) {
       if (ab) {
-        if (contestFor(ab) && cpuThrowBeats(ab, P.quickThrow ? 0.30 : 0)) startThrow(ab, true);
+        /* 아웃이 될 것 같지 않아도 일단 그 베이스로 던진다 (주자 견제·자연스러운 플레이) */
+        if (contestFor(ab)) startThrow(ab, true);
         else { P.quickThrow = false; P.holdEnd = true; }
       } else startThrow(null, true);      // 새로 판단 (중계 포함)
     }
@@ -10731,17 +10883,22 @@ function updatePlay(dt) {  if (!P.active) return;
   if (P.holdEnd && !P.throw && !P.endAt && allSettled()) P.endAt = P.t + 0.65;
 
   if (P.afterCatch && !P.throw && !P.holdDone && P.t >= P.allowThrowAt && !allSettled() && !DBG.hold) {
-    P.afterCatch = false;
-    /* 플라이 아웃 뒤: 귀루 중인 주자를 잡을 수 있을 때만 송구 패드를 띄운다.
-       잡을 주자가 없으면 공을 든 채 서 있지 않고 바로 다음 타자로 넘긴다. */
-    const tb = tagUpChance();
-    if (!tb) {
-      /* 잡을 주자가 없다: 주자가 다 들어온 뒤에만 플레이를 끝낸다(희생플라이 득점 보호) */
-      if (allSettled()) P.endAt = Math.min(P.endAt || 1e9, P.t + 0.55);
-    } else {
+    /* 플라이 아웃 뒤: 귀루 실패를 노리거나, 태그업 뒤 달리는 주자(홈 포함)에게 송구 패드를 띄운다.
+       태그업을 기다리는 주자가 있으면 그 주자가 출발할 때까지 기다렸다가 판단한다. */
+    const tb = catchThrowBase();
+    if (tb) {
+      P.afterCatch = false;
       P.holdDone = true; P.holdT = P.t; P.holdBase = tb;
       showThrowPad(true);
-      banner('귀루를 노린다', baseName(tb) + '로 던지면 더블 아웃 기회');
+      banner(tb === 4 ? '홈 송구 기회' : '귀루를 노린다',
+        tb === 4 ? '3루 주자가 홈으로 달린다 · 홈으로 던진다' : baseName(tb) + '로 던지면 더블 아웃 기회');
+    } else {
+      const waiting = P.runners.some(r => !r.out && !r.done && (r.tagging || r.maxU === 0));
+      if (!waiting) {
+        P.afterCatch = false;
+        if (allSettled()) P.endAt = Math.min(P.endAt || 1e9, P.t + 0.55);
+      }
+      /* 태그업 주자가 아직 베이스에 붙어 있으면 계속 지켜본다 */
     }
   }
 
@@ -10758,7 +10915,12 @@ function updatePlay(dt) {  if (!P.active) return;
     if (left <= 0 && !DBG.hold) {
       showThrowPad(false);
       const live = P.runners.some(r => !r.done && !r.out && r.dir >= 0);
-      const t3 = live ? pickThrowTarget() : { base: 0 };
+      let t3 = live ? pickThrowTarget() : { base: 0 };
+      if (!t3.base && live) {
+        /* 잡을 수 있는 베이스가 없어도 주자가 달리는 곳으로는 일단 던진다 */
+        const hb = bestDefenceBase();
+        if (hb && contestFor(hb)) t3 = { base: hb };
+      }
       if (!t3.base) {
         P.holdDone = false;
         /* 주자가 아직 달리고 있으면 끝내지 않는다 — 다 들어온 뒤에 정상 종료 조건이 끝낸다 */
@@ -10844,9 +11006,10 @@ function startThrow(base, forced) {
   const gather = P.gatherDelay || 0;      // 실책 뒤 공을 줍고 다듬는 시간
   P.gatherDelay = 0;
   const dpRelay = !!P.quickThrow;              // 2루를 거친 병살 중계
-  const wind = dpRelay ? 0.06 : 0.20;          // 병살 중계는 발놀림이 빠르다
+  const wind = dpRelay ? 0.02 : 0.20;          // 병살 중계는 발놀림이 빠르다
   P.quickThrow = false;
-  const dur = clamp(d / arm, 0.42, 2.3) + wind + gather;
+  let dur = clamp(d / arm, 0.42, 2.3) + wind + gather;
+  if (dpRelay) dur *= 0.88;                     // 2루 턴 뒤 1루 송구는 릴리스가 더 빠르다 (6-4-3 완성)
   /* ---- 송구 정확도: 수비력이 낮거나 급하면 베이스를 벗어난다 (원작 Errors On) ---- */
   let tx1 = tgt.x, tz1 = tgt.z, over = false;
   if (!cutTo && ((G.errOn && !P.overThrown) || P.forceOver)) {
@@ -10892,7 +11055,7 @@ function startThrow(base, forced) {
   // forced outs need only the base; tag outs need the ball a beat earlier
   const margin = c ? c.eta - dur : 0;
   P.verdict = (c && !skip && !over && !cutTo) ? {
-    runner: c.runner, base: base, forced: c.forced, margin: margin,
+    runner: c.runner, base: base, forced: c.forced, margin: margin, tag: !c.forced,
     out: (dur + (c.forced ? 0.02 : 0.11)) < c.eta + (P.throw.relay ? 0.26 : 0), done: false
   } : null;
   /* 아슬아슬한 승부(0.3초 이내)는 원작처럼 담장 전광판 리플레이로 다시 보여 준다 */
@@ -10911,6 +11074,17 @@ function resolveVerdict() {
   if (!v || v.done) return;
   v.done = true;
   const r = v.runner;
+  /* 태그 아웃은 야수가 주자와 실제로 닿아야 한다.
+     공이 먼저 도착했어도 주자가 베이스에서 멀면(3ft 초과) 그 자리에서 아웃을 선언하지 않고,
+     야수가 베이스에서 기다렸다가 주자가 닿는 순간 태그한다. */
+  if (v.out && !v.forced && v.base >= 1 && v.base <= 4 && !r.done) {
+    const left = (1 - clamp(r.u, 0, 1)) * 88;      // 베이스까지 남은 거리(ft)
+    if (left > 3.2) {
+      r.tagPending = { base: v.base, at: P.t, who: (P.throw && P.throw.who) || '' };
+      banner('태그 대기', baseName(v.base) + '에서 주자를 기다린다');
+      return;
+    }
+  }
   /* 판정 순간의 위치에 OUT / SAFE 콜을 띄운다 (원작 수비 화면과 같은 연출) */
   {
     const rp = runnerPos(r);
@@ -11817,12 +11991,11 @@ function boot() {
   } catch (e) { }
   applyInn(innPref, false);
   applyErr(errPref, false);
-  let diffPref = 1, popPref = 100;
+  let diffPref = 1, popPref = 100;              // 배트 반발력은 새로 들어오면 항상 100%로 시작한다
   try {
     const ds = localStorage.getItem('byb.diff');
     if (ds === '0' || ds === '1' || ds === '2') diffPref = +ds;
-    const ps = +(localStorage.getItem('byb.batPop') || 100);
-    if (isFinite(ps)) popPref = clamp(Math.round(ps / 5) * 5, 70, 140);
+    /* 전에 맞춰 둔 byb.batPop 은 복원하지 않는다 — 세션 안에서 바꾼 값만 유지 */
   } catch (e) { }
   applyDiff(diffPref, false);
   applyBatPop(popPref, false);
@@ -13120,7 +13293,7 @@ window.__test = {
       '<div class="rec-cell"><b>' + (s.best || 0) + '</b><span>최고점</span></div>';
     var m = s.master || {};
     var rec = s.recent || [];
-    var h = '<h4>최근 경기</h4>';
+    var h = '<h4>최근 6경기</h4>';
     if (!rec.length) h += '<div class="rv-empty">아직 경기 기록이 없어요 · PLAY BALL로 첫 판을 시작해 보세요</div>';
     else h += rec.slice(0, 6).map(function (r) {
       return '<div class="rv-row"><span class="d">' + fmtDate(r.t) + '</span><span>' + esc(r.p || '경기') + '</span>' +
@@ -13186,6 +13359,7 @@ window.__test = {
     /* 회원 목록을 그린 뒤에 맨 위에 접속 현황을 얹고, 선물·신고 목록을 붙인다 */
     renderAdminBugs();
     renderAdminGifts();
+    renderAdminDirectives();
     renderAdminLive();
     fillGiftTargets();
   }
@@ -13400,6 +13574,79 @@ window.__test = {
     } catch (e) {
       wrap.innerHTML = '<div class="rm-hd"><b>보낸 선물</b></div><div class="rank-empty" style="padding:10px 6px">불러오지 못했어요.<br>' + esc(shortErr(e)) + '</div>';
     }
+  }
+
+  /* 관리자 패널 — 📝 어시스턴트 수정 지시사항 (admin_directives)
+     관리자(admin@baseball.com)가 고칠 점·지시사항을 남기면 어시스턴트가 읽고 처리한다. */
+  var DIR_MAX = 600;
+  async function renderAdminDirectives() {
+    if (!st.admin || !ui.adminBody || !BYBCloud.client) return;
+    var wrap = q('adminDirectives');
+    if (!wrap) {
+      wrap = document.createElement('div');
+      wrap.id = 'adminDirectives';
+      ui.adminBody.insertBefore(wrap, ui.adminBody.firstChild);
+    }
+    wrap.innerHTML = '<div class="rm-hd"><b>📝 어시스턴트 수정 지시사항</b><span>불러오는 중…</span></div>';
+    try {
+      var r = await BYBCloud.client.from('admin_directives')
+        .select('id,content,status,note,created_at,resolved_at')
+        .order('id', { ascending: false }).limit(30);
+      if (r.error) throw r.error;
+      var rows = r.data || [];
+      var pend = rows.filter(function (x) { return x.status !== 'done'; }).length;
+      var h = '<div class="rm-hd"><b>📝 어시스턴트 수정 지시사항</b><span>' + rows.length + '건 · 대기 ' + pend + '건</span></div>' +
+        '<textarea id="admDirText" maxlength="' + DIR_MAX + '" rows="3" placeholder="고칠 점이나 지시사항을 적어 주세요 (예: 도루할 때 2루 커버가 늦다)" ' +
+        'style="width:100%;box-sizing:border-box;margin:2px 0 6px;padding:7px 9px;border-radius:8px;border:1.5px solid rgba(74,52,19,.28);font-family:var(--ui);font-size:10px;line-height:1.45;resize:vertical"></textarea>' +
+        '<button id="admDirAdd" type="button" style="width:100%;height:28px;border-radius:8px;background:linear-gradient(#fff6cf,#f3d98a);border:1.5px solid #8a6a22;font-family:var(--ui);font-size:10px;font-weight:700;color:#3f2400">등록</button>';
+      if (!rows.length) {
+        h += '<div class="rank-empty" style="padding:10px 6px">아직 등록된 지시사항이 없어요.</div>';
+      } else {
+        h += rows.map(function (x) {
+          var done = x.status === 'done';
+          return '<div class="bug-row" data-dir="' + x.id + '">' +
+            '<div class="h"><b>' + (done ? '✅ 완료' : '⏳ 대기 중') + '</b><span>' + fmtDT(x.created_at) + '</span></div>' +
+            '<div class="w">' + esc(x.content).replace(/\n/g, '<br>') +
+            (x.note ? '<br><i style="color:#6a4a1a">메모: ' + esc(x.note) + '</i>' : '') +
+            (x.resolved_at ? '<br><i style="color:#6a4a1a">처리 ' + fmtDT(x.resolved_at) + '</i>' : '') + '</div>' +
+            (done ? '' : '<button type="button" data-dir-done="' + x.id + '" style="margin-top:4px;padding:3px 9px;border-radius:6px;background:linear-gradient(#fff6cf,#f3d98a);border:1px solid #8a6a22;font-size:9px;color:#3f2400">완료 처리</button>') +
+            '</div>';
+        }).join('');
+      }
+      h += '<p class="rank-hint">등록한 지시사항은 어시스턴트가 확인해 처리하고, 완료되면 상태와 메모가 바뀝니다.</p>';
+      wrap.innerHTML = h;
+      var add = q('admDirAdd');
+      if (add) add.addEventListener('click', function () { addDirective(); });
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-dir-done]'), function (b) {
+        b.addEventListener('click', function () { doneDirective(+b.getAttribute('data-dir-done')); });
+      });
+    } catch (e) {
+      wrap.innerHTML = '<div class="rm-hd"><b>📝 어시스턴트 수정 지시사항</b></div>' +
+        '<div class="rank-empty" style="padding:10px 6px">불러오지 못했어요. supabase/admin-directives.sql 을 대시보드에서 한 번 실행해 주세요.<br>' + esc(shortErr(e)) + '</div>';
+    }
+  }
+  async function addDirective() {
+    var ta = q('admDirText');
+    if (!ta || !BYBCloud.client) return;
+    var txt = String(ta.value || '').trim();
+    if (!txt) { toast('지시사항을 적어 주세요'); return; }
+    if (txt.length > DIR_MAX) txt = txt.slice(0, DIR_MAX);
+    try {
+      var r = await BYBCloud.client.from('admin_directives').insert({ content: txt, status: 'pending' }).select('id');
+      if (r.error) throw r.error;
+      toast('지시사항을 등록했어요');
+      renderAdminDirectives();
+    } catch (e) { toast('등록 실패 · ' + shortErr(e)); }
+  }
+  async function doneDirective(id) {
+    if (!BYBCloud.client || !id) return;
+    try {
+      var r = await BYBCloud.client.from('admin_directives')
+        .update({ status: 'done', resolved_at: new Date().toISOString() }).eq('id', id);
+      if (r.error) throw r.error;
+      toast('완료로 표시했어요');
+      renderAdminDirectives();
+    } catch (e) { toast('변경 실패 · ' + shortErr(e)); }
   }
 
   /* ---------- 게임 쪽 저장 지점 연결 ---------- */
