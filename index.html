@@ -2693,8 +2693,8 @@ const LATE_WIN = 0.22;
    · 가까울수록 크게(persp): 내야가 넓고 외야가 좁아져 "눕힌 각"이 생긴다
    · 높이(y): 화면 위로 확실히 떠오르게 yft 를 키워, 뜬공과 땅볼이 눈으로 구분된다
    · 담장 벽면도 같은 yft 로 그려지므로 물리 담장 높이와 화면 담장 높이가 일치한다 */
-const FV = { bot: 0.905, top: 0.155, pxft: 0.0055, yft: 0.0056, widen: 0.30, curve: 2.15, hgt: 0.95, hgtNear: 0.26 };
-function setupField() { FV.pxft = W * 0.0055; FV.yft = H * 0.0056; }
+const FV = { bot: 0.905, top: 0.120, pxft: 0.0051, yft: 0.0056, widen: 0.24, curve: 2.15, hgt: 0.95, hgtNear: 0.26 };
+function setupField() { FV.pxft = W * 0.0051; FV.yft = H * 0.0056; }
 function pf(x, z, h) {
   h = h || 0;
   const t = clamp(z / FIELD_R, -0.5, 1.42);
@@ -4624,6 +4624,9 @@ function drawLiveBoardBat(g) {
 
 function drawLiveBoard(g, mode) {
   if (G.celebrate || G.over) return;      // 경기 종료 세리머니에서는 전광판을 비운다 (승리 배너와 겹치지 않게)
+  /* 수비 화면: 하단 보드가 이닝·점수·아웃을 이미 보여 주고, 필드 가운데 전광판은
+     2루·외야를 가려 시야를 막는다 → 타석 화면(담장 뒤)에서만 그린다. */
+  if (mode !== 'bat') return;
   if (mode === 'bat') return drawLiveBoardBat(g);
   if (G.phase === 'title') return;
   const p = PARK();
