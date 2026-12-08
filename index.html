@@ -10148,8 +10148,33 @@ function errorAdvance(f, kind) {
   return rows;
 }
 
-function updatePlay(dt) {
-  if (!P.active) return;
+/* 플레이가 끝난 뒤 야수들이 자기 자리로 걸어 돌아간다.
+   (예전에는 다음 타격 순간에 startPlay 가 f.x = f.hx 로 순간이동시켜
+    2B·SS·외야수가 13m 넘게 튀는 장면이 보였다) */
+function updateFieldersIdle(dt) {
+  if (G.over || !G.fielders || !G.fielders.length) return;
+  if (G.phase === 'contact') return;                 // 타격 순간에는 그대로
+  if (P && P.active) return;
+  const hurry = (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch');
+  for (const f of G.fielders) {
+    if (!f || (f.p && f.p.pos === 'C')) continue;
+    if (f.chase || f.cover) continue;
+    const dx = f.hx - f.x, dz = f.hz - f.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.25) {
+      if (f.spd > 0.5) { f.spd = 0; f.pose = (f.p && f.p.pos === 'P') ? 'pitch2' : 'idle'; f.run = 0; }
+      continue;
+    }
+    const sp = hurry ? 22 : 11;
+    const step = Math.min(d, sp * dt);
+    f.x += dx / d * step;
+    f.z += dz / d * step;
+    if (Math.abs(dx) > 0.6) f.flip = dx < 0;
+    f.pose = 'run'; f.spd = sp; f.run = (f.run + dt * (1.4 + sp * 0.10)) % 1;
+  }
+}
+
+function updatePlay(dt) {  if (!P.active) return;
   P.t += dt;
   /* INSTANT REPLAY 기록: 공과 주자의 궤적을 0.06초 간격으로 남긴다 */
   if (!P.rec) { P.rec = []; P.recAt = -1; }
@@ -11029,7 +11054,8 @@ function frame(ts) {
       G.windT += dt;
       if (G.off === 'A' && G.windT >= G.windDur) throwNow();
     }
-    if (G.phase === 'play') updatePlay(dt);
+    if (G.phase === 'play') { updatePlay(dt); if (!P.active) updateFieldersIdle(dt); }
+    else updateFieldersIdle(dt);      /* 플레이가 끝나면 제자리로 돌아간다(순간이동 방지) */
     if (FSCENE.blimp) { FSCENE.blimp.t += dt; if (FSCENE.blimp.t > FSCENE.blimp.dur) FSCENE.blimp = null; }
     if (CROWD.t > 0) CROWD.t = Math.max(0, CROWD.t - dt);
     updateDust(dt);
@@ -12151,7 +12177,7 @@ window.__test = {
     st.saving = true;
     try {
       await BYBCloud.save({ nickname: st.nick || '플레이어', stats: readStats(), lineup: readLineup() });
-      if (reason !== 'silent' && reason !== 'boot') say('저장됨 · 전적을 계정에 남겼어요');
+      if (reason !== 'silent' && reason !== 'boot' && reason !== 'auto') say('저장됨 · 전적을 계정에 남겼어요');
       return true;
     } catch (e) {
       say('저장 실패 · ' + shortErr(e));

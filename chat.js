@@ -185,7 +185,7 @@
           (r.unread ? '<i>' + (r.unread > 99 ? '99+' : r.unread) + '</i>' : '') + '</button>';
       }).join('');
     }
-    h += '<div class="chat-sec">회원 ' + (rest.length + mine.length) + '명 · 눌러서 1:1 대화</div>';
+    h += '<div class="chat-sec">1:1 대화할 회원 ' + rest.length + '명</div>';
     if (!rest.length && !mine.length) {
       h += '<div class="chat-empty">아직 다른 회원이 없어요.</div>';
     } else if (!rest.length) {
@@ -234,9 +234,15 @@
     if (d) d.classList.toggle('on', S.tab === 'dm');
     if (sub) sub.textContent = S.tab === 'global' ? '전체 채팅' : '1:1 대화';
     var note = el('chatNote');
-    if (note) note.textContent = S.tab === 'global'
-      ? '전체 채팅은 누구나 읽을 수 있어요. 로그인하면 바로 말할 수 있습니다.'
-      : '1:1 대화는 두 사람만 볼 수 있어요. 보낸 말은 지울 수 없습니다.';
+    if (note) {
+      if (S.tab === 'global') {
+        note.textContent = myId()
+          ? '전체 채팅은 누구나 읽을 수 있어요. 욕설·도배한 말은 관리자가 지울 수 있습니다.'
+          : '전체 채팅은 누구나 읽을 수 있어요. 로그인하면 바로 말할 수 있습니다.';
+      } else {
+        note.textContent = '1:1 대화는 두 사람만 볼 수 있어요. 보낸 말은 지울 수 없습니다.';
+      }
+    }
   }
   function renderBadge() {
     var n = 0;
