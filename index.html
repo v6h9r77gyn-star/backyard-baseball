@@ -6859,8 +6859,8 @@ const DIFFS = [
     vel: 0, cmd: 1, zoneP: 0, center: 0, breakB: 0,
     fldSpd: 1.07, react: -0.035, arm: 1.03, over: 1, tw: 1
   },
-  { /* 어려움 */
-    batMul: 1.12, batQ: 0.07, timing: -0.04, chase: -0.055, pow: 1.075, ang: 1.5,
+  { /* 어려움 — 보통보다 한 단계 위지만 정상 야구 스코어가 나오는 폭 */
+    batMul: 1.05, batQ: 0.025, timing: -0.02, chase: -0.035, pow: 1.04, ang: 0.8,
     vel: 1.0, cmd: 0.86, zoneP: -0.10, center: 0, breakB: 0.16,
     fldSpd: 1.14, react: -0.075, arm: 1.08, over: 0.70, tw: 0.90
   }
@@ -11528,7 +11528,8 @@ function updatePlay(dt) {  if (!P.active) return;
   if (!P.throw && !P.holdDone && !P.autoThrowAt && ballDone && allSettled() && !P.endAt) P.endAt = P.t + 0.8;
 
   if (P.endAt && P.t >= P.endAt) { endPlay(); return; }
-  if (P.t > 22) { endPlay(); return; }
+  /* 태그 대기·송구 판단이 겹쳐 플레이가 늘어지지 않게: 정상 플레이(2루타 8.8초 포함)는 모두 10초 안에 끝난다 */
+  if (P.t > 13) { endPlay(); return; }
 }
 
 function pickThrower() {
