@@ -1908,7 +1908,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="byb-cloud.js"></script>
+<script src="byb-cloud.js?v=2026-12-09a"></script>
 </head>
 <body>
 <div id="stage">
@@ -10984,11 +10984,10 @@ function tagContactOut() {
   const h = P.holder;
   if (!h || !h.p || P.throw) return;
   if (P.phase !== 'caught' && P.phase !== 'thrown') return;   // 악송구 뒤 백업이 줍고 쥔 공도 산 공
-  if (h.spd > 9) return;                  // 공을 쫓아 달리는 중에는 태그가 아니다
   for (const r of P.runners) {
     if (r.out || r.scored) continue;
     const rp = runnerPos(r);
-    if (Math.hypot(h.x - rp.x, h.z - rp.z) > 3.2) continue;   // 글러브가 닿는 거리
+    if (Math.hypot(h.x - rp.x, h.z - rp.z) > 3.4) continue;   // 글러브가 닿는 거리 (달리면서 스쳐도 포함해 3.4ft)
     if (runnerSafeOnBase(r)) continue;
     /* 타구가 허락한 정상 1루 도달(안타)만 예외 — 그 외에는 그 자리에서 아웃 */
     if (r.isBatter && r.from === 1 && r.target === 1 && r.u >= 0.94) continue;
@@ -11002,6 +11001,30 @@ function tagContactOut() {
     if (G.outs >= 3) { P.thirdOutForce = false; P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 1.0); }
     return;                               // 한 프레임에 한 명만
   }
+}
+
+/* 공을 쥔 야수가 루 밖 주자를 쫓아가 태그한다 — 주자가 베이스에 닿기 전이라도
+   글러브가 닿으면 아웃이다 (지시: "태그 아웃이면 베이스 안 닿아도 태그 됐을 때 아웃").
+   가까운 주자(11ft 이내)만 쫓고, 던지기로 결정한 뒤(P.holdDone)에는 쫓지 않는다. */
+function tagChaseSet() {
+  const h = P.holder;
+  if (!h || !h.p) return;
+  const idle = () => {
+    if (h.role === 'tagchase') { h.role = ''; h.chase = false; h.tx = h.x; h.tz = h.z; }
+  };
+  if (P.throw || P.holdDone || (P.phase !== 'caught' && P.phase !== 'thrown')) { idle(); return; }
+  let tgt = null, bd = 1e9;
+  for (const r of P.runners) {
+    if (r.out || r.scored || r.done) continue;
+    if (runnerSafeOnBase(r)) continue;
+    const rp = runnerPos(r);
+    const d = Math.hypot(h.x - rp.x, h.z - rp.z);
+    if (d < bd) { bd = d; tgt = rp; }
+  }
+  if (!tgt || bd > 11) { idle(); return; }
+  h.chase = true; h.role = 'tagchase';
+  h.tx = tgt.x; h.tz = tgt.z;
+  h.moveAt = Math.min(h.moveAt || P.t, P.t + 0.02);
 }
 
 function baseTarget(b) { return b >= 4 ? { x: 0, z: 0.3 } : BASES[b]; }
@@ -11631,6 +11654,8 @@ function updatePlay(dt) {  if (!P.active) return;
   }
   const ball = P.ball;
   const dDef = defDiff();
+  /* 공을 쥔 야수가 루 밖 주자를 쫓아 태그하러 간다 (베이스 도착 여부와 무관) */
+  tagChaseSet();
 
   for (const f of G.fielders) {
     const fld = (f.p && f.p.fld) || 3;
@@ -14742,7 +14767,15 @@ window.__test = {
       if (!top || top <= NOTICE_LAST) return;
       var fresh = rows.filter(function (r) { return +r.id > NOTICE_LAST; });
       NOTICE_LAST = top;
-      var mine = fresh.reverse().filter(function (n) { return !n.target || n.target === (st.nick || ''); });
+      var mine = fresh.reverse().filter(function (n) {
+        if (!n.target) return true;                       /* 전체 공지 — 회원·게스트 모두 */
+        if (st.user) return n.target === (st.nick || '');
+        /* 비로그인 플레이어: guest_id(g:g_xxx) 또는 '게스트 #1234' 대상 공지 */
+        var g = null;
+        try { g = (BYBCloud.guestInfo ? BYBCloud.guestInfo() : null); } catch (e) { g = null; }
+        if (!g) return false;
+        return n.target === ('g:' + g.id) || n.target === g.label || n.target === ('guest:' + g.label);
+      });
       if (mine.length) showNotice(mine[mine.length - 1]);
     } catch (e) { }
   }
@@ -15428,7 +15461,9 @@ window.__test = {
       wrap.id = 'adminLive';
       ui.adminBody.insertBefore(wrap, ui.adminBody.firstChild);
     }
-    wrap.innerHTML = '<div class="rm-hd"><b>접속 현황</b><span>불러오는 중…</span></div>';
+    /* 4초마다 새로 그릴 때 '불러오는 중…' 으로 비우면 목록이 위아래로 튀어 누르기 어렵다.
+       첫 렌더에만 안내문을 깔고, 그 뒤에는 새 데이터가 오면 그 자리에서 갈아끼운다. */
+    if (!wrap.getAttribute('data-ready')) wrap.innerHTML = '<div class="rm-hd"><b>접속 현황</b><span>불러오는 중…</span></div>';
     try {
       var rows = (await BYBCloud.leaderboard(500)) || [];
       /* 익명 게스트도 같은 주기로 같이 읽어 온다 (RLS: 관리자만 읽힌다) */
@@ -15491,6 +15526,7 @@ window.__test = {
         h += '<p class="rank-hint">줄을 누르면 그 게스트의 플레이 이닝·전적·최근 경기 결과를 봅니다.</p>';
       }
       wrap.innerHTML = h;
+      wrap.setAttribute('data-ready', '1');
       Array.prototype.forEach.call(wrap.querySelectorAll('[data-g]'), function (b) {
         b.addEventListener('click', function () {
           var g = LIVE_GUESTS[+b.getAttribute('data-g')];
@@ -15508,13 +15544,18 @@ window.__test = {
     var sel = q('noticeTarget');
     if (!sel) return;
     var cur = sel.value;
-    var nicks = (list || []).map(function (x) { return x.nick; });
-    var h = '<option value="">전체</option>' + nicks.map(function (n) {
-      return '<option value="' + esc(n) + '">' + esc(n) + '</option>';
+    var opts = (list || []).map(function (x) { return { v: x.nick, t: x.nick }; });
+    /* 익명 게스트도 공지 대상에 올린다 (g:게스트id 로 보내면 그 브라우저만 받는다) */
+    (LIVE_GUESTS || []).forEach(function (g) {
+      opts.push({ v: 'g:' + g.id, t: g.label + ' (익명)' });
+    });
+    var sig = opts.map(function (o) { return o.v; }).join('|');
+    if (sel.getAttribute('data-sig') === sig) return;
+    var h = '<option value="">전체</option>' + opts.map(function (o) {
+      return '<option value="' + esc(o.v) + '">' + esc(o.t) + '</option>';
     }).join('');
-    if (sel.getAttribute('data-sig') === nicks.join('|')) return;
     sel.innerHTML = h;
-    sel.setAttribute('data-sig', nicks.join('|'));
+    sel.setAttribute('data-sig', sig);
     if (cur) sel.value = cur;
   }
   function startAdminLive() {
@@ -15542,7 +15583,10 @@ window.__test = {
     try {
       var row = await BYBCloud.sendNotice(msg, target);
       if (row && row.id) NOTICE_LAST = Math.max(NOTICE_LAST, +row.id);
-      out.textContent = (target ? target + ' 님에게' : '전체 접속자에게') + ' 5초 공지를 보냈어요.';
+      out.textContent = (target ? (function () {
+        var gm = (LIVE_GUESTS || []).filter(function (x) { return 'g:' + x.id === target; })[0];
+        return (gm ? gm.label + ' (익명)' : target) + ' 님에게';
+      })() : '전체 접속자(회원·게스트)에게') + ' 5초 공지를 보냈어요.';
       msgEl.value = '';
       showNotice({ message: msg });
       pushSoon();
