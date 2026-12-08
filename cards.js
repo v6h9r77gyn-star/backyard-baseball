@@ -253,22 +253,28 @@
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
-  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, hard: 0 }, packSel: '', lineup: null, signedIn: false, admin: false };
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '' };
 
-  /* ---------- 난이도별 보상 카드팩 3종 ---------- */
+  /* ---------- 카드팩 3종 ----------
+     브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
+     브론즈·실버 팩   = 브론즈 + 실버 (실버 28%)     (보통·어려움 승리 보상 · 매일 출석 보상)
+     브론즈·실버·골드 = 브론즈 + 실버 + 골드 15%     (관리자 선물 전용 프리미엄 팩) */
   var PACKS = {
-    bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈 카드만' },
+    bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈만' },
     silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
-    hard: { id: 'hard', nm: '하드 팩', tag: '하드', grades: [['S', 0.55], ['B', 0.45]], note: '실버 55%' }
+    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['G', 0.15], ['S', 0.40], ['B', 0.45]], note: '골드 15%' }
   };
-  var PACK_ORDER = ['bronze', 'silver', 'hard'];
+  var PACK_ORDER = ['bronze', 'silver', 'gold'];
   function syncPacks() {
-    state.packs = (state.packsBy.bronze | 0) + (state.packsBy.silver | 0) + (state.packsBy.hard | 0);
+    state.packs = (state.packsBy.bronze | 0) + (state.packsBy.silver | 0) + (state.packsBy.gold | 0);
   }
   function normPacks(raw) {
-    var out = { bronze: 0, silver: 0, hard: 0 };
+    var out = { bronze: 0, silver: 0, gold: 0 };
     if (raw && typeof raw === 'object') {
       PACK_ORDER.forEach(function (t) { out[t] = Math.max(0, Math.round(+raw[t] || 0)); });
+      /* 예전 '하드 팩'(실버 55%) 저장은 골드 팩으로 옮긴다 */
+      var hard = Math.max(0, Math.round(+raw.hard || 0));
+      if (hard) out.gold = Math.max(out.gold, hard);
     }
     return out;
   }
@@ -283,7 +289,38 @@
     for (var i = 0; i < PACK_ORDER.length; i++) if ((state.packsBy[PACK_ORDER[i]] | 0) > 0) return PACK_ORDER[i];
     return state.packSel && PACKS[state.packSel] ? state.packSel : 'silver';
   }
-  function difficultyPack(diff) { return diff === 0 ? 'bronze' : (diff === 1 ? 'silver' : 'hard'); }
+  function difficultyPack(diff) { return diff === 0 ? 'bronze' : 'silver'; }
+
+  /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
+  function todayKST() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (e) {
+      var d = new Date(Date.now() + 9 * 3600 * 1000);
+      return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+    }
+  }
+  /* 오늘이 아직이면 브론즈·실버 팩 1개를 주고 true. 이미 받았거나 게스트면 false. */
+  function checkDaily() {
+    if (!state.signedIn) return false;
+    var today = todayKST();
+    if (state.lastCheckin === today) return false;
+    state.lastCheckin = today;
+    addPack('silver', 1);
+    saveLocal();
+    emit();
+    updateCounters();
+    return true;
+  }
+  /* 관리자 선물 수령 — 팩 종류별로 더한다 */
+  function giftPacks(type, n) {
+    var t = addPack(type, n === undefined ? 1 : (n | 0));
+    saveLocal();
+    emit();
+    updateCounters();
+    if (el('packSheet') && el('packSheet').classList.contains('show')) renderPackTypes();
+    return { type: t, nm: PACKS[t].nm, n: Math.max(1, n | 0) };
+  }
 
   /* ---------- 카드 평균 능력치(OVR) ---------- */
   function ovrOf(c) {
@@ -385,7 +422,7 @@
   function freshState() {
     state.owned = {};
     BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-    state.packsBy = { bronze: 0, silver: 0, hard: 0 };   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
+    state.packsBy = { bronze: 0, silver: 0, gold: 0 };   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
     syncPacks();
     state.lineup = autoLineup();
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
@@ -398,9 +435,10 @@
     state.owned = sanitizeOwned(raw.owned);
     state.packsBy = normPacks(raw.packsBy);
     /* 예전 저장(팩 합계만)은 브론즈·실버 팩으로 옮긴다 */
-    if (!state.packsBy.bronze && !state.packsBy.silver && !state.packsBy.hard && +raw.packs > 0) {
+    if (!state.packsBy.bronze && !state.packsBy.silver && !state.packsBy.gold && +raw.packs > 0) {
       state.packsBy.silver = Math.max(0, Math.round(+raw.packs || 0));
     }
+    if (raw.lastCheckin) state.lastCheckin = String(raw.lastCheckin).slice(0, 10);
     syncPacks();
     if (raw.packSel && PACKS[raw.packSel]) state.packSel = raw.packSel;
     var lu = sanitizeLineup(raw.lineup);
@@ -503,6 +541,15 @@
     MY_TEAM.pitcher = MY_TEAM.staff.start[0] || MY_TEAM.staff.bull[0] || null;
     if (MY_TEAM.pitcher) MY_TEAM.pitcher.pos = 'P';
     benchPlayers = MY_TEAM.staff.bull.slice();
+    /* B1 — 카드로 만든 선수도 ALL_PLAYERS 에 등록한다.
+       결과 판 투수 기록·최우수 투수(pickTopPitcher)와 markPitcher 가
+       G.pitOrder 에 쌓인 '이름'을 ALL_PLAYERS[n] 으로 역참조하기 때문에,
+       등록이 없으면 우리 팀 카드 투수가 표에서 통째로 빠졌다. */
+    try {
+      players.concat(MY_TEAM.bench, MY_TEAM.staff.start, MY_TEAM.staff.bull).forEach(function (p) {
+        if (p && p.n) ALL_PLAYERS[p.n] = p;
+      });
+    } catch (e) { }
     return true;
   }
 
@@ -1115,19 +1162,19 @@
     renderPackTypes();
     if (el('packOpen')) {
       el('packOpen').disabled = false;
-      el('packOpen').textContent = guest ? '로그인하고 뽑기' : (state.packs > 0 ? '팩 열기' : '팩이 없어요');
+      el('packOpen').textContent = packGoLabel();
     }
     el('packSheet').classList.add('show');
   }
 
-  /* 팩 종류 선택 줄 — 브론즈 / 브론즈·실버 / 하드 */
+  /* 팩 종류 선택 줄 — 브론즈 / 브론즈·실버 / 브론즈·실버·골드 */
   function renderPackTypes() {
     var box = el('packTypes');
     if (!box) return;
     var sel = currentPackType();
     box.innerHTML = PACK_ORDER.map(function (t) {
       var n = state.packsBy[t] | 0;
-      return '<button type="button" class="ptype p-' + t + (t === sel ? ' on' : '') + (n ? '' : ' off') + '" data-t="' + t + '">' +
+      return '<button type="button" class="ptype p-' + t + (t === sel ? ' on' : '') + (n ? '' : ' off') + '" data-t="' + t + '" title="' + PACKS[t].nm + '">' +
         '<b>' + PACKS[t].tag + '</b><i>' + n + '</i><em>' + PACKS[t].note + '</em></button>';
     }).join('');
     Array.prototype.forEach.call(box.querySelectorAll('[data-t]'), function (b) {
@@ -1136,12 +1183,19 @@
         saveLocal();
         renderPackTypes();
         var o = el('packOpen');
-        if (o && state.signedIn) o.textContent = state.packs > 0 ? '팩 열기' : '팩이 없어요';
+        if (o && state.signedIn) o.textContent = packGoLabel();
       });
     });
   }
+  /* 열기 버튼 문구 — 고른 팩의 남은 개수를 보여 준다 */
+  function packGoLabel() {
+    if (!state.signedIn) return '로그인하고 뽑기';
+    if (state.packs <= 0) return '팩이 없어요';
+    var t = currentPackType();
+    return PACKS[t].tag + ' 열기';
+  }
 
-  /* 팩 등급 — 팩마다 확률표가 다르다. 골드는 나오지 않는다. */
+  /* 팩 등급 — 팩마다 확률표가 다르다 (골드 팩에만 골드 15%) */
   function rollGrade(pack) {
     var r = Math.random(), acc = 0;
     var g = pack.grades;
@@ -1182,7 +1236,7 @@
     }
     if (state.packs <= 0) {
       el('packRes').className = 'pack-res none';
-      el('packRes').textContent = '보유한 팩이 없어요 · 경기에서 이기면 난이도별 팩을 받습니다';
+      el('packRes').textContent = '보유한 팩이 없어요 · 경기에서 이기면 난이도별 팩을, 매일 접속하면 브론즈·실버 팩을 받습니다';
       return;
     }
     packBusy = true;
@@ -1211,7 +1265,8 @@
       try { beep(res.dup ? 'catch' : 'safe'); } catch (e) { }
       packBusy = false;
       el('packOpen').disabled = false;
-      el('packOpen').textContent = state.packs > 0 ? '한 번 더' : '팩이 없어요';
+      el('packOpen').textContent = packGoLabel();
+      renderPackTypes();
       if (!res.dup && c.g === 'G') { try { banner('골드 카드!', c.nm); } catch (e) { } }
     }, 880);
   }
@@ -1339,21 +1394,19 @@
     benchPlayers.forEach(function (p) { if (p.cardId === cardId) who = p; });
     if (!cur || !who || cur.cardId === cardId) { closeBullpen(); return false; }
     var oldName = cur.n;
-    /* 투수진에서 맞바꾼다 — 마운드에 올라간 투수는 선발 자리로, 내려온 투수는 불펜으로 */
-    var bl = MY_TEAM.staff.bull;
+    /* 경기 중 교체는 이 경기 안에서만 유효하다.
+       (예전에는 state.lineup.start[0] 까지 고쳐 저장해서, 불펜을 한 번 쓰면
+        다음 경기 선발이 그 투수로 영구히 바뀌었다 — 1차 테스트 보고서 3-2) */
+    var bl = MY_TEAM.staff.bull.slice();
     var bi = bl.indexOf(who);
     if (bi >= 0) bl[bi] = cur;
-    MY_TEAM.staff.start[0] = who;
+    else bl.push(cur);
+    MY_TEAM.staff = { start: [who], bull: bl };
     MY_TEAM.pitcher = who;
     who.pos = 'P';
     cur.pos = 'P';
-    if (state.lineup) {
-      if (state.lineup.start.length) state.lineup.start[0] = who.cardId;
-      state.lineup.bull = MY_TEAM.staff.bull.map(function (p) { return p.cardId; });
-      saveLocal(); emit();
-    }
     updateCounters();
-    benchPlayers = bl.slice();
+    benchPlayers = MY_TEAM.staff.bull.slice();
     G.pspec[other(G.off)] = [];
     G.armSpec = null;
     buildFielders();
@@ -1366,6 +1419,27 @@
     updateHud();
     closeBullpen();
     return true;
+  }
+
+  /* 자동 플레이(QA봇)용 — 지친 선발(15% 미만)을 불펜의 힘 있는 투수로 바꾼다.
+     index.html 의 autoPitcherSwap() 이 0.45~1.3초 투구 사이에 호출한다. */
+  function autoBullpenFor() {
+    if (!ready || !G.started || G.over || G.paused || P.active || G.off !== 'B') return false;
+    var cur = G.pitcher;
+    if (!cur || !benchPlayers.length) return false;
+    var ps = null;
+    try { ps = pstatOf(cur); } catch (e) { return false; }
+    if (!ps || ps.stam >= 15) return false;
+    var best = null, bestStam = 0;
+    benchPlayers.forEach(function (p) {
+      if (!p || p === cur) return;
+      var q = null;
+      try { q = pstatOf(p); } catch (e) { }
+      var st = q ? q.stam : 100;
+      if (st >= 50 && st > bestStam) { best = p; bestStam = st; }
+    });
+    if (!best) return false;
+    return bringInPitcher(best.cardId);
   }
 
 
@@ -1514,7 +1588,7 @@
   function cloudLineup() {
     return {
       cardLineup: lineupPayload(),
-      cards: { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, v: 3 }
+      cards: { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, lastCheckin: state.lastCheckin || '', v: 4 }
     };
   }
   function cloudStats() { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; }
@@ -1533,7 +1607,7 @@
     state.owned = merged;
     var pb = normPacks(c.packsBy);
     /* 예전 형태(팩 합계만 있는 저장)는 브론즈·실버 팩으로 본다 */
-    if (!pb.bronze && !pb.silver && !pb.hard && +c.packs > 0) pb.silver = Math.max(0, Math.round(+c.packs || 0));
+    if (!pb.bronze && !pb.silver && !pb.gold && +c.packs > 0) pb.silver = Math.max(0, Math.round(+c.packs || 0));
     PACK_ORDER.forEach(function (t) {
       state.packsBy[t] = Math.max(state.packsBy[t] | 0, pb[t] | 0);
     });
@@ -1546,6 +1620,8 @@
       bad = ids.some(function (id) { return !state.owned[id]; });
     }
     state.lineup = (line && !bad) ? line : autoLineup();
+    /* 출석 기록은 서버가 정본 — 더 최근(문자열 비교) 쪽을 남긴다 */
+    if (c.lastCheckin && String(c.lastCheckin) > String(state.lastCheckin || '')) state.lastCheckin = String(c.lastCheckin).slice(0, 10);
     saveLocal();
     refreshTeam();
     if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
@@ -1644,7 +1720,12 @@
     ovrById: ovrById,
     packs: PACKS,
     packOrder: PACK_ORDER,
-    packsBy: function () { return { bronze: state.packsBy.bronze | 0, silver: state.packsBy.silver | 0, hard: state.packsBy.hard | 0 }; },
+    packsBy: function () { return { bronze: state.packsBy.bronze | 0, silver: state.packsBy.silver | 0, gold: state.packsBy.gold | 0 }; },
+    addPack: giftPacks,
+    checkDaily: checkDaily,
+    lastCheckin: function () { return state.lastCheckin || ''; },
+    todayKST: todayKST,
+    packInfo: function (t) { return PACKS[t] || null; },
     difficultyPack: difficultyPack,
     opponentOf: opponentOf,
     opponentPreview: opponentPreview,
@@ -1701,7 +1782,7 @@
     resetGuest: function () {
       state.owned = {};
       BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-      state.packsBy = { bronze: 0, silver: 0, hard: 0 };
+      state.packsBy = { bronze: 0, silver: 0, gold: 0 };
       syncPacks();
       state.lineup = autoLineup();
       state.signedIn = false; state.admin = false;
@@ -1712,4 +1793,7 @@
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
   else start();
+
+  /* 게임 본편(index.html)이 자동 플레이에서 불펜을 쓸 수 있게 열어 둔다 */
+  W.autoBullpenFor = autoBullpenFor;
 })();

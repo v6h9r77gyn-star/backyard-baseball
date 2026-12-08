@@ -19,6 +19,7 @@
   const cfg = window.BYB_CONFIG || {};
   const configured = !!(cfg.url && cfg.anonKey);
   let sb = null;
+  let SESSION = null;                 /* pagehide 직후 동기 저장에 쓰는 마지막 세션 */
 
   if (configured && window.supabase) {
     sb = window.supabase.createClient(cfg.url, cfg.anonKey, {
@@ -58,12 +59,14 @@
   async function currentUser() {
     need();
     const { data } = await sb.auth.getUser();
+    rememberSession();
     return data ? data.user : null;
   }
 
   function onAuthChange(cb) {
     if (!sb) return function () {};
     const { data } = sb.auth.onAuthStateChange(function (_evt, session) {
+      if (session) SESSION = session;
       cb(session ? session.user : null);
     });
     return function () { try { data.subscription.unsubscribe(); } catch (e) {} };
@@ -82,7 +85,40 @@
     Object.keys(row).forEach(function (k) { if (row[k] === undefined) delete row[k]; });
     const { data, error } = await sb.from("player_saves").upsert(row, { onConflict: "user_id" }).select().maybeSingle();
     if (error) throw error;
+    rememberSession();
     return data;
+  }
+
+  /* 페이지를 닫는 순간(pagehide/beforeunload)에 쓰는 동기 전송.
+     async/await 없이 keepalive fetch 로 바로 보내므로 탭이 사라져도 저장이 살아남는다.
+     (경기 종료 직후 탭을 닫으면 450ms 디바운스 푸시가 유실되던 문제 — 1차 테스트 보고서 B4) */
+  async function rememberSession() {
+    if (!sb) return;
+    try {
+      const { data } = await sb.auth.getSession();
+      SESSION = (data && data.session) ? data.session : null;
+    } catch (e) { }
+  }
+  function saveKeepalive(payload) {
+    if (!configured || !SESSION || !SESSION.access_token || !SESSION.user) return false;
+    const row = { user_id: SESSION.user.id };
+    if (payload && payload.nickname !== undefined) row.nickname = payload.nickname;
+    if (payload && payload.stats !== undefined) row.stats = payload.stats;
+    if (payload && payload.lineup !== undefined) row.lineup = payload.lineup;
+    try {
+      fetch(cfg.url + "/rest/v1/player_saves?on_conflict=user_id", {
+        method: "POST",
+        keepalive: true,
+        headers: {
+          apikey: cfg.anonKey,
+          Authorization: "Bearer " + SESSION.access_token,
+          "Content-Type": "application/json",
+          Prefer: "resolution=merge-duplicates,return=minimal"
+        },
+        body: JSON.stringify(row)
+      }).catch(function () { });
+      return true;
+    } catch (e) { return false; }
   }
 
   async function load() {
@@ -134,6 +170,18 @@
     return data || [];
   }
 
+  /* 채팅·선물 대상 고르기용 회원 목록 (닉네임 + user_id 만, 로그인 사용자만 볼 수 있다) */
+  async function members(limit) {
+    need();
+    const { data, error } = await sb
+      .from("chat_members")
+      .select("user_id, nickname")
+      .order("nickname", { ascending: true })
+      .limit(limit || 200);
+    if (error) throw error;
+    return data || [];
+  }
+
   /* 실시간 5초 공지 */
   async function notices(limit) {
     need();
@@ -168,9 +216,13 @@
     save: save,
     load: load,
     leaderboard: leaderboard,
+    saveKeepalive: saveKeepalive,
+    rememberSession: rememberSession,
+    session: function () { return SESSION; },
     reportBug: reportBug,
     bugReports: bugReports,
     notices: notices,
-    sendNotice: sendNotice
+    sendNotice: sendNotice,
+    members: members
   };
 })();
