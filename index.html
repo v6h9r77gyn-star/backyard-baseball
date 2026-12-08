@@ -12164,11 +12164,19 @@ function updatePlay(dt) {  if (!P.active) return;
      · long   : 한 플레이가 9초를 넘김 */
   if (P.active && P.t > 0.5) {
     const adv = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.06);
-    if (adv.length && !P.throw && P.holder && !P.holdDone) {
+    /* 공을 쥔 야수가 그 베이스에 서서 기다리는 경우(태그 대기)는 방치가 아니다.
+       야수가 그 베이스에 없는데 주자가 달리는 중이면 진짜 송구 누락이다. */
+    const realAdv = adv.filter(r => {
+      const bt = baseTarget(r.target);
+      if (!P.holder) return true;
+      return Math.hypot(P.holder.x - bt.x, P.holder.z - bt.z) > 12;
+    });
+    if (realAdv.length && !P.throw && P.holder && !P.holdDone) {
       P.holdSince = P.holdSince || P.t;
-      if (P.t - P.holdSince > 1.5) {
-        diagAnomaly('hold', { holder: P.holder.p.pos, n: adv.length, to: adv[0] ? adv[0].target : 0, cutDone: !!P.cutDone });
-        P.holdSince = P.t;                      // 한 번 찍고 1.5초 뒤 다시 본다
+      const settled = P.t - (P.catchAt || 0) < 0.9;      // 포구 직후 자세를 잡는 시간은 제외
+      if (!settled && P.t - P.holdSince > 1.8) {
+        diagAnomaly('hold', { holder: P.holder.p.pos, n: realAdv.length, to: realAdv[0] ? realAdv[0].target : 0, cutDone: !!P.cutDone });
+        P.holdSince = P.t;                      // 한 번 찍고 1.8초 뒤 다시 본다
       }
     } else P.holdSince = 0;
     if (P.cutHoldAt) {
@@ -12293,9 +12301,12 @@ function updatePlay(dt) {  if (!P.active) return;
         const fb = bestDefenceBase();
         const aimed = fb && P.runners.some(r => !r.out && !r.done &&
           (((r.dir > 0 ? r.target : r.from) === fb)));
-        if (aimed && !recentThrowTo(fb, 1.0) && !throwerTooClose(fb)) {
+        if (aimed && !throwerTooClose(fb)) {
+          /* 같은 베이스에 방금 던졌어도 주자가 아직 달리면 다시 던진다 (quickThrow 로 차단 우회) */
           P.holdEnd = false;
+          P.quickThrow = true;
           startThrow(fb, true);
+          P.quickThrow = false;
         } else P.defReactAt = P.t + 0.35;
       } else P.defReactAt = P.t + 0.40;          // 귀루 중 — 마무리 판단
     }
