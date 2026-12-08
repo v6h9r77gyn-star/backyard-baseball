@@ -6989,6 +6989,11 @@ function onPup(it) {
 /* ---------------- fielders ---------------- */
 function buildFielders() {
   const t = teamOf(other(G.off));
+  /* 경기 중(투수 교체 등) 다시 세울 때는 서 있던 자리를 기억해 두었다가 돌려놓는다 */
+  const prevPos = {};
+  for (const f of (G.fielders || [])) {
+    if (f && f.p && f.p.n && isFinite(f.x)) prevPos[f.p.n] = { x: f.x, z: f.z };
+  }
   /* 카드 라인업은 타자 9명(지명타자 포함) + 투수진으로 짜인다.
      지명타자는 수비에 나가지 않고, 투수는 투수진에서 마운드로 올라간다. */
   let roster = t.players.filter(p => p.pos !== 'DH');
@@ -7004,6 +7009,13 @@ function buildFielders() {
   });
   G.pitcher = (G.fielders.find(f => f.p.pos === 'P') || G.fielders[0]).p;
   applyShift(true);
+  /* 경기 중이면 순간이동하지 않게 원래 서 있던 자리로 돌려 놓는다(걸어서 새 자리로 간다) */
+  if (G.started) {
+    for (const f of G.fielders) {
+      const o = f && f.p ? prevPos[f.p.n] : null;
+      if (o) { f.x = o.x; f.z = o.z; }
+    }
+  }
 }
 function applyShift(instant) {
   const depth = clamp(PARK().CF / 140, 1, 1.42);   // 깊은 구장은 외야수가 더 뒤로
