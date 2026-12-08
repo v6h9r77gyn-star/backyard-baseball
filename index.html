@@ -11176,10 +11176,12 @@ function syncFieldScene() {
     glove: f.glove, chair: f.chair, hide: f.p.pos === 'C', cover: !!f.cover,
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
-  FSCENE.runners = P.runners.filter(r => !r.out && !(r.done && r.scored)).map(r => {
+  FSCENE.runners = P.runners.filter(r => !r.out && !r.done && !r.scored).map(r => {
     const pos = runnerPos(r);
     return { x: pos.x, z: pos.z, pose: 'run', run: r.run, p: r.p };
   });
+  /* 플레이가 끝난 뒤에는 주자 표식을 남기지 않는다(엉뚱한 자리에 굳어 보임) */
+  if (!P.active) FSCENE.runners = [];
   if (P.throw && P.throw.t < P.throw.dur) FSCENE.ball = throwPos();
   else if (P.phase === 'flight' || P.phase === 'rolling') FSCENE.ball = P.ball;
   else FSCENE.ball = null;
