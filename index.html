@@ -12540,7 +12540,6 @@ window.__test = {
     if (!ui.adminSheet) return;
     ui.adminSheet.classList.add('show');
     ui.adminBody.innerHTML = '<div class="rank-empty">불러오는 중…</div>';
-    renderAdminLive();
     startAdminLive();
     try {
       var rows = (await BYBCloud.leaderboard(500)) || [];
@@ -12549,28 +12548,33 @@ window.__test = {
         return (b.updated || '').localeCompare(a.updated || '');
       });
       ui.adminSub.textContent = '회원 ' + list.length + '명';
-      if (!list.length) { ui.adminBody.innerHTML = '<div class="rank-empty">아직 가입한 회원이 없어요.</div>'; return; }
-      var html = '<div class="ad-row hd"><b>닉네임</b><span>이닝</span><span>전적</span><span>카드</span></div>';
-      html += list.map(function (r) {
-        var owned = r.roster && r.roster.own ? r.roster.own.length : 0;
-        return '<div class="ad-row' + (r.admin ? ' crown' : '') + '" data-a="' + list.indexOf(r) + '">' +
-          '<b>' + (r.admin ? '👑 ' : '') + esc(r.nick) + '</b>' +
-          '<span>' + r.innings + '</span>' +
-          '<span>' + r.wins + '-' + r.losses + (r.ties ? '-' + r.ties : '') + '</span>' +
-          '<span>' + owned + '</span></div>';
-      }).join('');
-      html += '<p class="rank-hint">회원을 누르면 보유 카드·라인업·플레이 기록을 봅니다.</p>';
-      ui.adminBody.innerHTML = html;
-      Array.prototype.forEach.call(ui.adminBody.querySelectorAll('[data-a]'), function (b) {
-        b.addEventListener('click', function () {
-          var row = list[+b.getAttribute('data-a')];
-          if (row) openPlayer(row);
+      if (!list.length) {
+        ui.adminBody.innerHTML = '<div class="rank-empty">아직 가입한 회원이 없어요.</div>';
+      } else {
+        var html = '<div class="ad-row hd"><b>닉네임</b><span>이닝</span><span>전적</span><span>카드</span></div>';
+        html += list.map(function (r) {
+          var owned = r.roster && r.roster.own ? r.roster.own.length : 0;
+          return '<div class="ad-row' + (r.admin ? ' crown' : '') + '" data-a="' + list.indexOf(r) + '">' +
+            '<b>' + (r.admin ? '👑 ' : '') + esc(r.nick) + '</b>' +
+            '<span>' + r.innings + '</span>' +
+            '<span>' + r.wins + '-' + r.losses + (r.ties ? '-' + r.ties : '') + '</span>' +
+            '<span>' + owned + '</span></div>';
+        }).join('');
+        html += '<p class="rank-hint">회원을 누르면 보유 카드·라인업·플레이 기록을 봅니다.</p>';
+        ui.adminBody.innerHTML = html;
+        Array.prototype.forEach.call(ui.adminBody.querySelectorAll('[data-a]'), function (b) {
+          b.addEventListener('click', function () {
+            var row = list[+b.getAttribute('data-a')];
+            if (row) openPlayer(row);
+          });
         });
-      });
-      renderAdminBugs();
+      }
     } catch (e) {
       ui.adminBody.innerHTML = '<div class="rank-empty">회원 목록을 불러오지 못했어요.<br>' + esc(shortErr(e)) + '</div>';
     }
+    /* 회원 목록을 그린 뒤에 맨 위에 접속 현황을 얹고, 신고 목록을 붙인다 */
+    renderAdminBugs();
+    renderAdminLive();
   }
 
   /* 관리자 패널 — 실시간 접속 현황 */
