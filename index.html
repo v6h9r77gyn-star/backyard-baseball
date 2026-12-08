@@ -527,6 +527,30 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .say.warn > b{background:#ff9a80}
+/* ===== 게스트 저장 안내 배너 (지시 25) ===== */
+.guestbar{
+  position:absolute;left:8px;right:8px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:8;
+  display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:12px;
+  background:linear-gradient(rgba(9,30,13,.94),rgba(6,20,9,.96));
+  border:1.6px solid rgba(255,233,168,.62);
+  box-shadow:0 8px 20px rgba(0,0,0,.52), inset 0 1px 0 rgba(255,255,255,.14);
+  opacity:0;transform:translateY(14px) scale(.98);pointer-events:none;
+  transition:opacity .22s, transform .26s cubic-bezier(.2,1.4,.5,1);
+}
+.guestbar.show{opacity:1;transform:none;pointer-events:auto}
+.guestbar .gb-ic{flex:0 0 auto;font-size:15px;line-height:1}
+.guestbar .gb-tx{flex:1;min-width:0;font-family:var(--ui);line-height:1.25}
+.guestbar .gb-tx b{display:block;font-size:10.5px;color:#ffe066;letter-spacing:.01em}
+.guestbar .gb-tx span{display:block;font-size:8.8px;color:#cfe3b8;margin-top:1px}
+.guestbar .gb-tx em{font-style:normal;color:#fff;font-weight:700}
+.guestbar .gb-go{flex:0 0 auto;padding:7px 9px;border-radius:9px;background:linear-gradient(#ffe066,#f0b23b);color:#2a1f04;
+  font-family:var(--ui);font-size:10px;font-weight:800;letter-spacing:-.02em;box-shadow:0 2px 0 rgba(0,0,0,.35)}
+.guestbar .gb-x{flex:0 0 auto;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.10);
+  color:#dfe9c9;font-size:10px;line-height:1;display:grid;place-items:center}
+#stage.title-mode .guestbar{display:none}
+#throwPad.show ~ .guestbar, #stealPad.show ~ .guestbar, #runPad.show ~ .guestbar{
+  opacity:0!important;transform:translateY(10px) scale(.98)!important;pointer-events:none!important;
+}
 @media (max-height:640px){ .say{top:43%} }
 
 /* ================= 타자 워크업 카드 (원작의 타자 소개) ================= */
@@ -1948,6 +1972,17 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
     <button data-go="agg">모두 진루</button>
     <button data-go="hold">멈춤</button>
     <button data-go="back">귀루</button>
+  </div>
+
+  <!-- 로그인 안내 배너 (지시 25) — 게스트로 1이닝 넘게 플레이하면 살짝 뜬다 -->
+  <div class="guestbar" id="guestBar" role="status">
+    <span class="gb-ic" aria-hidden="true">🎁</span>
+    <div class="gb-tx">
+      <b>지금 기록, 아직 저장 전이에요</b>
+      <span>회원가입하면 <em id="gbSum">플레이 기록</em>과 카드팩이 계정에 저장돼요</span>
+    </div>
+    <button class="gb-go" id="gbGo" type="button">가입 · 로그인</button>
+    <button class="gb-x" id="gbX" type="button" aria-label="닫기">✕</button>
   </div>
 
   <div class="walkup" id="walkup">
@@ -10507,10 +10542,12 @@ function startPlay(hit) {
   P.hit = hit; P.agg = false; P.picked = false; P.throw = null;
   P.verdict = null; P.tagRunner = null; P.outsOnPlay = 0; P.endAt = 0;
   P.wallFx = null; P.wallArc = null; P.wallHit = null; P.dustAt = 0;
+  P.fenceRebound = false;            // 담장에 맞고 되돌아온 공 — 수비가 승부를 걸 수 있다
   P.rec = null; P.recAt = -1; P.closePlay = false;
   G.replay = null;
   P.holdDone = false; P.holdT = 0; P.cmdT = -9; showThrowPad(false);
   P.holdEnd = false;
+  P.holder = null;                  // 지금 공을 쥐고 있는 야수 (태그 접촉 판정용 · 지시 27)
   P.thirdOutAt = undefined; P.thirdOutForce = false;
   P.award = hit.award || null;
   P.under = !!hit.under; P.cbunt = !!hit.cbunt; P.underPop = false;
@@ -10667,7 +10704,7 @@ function startPlay(hit) {
   });
 
   P.throwCount = 0;
-  P.thrownBases = {};        // 같은 플레이에서 같은 베이스로 두 번 던지지 않는다
+  P.thrownBases = {};        // 베이스별 마지막 송구 시각 (공회전 방지)
   P.dpOut = false; P.dpTry = false;
   P.autoThrowBase = null;
   P.autoThrowAt = 0;
@@ -10721,6 +10758,38 @@ function runnerPos(r) {
 function allSettled() {
   for (const r of P.runners) if (!r.done && !r.out) return false;
   return true;
+}
+
+/* 지시 27 — 공을 쥔 수비수가 루 밖에 있는 주자와 실제로 닿으면 그 자리에서 태그 아웃.
+   전에는 송구가 먼저 도착해 tagPending 이 걸린 주자가 '그 베이스에 닿을 때'만 아웃이어서,
+   다른 베이스로 지나가는 주자나 베이스를 떠나 있는 주자에게 글러브가 닿아도 아무 일이 없었다. */
+function runnerSafeOnBase(r) {
+  if (r.dir < 0) return r.u <= 0.03;      // 귀루해 원래 베이스에 붙은 주자
+  if (r.done) return true;                // 베이스에 멈춰 선 주자(이미 점유)
+  return r.u <= 0.03;                     // 아직 출발 베이스를 떠나지 않은 주자
+}
+function tagContactOut() {
+  const h = P.holder;
+  if (!h || !h.p || P.throw) return;
+  if (P.phase !== 'caught' && P.phase !== 'thrown') return;   // 악송구 뒤 백업이 줍고 쥔 공도 산 공
+  if (h.spd > 9) return;                  // 공을 쫓아 달리는 중에는 태그가 아니다
+  for (const r of P.runners) {
+    if (r.out || r.scored) continue;
+    const rp = runnerPos(r);
+    if (Math.hypot(h.x - rp.x, h.z - rp.z) > 3.2) continue;   // 글러브가 닿는 거리
+    if (runnerSafeOnBase(r)) continue;
+    /* 타구가 허락한 정상 1루 도달(안타)만 예외 — 그 외에는 그 자리에서 아웃 */
+    if (r.isBatter && r.from === 1 && r.target === 1 && r.u >= 0.94) continue;
+    r.out = true; r.done = true; r.tagPending = null; r.scored = false;
+    addOut(); P.outsOnPlay++;
+    G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
+    spawnDust(rp.x, rp.z, 8);
+    P.closePlay = true;
+    banner('태그 아웃!', h.p.n + ' 글러브가 주자와 닿았다');
+    beep('out'); updateHud();
+    if (G.outs >= 3) { P.thirdOutForce = false; P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 1.0); }
+    return;                               // 한 프레임에 한 명만
+  }
 }
 
 function baseTarget(b) { return b >= 4 ? { x: 0, z: 0.3 } : BASES[b]; }
@@ -10844,6 +10913,26 @@ function assignDefence(o) {
    수비 판단(arrive·cpuThrowBeats·tagUpChance)과 실제 릴리스(startThrow)가 같은 값을 쓰도록 한다. */
 function throwWind(d) { return d < 105 ? 0.10 : 0.16; }
 
+/* 방금 같은 베이스로 던졌는가 — 공회전 방지. 시간이 지나 상황이 바뀌면 다시 던질 수 있다. */
+function recentThrowTo(base, win) {
+  const t = (P.thrownBases || {})[base];
+  return t !== undefined && (P.t - t) < (win === undefined ? 2.2 : win);
+}
+/* 공을 쥔 야수가 그 베이스에서 중계가 필요할 만큼 먼 곳(외야)에 있는가 */
+function throwerIsDeep(base) {
+  const ch = pickThrower();
+  if (!ch) return false;
+  const tg = baseTarget(base);
+  return Math.hypot(ch.x - tg.x, ch.z - tg.z) > 55;
+}
+/* 이미 그 베이스에 서 있는 야수가 같은 베이스로 다시 던지는 일은 없다 (지시 27) */
+function throwerTooClose(base) {
+  const ch = pickThrower();
+  if (!ch) return false;
+  const tg = baseTarget(base);
+  return Math.hypot(ch.x - tg.x, ch.z - tg.z) < 15;
+}
+
 /* CPU 수비의 송구 판단 — 야구 상식 순서
    ① 땅볼: 2루→1루 병살이 시간상 되면 2루
    ② 정말 아웃을 잡을 수 있는 베이스 중 가장 급한 곳 (리드 주자 우선)
@@ -10852,6 +10941,8 @@ function throwWind(d) { return d < 105 ? 0.10 : 0.16; }
 function pickThrowTarget() {
   const ch = pickThrower();
   if (!ch) return { base: 0 };
+  /* 야수가 베이스를 지키며 주자를 기다리는 중이면 더 던지지 않는다 (지시 27) */
+  if (P.runners.some(r => r.tagPending && !r.out)) return { base: 0 };
   const hitPlay = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
   const arrive = (base) => {
     const tg = baseTarget(base);
@@ -10867,14 +10958,15 @@ function pickThrowTarget() {
       if (eta !== null && arrive(2) + 0.10 < eta + 0.02) return { base: 2, dp: true };
     }
   }
-  /* ② 잡을 수 있는 베이스 (안타에서는 타자·한 베이스 진루 주자는 잡지 않는다) */
+  /* ② 잡을 수 있는 베이스 (안타에서 타자 주자의 1루 도달만 세이프) */
   const opts = [];
   for (const r of P.runners) {
     if (r.out || r.done || r.dir < 0) continue;
     const base = r.target;
     if (base < 1 || base > 4) continue;
-    if (hitPlay && (r.target - r.from) <= (r.baseAdv === undefined ? 1 : r.baseAdv)) continue;
-    if (P.thrownBases && P.thrownBases[base]) continue;   // 이미 던져 본 베이스 (공회전 방지)
+    if (!throwCanOut(r, base)) continue;                  // 허락된 진루는 던지지 않는다 (홈·리바운드는 제외)
+    if (recentThrowTo(base)) continue;                    // 방금 던진 베이스 (공회전 방지)
+    if (throwerTooClose(base)) continue;                  // 서 있는 베이스로 다시 던지지 않는다
     const eta = etaTo(r, base);
     if (eta === null) continue;
     if (!cpuThrowBeats(base)) continue;
@@ -10890,21 +10982,29 @@ function pickThrowTarget() {
     if (r.out || r.done || r.dir < 0) continue;
     const base = r.target;
     if (base < 1 || base > 4) continue;
+    if (!throwCanOut(r, base)) continue;
     const eta = etaTo(r, base);
     if (eta === null) continue;
     const m = arrive(base) - eta;
     if (m > -0.06 && m < closeM) { closeM = m; close = base; }
   }
   if (close) return { base: close, late: true };
+  /* ②a 홈으로 쇄도하는 주자가 있으면 아웃이 어려워도 홈으로 던진다 (지시 27)
+     — 2루수가 공을 받았는데 홈 송구를 안 해 주자가 그대로 들어오던 문제 */
+  if (!recentThrowTo(4) && !throwerTooClose(4)) {
+    const home = P.runners.find(r => !r.out && !r.done && r.dir > 0 && r.target === 4);
+    if (home && etaTo(home, 4) !== null) return { base: 4, late: true };
+  }
   /* ②c 플라이 아웃 뒤 태그업: 중계로 돌리지 않고 달리는 주자의 베이스로 곷바로 던진다
      (전에는 중계수에게 한 번 더 던지느라 플레이가 11초까지 늘어졌다) */
   if (P.type === 'flyout') {
     const tu = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target >= 2)
       .sort((a, b) => etaTo(a, a.target) - etaTo(b, b.target))[0];
-    if (tu && !(P.thrownBases && P.thrownBases[tu.target])) return { base: tu.target };
+    if (tu && !recentThrowTo(tu.target)) return { base: tu.target };
   }
-  /* ③ 주자가 아직 달리고 있으면 중계수에게 */
-  if (P.cutF && !P.cutDone && P.type !== 'ground' && !allSettled()) {
+  /* ③ 주자가 아직 달리고 있으면 중계수에게 — 공이 외야에 있을 때만
+     (포수가 홈에서 받은 공을 다시 홈으로 던지는 헛장면 방지 · 지시 27) */
+  if (P.cutF && !P.cutDone && P.type !== 'ground' && !allSettled() && throwerIsDeep(P.cutBase || 2)) {
     return { base: P.cutBase || 2, cut: true };
   }
   return { base: 0 };
@@ -10954,7 +11054,7 @@ function bestDefenceBase() {
         아니면 가장 앞선 주자의 베이스(홈·3루·2루). 빈 1루로 공을 보내지 않는다. */
   let forceBest = 1, forceEta = 1e9;
   let tagBest = 0, tagEta = 1e9;
-  let liveBest = 0, liveEta = -1e9;        // 아웃은 어려워도 주자가 달려 있는 베이스
+  let liveBest = 0, liveEta = -1e9, liveBase = 0;   // 아웃은 어려워도 주자가 달려 있는 베이스
   for (const r of P.runners) {
     if (r.out || r.done || r.dir < 0) continue;
     const base = r.target;
@@ -10966,10 +11066,12 @@ function bestDefenceBase() {
     } else if (eta < tagEta && throwCanOut(r, base)) {
       tagEta = eta; tagBest = base;
     }
-    if (!r.isBatter && eta > liveEta) { liveEta = eta; liveBest = base; }
+    /* 가장 앞선 베이스(홈 > 3루 > 2루)로 달리는 주자를 고른다 — 홈이면 무조건 홈 (지시 27) */
+    if (base > liveBase || (base === liveBase && eta > liveEta)) { liveBase = base; liveEta = eta; liveBest = base; }
   }
   if (forceEta < 1e9) return forceBest;
   if (tagBest && cpuThrowBeats(tagBest)) return tagBest;
+  if (liveBest === 4 && !throwerTooClose(4)) return 4;   // 홈으로 쇄도하는 주자 — 송구는 항상 나간다
   /* ③ 아웃이 되지 않아도 빈 베이스로 공을 보내지 않는다 */
   const bat = batterRunner();
   if (bat && bat.dir > 0 && !bat.done && bat.target >= 2) return bat.target;
@@ -10982,8 +11084,16 @@ function bestDefenceBase() {
 function throwCanOut(r, base) {
   const hitPlay = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
   if (!hitPlay) return true;
-  /* 타구가 허락한 진루까지는 세이프 — 그보다 더 달린 "추가 진루"만 태그 아웃 후보다 */
-  return ((r.target - r.from) - (r.baseAdv === undefined ? 1 : r.baseAdv)) > 0;
+  /* 안타에서 아웃 후보가 되는 경우 (지시 26·27)
+     ① 타자는 1루에서 세이프,
+     ② 홈으로 쇄도하는 주자는 언제나 승부 (홈 송구가 나가고, 빠르면 태그 아웃),
+     ③ 담장에 맞고 되돌아온 공·실책으로 공이 흐른 뒤에는 허락된 진루도 승부,
+     ④ 그 밖에는 타구가 허락한 진루를 넘는 '추가 진루'만 승부. */
+  if (r.isBatter && base === 1) return false;
+  if (base === 4) return true;
+  if (P.fenceRebound || P.errGround || P.errFly || (P.errors || 0) > 0) return true;
+  const allowed = (r.baseAdv === undefined ? 1 : r.baseAdv);
+  return ((r.target - r.from) - allowed) > 0;
 }
 /* CPU 수비: 그 베이스로 던져서 실제로 아웃을 잡을 수 있을 때만 송구한다.
    맨몸으로 들어오는 주자에게 계속 던지며 플레이가 질질 끄는 것을 막는다. */
@@ -11007,6 +11117,17 @@ function isForcedAt(r, base) {
   if (!r || r.out || r.done || r.dir < 0) return false;   // coming back = tag play
   if (r.target !== base) return false;
   if (r.isBatter) return base === 1;                      // batter is forced only at 1B
+  /* 홈에는 포스 아웃이 없다 — 만루에서 타자가 1루로 달릴 때만 3루 주자가 포스다.
+     (전에는 1루 주자가 홈으로 가도 포스로 판정돼, 2루를 지나던 주자가 '포스 아웃'이 됐다 — 지시 26) */
+  if (base === 4) {
+    if (!batterRunner()) return false;
+    if (r.from !== 3) return false;
+    for (let b = 1; b <= 3; b++) {
+      const o = P.runners.find(x => !x.out && !x.done && !x.isBatter && x.from === b);
+      if (!o || o.target !== b + 1) return false;
+    }
+    return true;
+  }
   for (let b = 1; b < r.from; b++) if (!occRunner(b)) return false;
   /* 1루 주자가 2루로 갈 때는 타자 주자가 살아 1루로 달리고 있어야 포스다.
      타자가 플라이 아웃·병살로 이미 아웃이면 1루 주자는 포스가 아니라 태그 플레이다. */
@@ -11020,7 +11141,19 @@ function occRunner(base) {
     ((x.from === base && x.u < 0.95) || (x.dir > 0 && x.target === base)));
 }
 function etaTo(r, base) {
-  if (r.dir >= 0 && r.target === base) return Math.max(0, (1 - r.u) * r.legDur);
+  if (r.dir >= 0 && r.target === base) {
+    /* 목표 베이스까지 남은 시간 — 다음 베이스까지에 그 뒤 레그들을 더한다.
+       (전에는 (1-u)*legDur 만 돌려줘서, 1루에서 홈으로 달리는 주자를 '홈까지 0.1초'로
+        계산했다. 그래서 홈 송구가 늘 늦은 승부로 판정되거나 아예 나가지 않았다 — 지시 26·27) */
+    let t = Math.max(0, (1 - r.u) * r.legDur);
+    let b = Math.min(4, r.from + 1);
+    while (b < base) {
+      const nb = Math.min(4, b + 1);
+      t += legTime(r.p, b, nb) * (r.fast ? 0.55 : 1);
+      b = nb;
+    }
+    return t;
+  }
   if (r.dir < 0 && r.from === base) return Math.max(0, r.u * r.legDur);
   return null;
 }
@@ -11318,6 +11451,7 @@ function updatePlay(dt) {  if (!P.active) return;
     if (P.loose) P.loose.taken = true;
     const bf = P.backup.f;
     bf.chase = false; bf.tx = bf.hx; bf.tz = bf.hz; bf.pose = 'catch';
+    P.holder = bf;                      // 백업이 공을 다시 잡았다
     if (P.backup.f2) { P.backup.f2.chase = false; }
     spawnDust(P.backup.spot.x, P.backup.spot.z, 6);
     beep('mitt');
@@ -11385,6 +11519,7 @@ function updatePlay(dt) {  if (!P.active) return;
         spawnDust(ball.x, ball.z, 8, '226,184,120');
         spawnSparks(ball.x, ball.z, ball.h, 30);
         P.wallHit = { x: ball.x, z: ball.z, h: ball.h, t: P.t };
+        P.fenceRebound = true;
         FSCENE.flash = Math.max(FSCENE.flash, 0.46);
         G.shake = Math.max(G.shake || 0, 8);
         beep('bounce');
@@ -11464,6 +11599,7 @@ function updatePlay(dt) {  if (!P.active) return;
         }
         P.phase = 'caught';
         P.catchAt = P.t;
+        P.holder = P.chaser;                          // 공은 이 야수의 글러브에 (태그 접촉 판정)
         P.defReactAt = P.t + 0.55;                    // 포구 직후 잠깐 뒤부터 추가 진루를 본다
         P.catchSpot = { x: ball.x, z: ball.z };       // 잡은 자리 — 희생플라이(깊은 플라이) 판단용
         FSCENE.ball = null;
@@ -11567,6 +11703,20 @@ function updatePlay(dt) {  if (!P.active) return;
         takeOverChase(best);
       }
     }
+    /* 공이 내 쪽으로 오는데 서 있기만 하던 야수도 달려든다 (지시 27).
+       커버·중계로 자리를 잡은 야수는 베이스를 비울 수 있으니 공이 발밑에 와야 움직인다. */
+    if (!P.picked) {
+      const curD2 = P.chaser ? Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z) : 1e9;
+      let near = null, nd = 1e9;
+      for (const f of G.fielders) {
+        if (f === P.chaser) continue;
+        if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
+        const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
+        const lim = (f.role === 'cut') ? 12 : (f.cover ? 4.5 : 9);
+        if (dd < lim && dd < nd) { nd = dd; near = f; }
+      }
+      if (near && (nd + 4 < curD2 || nd < 3.2)) takeOverChase(near);
+    }
     if (P.chaser && !P.picked && P.t - (P.cmdT || -9) > 1.2) {
       const ch0 = P.chaser;
       const sp0 = (13.4 + ((ch0.p && ch0.p.fld) || 3) * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
@@ -11609,6 +11759,7 @@ function updatePlay(dt) {  if (!P.active) return;
         const k2 = lim2 / rr2;
         ball.x *= k2; ball.z *= k2;
         ball.vx *= -0.28; ball.vz *= -0.28;
+        P.fenceRebound = true;          // 굴러가 담장을 맞고 되돌아온 공 (지시 26)
       }
     }
     const ch = P.chaser;
@@ -11637,6 +11788,7 @@ function updatePlay(dt) {  if (!P.active) return;
         }
         P.picked = true;
         P.phase = 'caught';          // 공은 글러브에 — 화면에 떠 있던 공은 사라진다
+        P.holder = ch;               // 공을 쥔 야수 (태그 접촉 판정 · 지시 27)
         P.defReactAt = P.t + 0.45;   // 자동 송구(병살 판단)가 먼저 끝난 뒤 추가 진루를 본다
         FSCENE.ball = null;
         spawnDust(ball.x, ball.z, 5);
@@ -11751,10 +11903,14 @@ function updatePlay(dt) {  if (!P.active) return;
       if (G.outs >= 3) { P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 1.0); }
     } else if (r.done) {
       r.tagPending = null;              // 기다리던 베이스가 아니라 다른 베이스에 닿았다 — 태그 기회 종료
-    } else if (P.t - r.tagPending.at > 3.6) {
-      r.tagPending = null;              // 너무 오래 기다리지 않는다 (플레이가 늘어지지 않게)
+    } else {
+      /* 아직 그 베이스로 달려오는 중이면 계속 기다린다 (느린 주자는 한 베이스에 4.4초 걸린다).
+         목표가 다른 곳으로 바뀌었거나 6초가 지나면 기회를 접는다. */
+      if (r.target !== r.tagPending.base || P.t - r.tagPending.at > 6) r.tagPending = null;
     }
   }
+
+  tagContactOut();
 
   if (P.throw) {
     P.throw.t += dt;
@@ -11771,18 +11927,21 @@ function updatePlay(dt) {  if (!P.active) return;
         P.cutDone = true;
         P.throw.cut.pose = 'catch';
         P.throw.cut.spd = 0;
+        P.holder = P.throw.cut;          // 중계수가 공을 쥔다 — 지나가는 주자를 태그할 수 있다
         beep('mitt');
         if (P.throw.cut.p) banner('중계 플레이', P.throw.cut.p.n + ' 공을 받았다');
         P.nextAt = P.t + 0.28;
       } else {
         beep('mitt');
         /* 베이스로 달려든 야수가 공을 받는다 — 받는 장면이 화면에 남는다 */
+        P.holder = null;
         if (P.coverTag && P.coverTag.f && P.coverTag.base === P.throw.base) {
           const cf = P.coverTag.f;
           const bt2 = baseTarget(P.throw.base);
           if (Math.hypot(cf.x - bt2.x, cf.z - bt2.z) < 7) {
             cf.pose = 'catch'; cf.spd = 0; cf.chase = false; cf.cover = false; cf.tx = cf.x; cf.tz = cf.z;
           }
+          P.holder = cf;                 // 베이스에서 받은 야수가 공을 쥔다 (태그 접촉 판정)
           spawnDust(bt2.x, bt2.z, 5);
         }
         if (P.verdict && !P.verdict.done) resolveVerdict();
@@ -11820,7 +11979,8 @@ function updatePlay(dt) {  if (!P.active) return;
         else {
           /* 주자가 아직 달리고 있으면 잡을 수 있는 곳이 없어도 일단 송구한다 */
           let t2 = pickThrowTarget();
-          if (!t2.base && !allSettled()) {
+          const tagWait = P.runners.some(r => r.tagPending && !r.out);
+          if (!t2.base && !allSettled() && !tagWait) {
             const hb = bestDefenceBase();
             if (hb && contestFor(hb)) t2 = { base: hb, late: true };
           }
@@ -11848,7 +12008,9 @@ function updatePlay(dt) {  if (!P.active) return;
   if (G.off === 'A' && P.active && (P.phase === 'caught' || (P.throwCount || 0) > 0) && !P.throw && !P.endAt && !P.holdDone && P.t >= (P.defReactAt || 0)) {
     const live = P.runners.some(r => !r.out && !r.done && r.u > 0.06 &&
       ((r.dir > 0 && r.target > r.from) || (r.dir < 0 && r.from >= 1)));
-    if (live) {
+    const tagWait = P.runners.some(r => r.tagPending && !r.out);
+    if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
+    else if (live) {
       const lb = pickLiveThrowTarget();
       if (lb) { P.holdEnd = false; startThrow(lb, true); }
       else P.defReactAt = P.t + 0.30;      // 아직 아니면 조금 뒤 다시 본다
@@ -11915,8 +12077,10 @@ function updatePlay(dt) {  if (!P.active) return;
   if (!P.throw && !P.holdDone && ballDone && allSettled() && !P.endAt) { P.autoThrowAt = 0; P.endAt = P.t + 0.8; }
 
   if (P.endAt && P.t >= P.endAt) { endPlay(); return; }
-  /* 태그 대기·송구 판단이 겹쳐 플레이가 늘어지지 않게: 정상 플레이(2루타 8.8초 포함)는 모두 10초 안에 끝난다 */
-  if (P.t > 13) { endPlay(); return; }
+  /* 태그 대기·송구 판단이 겹쳐 플레이가 늘어지지 않게: 정상 플레이(2루타 8.8초 포함)는 모두 10초 안에 끝난다.
+     주자가 실제로 세 베이스를 달리는 중(느린 주자 12.6초)이면 끝까지 보내 주고, 정체하면 16초에 정리한다. */
+  if (P.t > 13 && !P.runners.some(r => !r.out && !r.done && r.dir > 0)) { endPlay(); return; }
+  if (P.t > 16) { endPlay(); return; }
 }
 
 /* CPU 수비가 공을 쥐고 있는데 주자가 더 달리면(추가 진루) 그 베이스로 송구할 곳을 찾는다.
@@ -11929,14 +12093,22 @@ function pickLiveThrowTarget() {
     else { if (r.from < 1 || r.u < 0.06) continue; }
     const base = r.dir > 0 ? r.target : r.from;
     if (base < 1 || base > 4) continue;
-    if (P.thrownBases && P.thrownBases[base]) continue;
+    if (recentThrowTo(base)) continue;
+    if (throwerTooClose(base)) continue;
     if (!throwCanOut(r, base)) continue;
     const eta = etaTo(r, base);
     if (eta === null) continue;
     if (!cpuThrowBeats(base, 0.04)) continue;
     if (eta < bm) { bm = eta; best = base; }
   }
-  return best;
+  if (best) return best;
+  /* 홈으로 쇄도하는 주자가 있으면 아웃이 어려워도 홈으로 던진다 (지시 27)
+     — 2루수가 공을 잡았는데 홈 송구를 안 해 주자가 그대로 들어오던 문제 */
+  if (!recentThrowTo(4) && !throwerTooClose(4)) {
+    const home = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === 4 && r.u > 0.06);
+    if (home) return 4;
+  }
+  return 0;
 }
 
 /* 송구받을 베이스에 야수를 붙인다 — 공이 허공에 사라지지 않고 야수가 베이스에서 받는 장면 */
@@ -11971,6 +12143,8 @@ function assignCoverForThrow(base, thrower) {
 }
 
 function pickThrower() {
+  /* 공을 실제로 쥐고 있는 야수가 있으면 그 야수가 던진다 (다른 야수로 순간이동해 던지던 문제) */
+  if (P.holder && P.holder.p && P.holder.p.pos) return P.holder;
   let best = null, bd = 1e9;
   const from = P.lastLand || (P.chaser ? { x: P.chaser.x, z: P.chaser.z } : null);
   if (!from) return P.chaser;
@@ -12003,9 +12177,11 @@ function chooseThrowBase() {
 
 function startThrow(base, forced) {
   if (P.throw) return;
+  /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
+  if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return; }
   /* 같은 플레이에서 이미 던졌던 베이스로 또 던지지 않는다(자동 플레이 포함).
      전에는 실책 뒤 자동 송구가 같은 베이스로 계속 던지며 플레이가 늘어졌다. */
-  if (base && P.thrownBases && P.thrownBases[base] && !P.quickThrow) {
+  if (base && recentThrowTo(base) && !P.quickThrow) {
     const alt = pickThrowTarget();
     if (!alt.base || alt.base === base) { P.holdEnd = true; return; }
     base = alt.cut ? null : alt.base;
@@ -12029,6 +12205,7 @@ function startThrow(base, forced) {
   }
   showThrowPad(false);
   P.holdDone = false;
+  P.holder = null;                    // 공이 손을 떠난다
   const tgt = cutTo ? { x: cutTo.x, z: cutTo.z } : baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
   const arm = (70 + ch.p.fld * 3.6) * defDiff().arm;
@@ -12074,15 +12251,14 @@ function startThrow(base, forced) {
   P.throwCount = (P.throwCount || 0) + 1;
   if (!cutTo && base) assignCoverForThrow(base, ch);
   P.thrownBases = P.thrownBases || {};
-  P.thrownBases[base] = (P.thrownBases[base] || 0) + 1;
+  P.thrownBases[base] = P.t;
   // is this the front half of a double play? (ground ball, first throw to 2루)
   P.dpTry = !!(base === 2 && P.type === 'ground' && P.throwCount === 1 && !cutTo);
   const c = contestFor(base);
   // a ball that fell in for a hit: the batter already beat the throw to his base,
   // and a runner taking one base on a clean hit is safe as well
-  const hitPlay = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
-  const advNow = c ? (c.runner.target - c.runner.from) : 0;
-  const skip = !!(c && hitPlay && advNow <= (c.runner.baseAdv === undefined ? 1 : c.runner.baseAdv));
+  /* 허락된 진루(안타 1루·클린 히트)는 '먼저 닿은 것'으로 보고, 그 밖에는 시간으로 판정한다 */
+  const skip = !!(c && !throwCanOut(c.runner, base));
   // forced outs need only the base; tag outs need the ball a beat earlier
   const margin = c ? c.eta - dur : 0;
   P.verdict = (c && !skip && !over && !cutTo) ? {
@@ -13522,6 +13698,146 @@ window.__test = {
       writeSessions(arr);
     } catch (e) { }
   }
+  /* ---------- 게스트(로그인 없이) 플레이 기록 (지시 28·29) ----------
+     로그인하지 않아도 이 브라우저에 상세 기록을 남기고, 나중에 회원가입·로그인하면
+     계정(player_saves.stats)으로 한 번만 합친다. byb.guest 는 "아직 계정에 안 넘긴 게스트 기록". */
+  function readGuest() {
+    var g = {};
+    try { g = JSON.parse(lsGet('byb.guest') || '{}') || {}; } catch (e) { g = {}; }
+    if (typeof g !== 'object' || Array.isArray(g)) g = {};
+    g.g = +(g.g || 0); g.w = +(g.w || 0); g.l = +(g.l || 0); g.t = +(g.t || 0);
+    g.hr = +(g.hr || 0); g.runs = +(g.runs || 0); g.ra = +(g.ra || 0);
+    g.hits = +(g.hits || 0); g.ks = +(g.ks || 0); g.errs = +(g.errs || 0);
+    g.psec = +(g.psec || 0); g.inn = +(g.inn || 0);
+    if (!g.byDiff || typeof g.byDiff !== 'object') g.byDiff = {};
+    if (!Array.isArray(g.recent)) g.recent = [];
+    if (!Array.isArray(g.sessions)) g.sessions = [];
+    return g;
+  }
+  function writeGuest(g) { try { lsSet('byb.guest', JSON.stringify(g || {})); } catch (e) { } }
+  /* 한 판을 게스트 기록에 더한다 — saveRecord 와 같은 수치·같은 상세 줄 */
+  function addGuestGame(win, tie) {
+    try {
+      if (typeof G === 'undefined' || !G) return;
+      var g = readGuest();
+      var innPlayed = Math.max(1, G.inning || G.innings || 3);
+      var playedSec = Math.max(1, Math.round((Date.now() - (G.gameStartAt || Date.now())) / 1000));
+      g.g += 1; if (win) g.w += 1; else if (tie) g.t += 1; else g.l += 1;
+      g.hr += (G.hr || 0); g.runs += (G.sc.A || 0); g.ra += (G.sc.B || 0);
+      g.hits += (G.hs.A || 0); g.ks += (G.ks.A || 0); g.errs += (G.err.A || 0);
+      g.psec += playedSec; g.inn += innPlayed;
+      var dk = String(Math.max(0, Math.min(2, G.diff | 0)));
+      var de = g.byDiff[dk] || { g: 0, w: 0, l: 0, t: 0 };
+      de.g = (de.g || 0) + 1;
+      if (win) de.w = (de.w || 0) + 1; else if (tie) de.t = (de.t || 0) + 1; else de.l = (de.l || 0) + 1;
+      g.byDiff[dk] = de;
+      g.recent.unshift({
+        t: Date.now(), a: G.sc.A || 0, b: G.sc.B || 0, r: win ? 'W' : (tie ? 'D' : 'L'),
+        hr: G.hr || 0, inn: innPlayed, p: (typeof PARK === 'function' ? (PARK().tab || PARK().short || '') : ''),
+        hs: G.hs.A || 0, hsa: G.hs.B || 0, e: G.err.A || 0, sec: playedSec,
+        st: G.gameStartAt || Date.now(), et: Date.now(), diff: (G.diff | 0),
+        op: (typeof teamOf === 'function' ? teamOf('B').name : ''), guest: 1
+      });
+      g.recent = g.recent.slice(0, 10);
+      /* 플레이 구간(시작~종료)도 게스트로 남긴다 */
+      var start = G.gameStartAt || Date.now();
+      g.sessions.unshift({ k: 'game', s: new Date(start).toISOString(), e: new Date().toISOString(),
+        r: win ? 'W' : (tie ? 'D' : 'L'), a: G.sc.A | 0, b: G.sc.B | 0,
+        inn: innPlayed, diff: (G.diff | 0), op: (typeof teamOf === 'function' ? teamOf('B').name : '') });
+      g.sessions = g.sessions.slice(0, 20);
+      g.at = Date.now();
+      writeGuest(g);
+    } catch (e) { }
+  }
+  /* ---------- 로그인 안내 배너 (지시 25) ----------
+     게스트로 1이닝 넘게 플레이하거나 한 판을 끝내면 화면을 가리지 않는 배너를 띄운다.
+     닫으면 24시간, 한 번 보면 12시간은 다시 띄우지 않는다. */
+  var gbHalfCount = 0;
+  function gbSilenced() {
+    var off = +(lsGet('byb.gbOff') || 0);
+    if (off && (Date.now() - off) < 24 * 3600 * 1000) return true;      // 닫았다
+    var at = +(lsGet('byb.gbAt') || 0);
+    if (at && (Date.now() - at) < 12 * 3600 * 1000) return true;        // 이미 봤다
+    return false;
+  }
+  function guestBarShow(force) {
+    if (st.user) return;
+    if (!force && gbSilenced()) return;
+    var el = document.getElementById('guestBar');
+    if (!el) return;
+    var g = +(lsGet('byb.games') || 0);
+    var packs = 0;
+    try { if (window.CardGame && window.CardGame.cloudState) packs = +(window.CardGame.cloudState().packs || 0); } catch (e) { }
+    var bits = [];
+    if (g) bits.push(g + '경기 기록');
+    if (packs) bits.push('카드팩 ' + packs + '개');
+    var sum = document.getElementById('gbSum');
+    if (sum) sum.textContent = bits.length ? bits.join(' · ') : '지금까지의 플레이';
+    el.classList.add('show');
+    lsSet('byb.gbAt', String(Date.now()));
+    beep('safe');
+  }
+  function guestBarHide(remember) {
+    var el = document.getElementById('guestBar');
+    if (el) el.classList.remove('show');
+    if (remember) lsSet('byb.gbOff', String(Date.now()));
+  }
+  function maybeGuestBar(force) {
+    if (st.user) { guestBarHide(false); return; }
+    guestBarShow(force);
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.id) return;
+    if (t.id === 'gbGo') { guestBarHide(false); openAuth('up'); }
+    else if (t.id === 'gbX') { guestBarHide(true); say('로그인하면 기록이 계정에 저장돼요'); }
+  });
+  /* 이닝이 넘어갈 때마다 확인 — 2번째 하프이닝(≈1이닝) 뒤에 한 번 뜬다 */
+  var baseEndHalf2 = window.endHalf;
+  if (typeof baseEndHalf2 === 'function') {
+    window.endHalf = function () {
+      var r = baseEndHalf2.apply(this, arguments);
+      try { gbHalfCount++; if (gbHalfCount >= 2) maybeGuestBar(false); } catch (e) { }
+      return r;
+    };
+  }
+
+  /* 게스트 기록을 계정 통계에 한 번 합친다 (hydrate 에서 호출) */
+  function mergeGuestInto(sv) {
+    var gs = readGuest();
+    if (!gs.g) return false;
+    var map = { games: 'g', wins: 'w', losses: 'l', ties: 't', hrs: 'hr', runs: 'runs',
+                innings: 'inn', ra: 'ra', hits: 'hits', ks: 'ks', errs: 'errs', psec: 'psec' };
+    Object.keys(map).forEach(function (k) {
+      sv[k] = Math.max(0, Math.round(+(sv[k] || 0))) + Math.max(0, Math.round(+(gs[map[k]] || 0)));
+    });
+    var bd = (sv.byDiff && typeof sv.byDiff === 'object') ? sv.byDiff : {};
+    Object.keys(gs.byDiff || {}).forEach(function (d) {
+      var a = bd[d] || { g: 0, w: 0, l: 0, t: 0 }, b = gs.byDiff[d] || {};
+      bd[d] = { g: (a.g || 0) + (b.g || 0), w: (a.w || 0) + (b.w || 0), l: (a.l || 0) + (b.l || 0), t: (a.t || 0) + (b.t || 0) };
+    });
+    sv.byDiff = bd;
+    var seen = {}, rec = [];
+    (Array.isArray(sv.recent) ? sv.recent : []).concat(gs.recent || []).forEach(function (r) {
+      if (!r || !r.t) return;
+      var key = r.t + '|' + (r.a | 0) + '|' + (r.b | 0) + '|' + (r.r || '');
+      if (seen[key]) return;
+      seen[key] = 1; rec.push(r);
+    });
+    rec.sort(function (a, b) { return (+b.t || 0) - (+a.t || 0); });
+    sv.recent = rec.slice(0, 10);
+    var ss = {}, sess = [];
+    (Array.isArray(sv.sessions) ? sv.sessions : []).concat(gs.sessions || []).forEach(function (x) {
+      if (!x || !x.s) return;
+      var key = (x.k || 'session') + '|' + x.s + '|' + (x.r || '');
+      if (ss[key]) return;
+      ss[key] = 1; sess.push(x);
+    });
+    sess.sort(function (a, b) { return new Date(b.s).getTime() - new Date(a.s).getTime(); });
+    sv.sessions = sess.slice(0, 20);
+    return true;
+  }
+
   function writeMaster(m) {
     if (!m) return;
     lsSet('byb.mg', String(Math.max(0, Math.round(+m.g || 0))));
@@ -13669,6 +13985,8 @@ window.__test = {
         ? '승리 수 → 최고 득점 순 · 내 기록은 노란 줄로 표시됩니다'
         : '승리 수 → 최고 득점 순 · 로그인 없이도 볼 수 있어요';
     }
+    /* 로그인했으면 게스트 안내 배너는 내린다 */
+    try { if (on) guestBarHide(false); } catch (e) { }
     /* 채팅(chat.js)이 로그인 상태 변화를 알아채도록 */
     try { document.dispatchEvent(new CustomEvent('byb:auth')); } catch (e) { }
   }
@@ -13724,6 +14042,8 @@ window.__test = {
     if (row) {
       if (row.nickname) st.nick = String(row.nickname).trim() || st.nick;
       var sv = row.stats || {};
+      /* 이 브라우저에서 게스트로 플레이한 기록을 계정 통계에 먼저 합친다 (지시 28·29) */
+      var guestMerged = mergeGuestInto(sv);
       var hasGames = (+sv.games > 0) || (+sv.wins > 0) || (+sv.best > 0);
       var cards = (row.lineup && row.lineup.cards) || null;
       var hasCards = !!(window.CardGame && cards && cards.ownedCards && Object.keys(cards.ownedCards).length);
@@ -13740,16 +14060,22 @@ window.__test = {
         applyLineup(row.lineup);
         if (typeof readRecord === 'function') readRecord();
         if (!quiet) say('계정 기록을 불러왔어요 · ' + (+lsGet('byb.games') || 0) + '경기');
-        pushSoon();                       /* 합친 결과를 서버에도 되돌려 둔다 */
+        if (guestMerged) {
+          /* 게스트 상세 기록까지 계정에 올리고, 성공하면 게스트 블록을 비운다 */
+          var okG = await push('boot');
+          if (okG) { writeGuest({}); if (!quiet) say('게스트로 플레이한 기록도 계정에 합쳤어요'); }
+        } else pushSoon();                /* 합친 결과를 서버에도 되돌려 둔다 */
       } else if (hasCards) {
         if (!quiet) say('계정 보관함을 불러왔어요 · 카드 ' + Object.keys(cards.ownedCards).length + '종');
       } else {
         if (window.CardGame && window.CardGame.grantWelcome) window.CardGame.grantWelcome();
-        await push('boot');
+        var okN = await push('boot');
+        if (okN && guestMerged) writeGuest({});
       }
     } else {
       if (window.CardGame && window.CardGame.grantWelcome) window.CardGame.grantWelcome();
-      await push('boot');
+      var okE = await push('boot');
+      if (okE && guestMerged) writeGuest({});
     }
     if (st.nick) lsSet(NICK_KEY, st.nick);
     renderAuth();                 /* 카드 쪽 signedIn 이 머저 켜져야 출석 보상이 들어간다 */
@@ -14507,7 +14833,7 @@ window.__test = {
     ui.recRecent.innerHTML = h;
     ui.recNote.textContent = st.user
       ? '전적·안타·실점·플레이 시간까지 계정(player_saves)에 자동 저장됩니다.'
-      : '로그인하면 상세 기록이 계정에 저장돼요.';
+      : '게스트 기록도 이 브라우저에 상세히 남아요 · 로그인하면 계정에 그대로 합쳐집니다.';
     ui.recSheet.classList.add('show');
   }
 
@@ -14855,7 +15181,11 @@ window.__test = {
         });
       } catch (e) { }
       if (st.user) pushSoon();
-      else if (!st.nudged) { st.nudged = true; say('게스트 기록 · 로그인하면 계정에 저장돼요'); }
+      else {
+        /* 로그인 없이 플레이한 판도 상세히 남긴다 (지시 28·29) */
+        addGuestGame(!!arguments[0], !!arguments[1]);
+        maybeGuestBar(true);
+      }
       return r;
     };
   }
