@@ -1763,6 +1763,24 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   .title .rec{margin-top:6px}
   .title .hint{margin-top:4px}
 }
+
+/* ---- 🎯 주간 미션 ---- */
+.wmiss{display:block;width:min(300px,86%);margin:6px auto 0;padding:5px 9px 6px;border-radius:10px;
+  background:linear-gradient(rgba(28,52,20,.82),rgba(16,34,12,.9));border:1.5px solid #b08a2e;
+  box-shadow:0 2px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12);text-align:left;color:#f4ecd2;font-family:var(--ui)}
+.wmiss .hd{display:flex;align-items:center;justify-content:space-between;gap:6px;font-family:var(--disp);font-size:10px;letter-spacing:.04em;color:#ffd766}
+.wmiss .hd i{font-style:normal;font-family:var(--ui);font-size:8px;letter-spacing:0;color:#c9d7b4}
+.wmiss .body{display:flex;align-items:center;gap:6px;margin-top:3px;font-size:9.5px;color:#eaf2da}
+.wmiss .bar{flex:1 1 auto;height:6px;border-radius:3px;background:rgba(0,0,0,.42);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);overflow:hidden}
+.wmiss .bar u{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#8fd45a,#ffe066);transition:width .3s}
+.wmiss .rt{flex:0 0 auto;font-weight:700;color:#ffe680}
+.wmiss .cta{display:block;margin-top:4px;height:20px;line-height:18px;text-align:center;border-radius:7px;font-size:9.5px;font-weight:700;
+  color:#2c1a02;background:linear-gradient(#ffe08a,#e8b93c);border:1.5px solid #8a6413;box-shadow:0 1px 0 #6b4c0c}
+.wmiss.done .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#cfe0b8;border-color:rgba(255,255,255,.22);box-shadow:none}
+.wmiss.ready{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.22),0 2px 0 rgba(0,0,0,.35)}
+.wmiss.ready .cta{animation:wmPulse 1.3s infinite}
+@keyframes wmPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}
+.rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
@@ -2025,6 +2043,11 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </button>
     </div>
     <div class="rec" id="titleRec"></div>
+    <button class="wmiss" id="wmiss" type="button">
+      <span class="hd">🎯 주간 미션 <i id="wmWeek"></i></span>
+      <span class="body"><span id="wmTxt">15이닝 중 0이닝</span><span class="bar"><u id="wmBar"></u></span><span class="rt" id="wmRt">0/15</span></span>
+      <span class="cta" id="wmCta">이번 주 15이닝 플레이 → 브론즈·실버·골드 팩</span>
+    </button>
     <div class="acctnote" id="acctNote" role="button" tabindex="0">로그인하면 전적·라인업이 계정에 저장돼요 · 3초 가입</div>
     <div class="hint">공격: 스윙 타입 고르고 공이 올 때 화면 탭<br>수비: 구종 고르고 존을 끌어 조준 · 떼면 투구</div>
   </div>
@@ -6825,7 +6848,7 @@ function situationSay() {
 }
 
 /* ---------------- throw pad ---------------- */
-const THROW_HOLD = 3.0;          // 공을 잡은 뒤 이 시간이 지나면 자동 송구 (원작은 시간 제한이 없다)
+const THROW_HOLD = 2.2;          // 공을 잡은 뒤 이 시간이 지나면 자동 송구 (원작은 시간 제한이 없다)
 function autoThrowBase() {
   if (!P.runners || !P.runners.length) return 1;
   if (P.type === 'ground') return chooseThrowBase() || bestDefenceBase() || 1;
@@ -9447,6 +9470,8 @@ function saveRecord(win, tie) {
     localStorage.setItem('byb.runs', String(+(localStorage.getItem('byb.runs') || 0) + (G.sc.A || 0)));
     const innPlayed = Math.max(1, G.inning || G.innings || 3);
     localStorage.setItem('byb.innings', String(+(localStorage.getItem('byb.innings') || 0) + innPlayed));
+    /* 🎯 주간 미션 — 일반 경기 이닝 누적(랭킹 마스터는 따로 센다) */
+    try { if (window.BYBWeekly && window.BYBWeekly.addInnings) window.BYBWeekly.addInnings(innPlayed); } catch (e) { }
     let recent = [];
     try { recent = JSON.parse(localStorage.getItem('byb.recent') || '[]') || []; } catch (e) { recent = []; }
     recent.unshift({
@@ -9470,6 +9495,7 @@ function readRecord() {
     const els = ['<span>' + w + '승 <b>' + l + '패</b> ' + t + '무</span>', '<span>통산 <b>' + hr + '홈런</b></span>'];
     if (!g) els.push('<span>첫 경기!</span>');
     $('#titleRec').innerHTML = els.join('');
+    try { if (window.BYBWeekly && window.BYBWeekly.paint) window.BYBWeekly.paint(); } catch (e) { }
   } catch (e) { }
 }
 
@@ -9959,6 +9985,27 @@ function pickThrowTarget() {
     return { base: P.cutBase || 2, cut: true };
   }
   return { base: 0 };
+}
+
+/* 플라이 아웃 뒤 귀루 중인 주자를 잡을 수 있는 베이스 (더블 아웃 기회) */
+function tagUpChance() {
+  const ch = pickThrower();
+  if (!ch) return 0;
+  let best = 0, bm = 1e9;
+  for (const r of P.runners) {
+    if (r.out || r.done || r.dir >= 0) continue;   // 아직 돌아가는 중인 주자만
+    const base = r.from;
+    if (base < 1 || base > 3) continue;
+    const eta = etaTo(r, base);
+    if (eta === null) continue;
+    const tgt = baseTarget(base);
+    const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
+    const arm = (70 + ((ch.p.fld || 3)) * 3.6) * defDiff().arm;
+    const dur = clamp(d / arm, 0.42, 2.3) + 0.20;
+    const m = eta - (dur + 0.11);
+    if (m > -0.06 && m < bm) { bm = m; best = base; }
+  }
+  return best;
 }
 
 function bestDefenceBase() {
@@ -10608,8 +10655,17 @@ function updatePlay(dt) {  if (!P.active) return;
 
   if (P.afterCatch && !P.throw && !P.holdDone && P.t >= P.allowThrowAt && !allSettled() && !DBG.hold) {
     P.afterCatch = false;
-    P.holdDone = true; P.holdT = P.t; P.holdBase = bestDefenceBase();
-    showThrowPad(true);
+    /* 플라이 아웃 뒤: 귀루 중인 주자를 잡을 수 있을 때만 송구 패드를 띄운다.
+       잡을 주자가 없으면 공을 든 채 서 있지 않고 바로 다음 타자로 넘긴다. */
+    const tb = tagUpChance();
+    if (!tb) {
+      /* 잡을 주자가 없다: 주자가 다 들어온 뒤에만 플레이를 끝낸다(희생플라이 득점 보호) */
+      if (allSettled()) P.endAt = Math.min(P.endAt || 1e9, P.t + 0.55);
+    } else {
+      P.holdDone = true; P.holdT = P.t; P.holdBase = tb;
+      showThrowPad(true);
+      banner('귀루를 노린다', baseName(tb) + '로 던지면 더블 아웃 기회');
+    }
   }
 
   if (P.holdDone && !P.throw && P.holdT) {
@@ -10619,11 +10675,22 @@ function updatePlay(dt) {  if (!P.active) return;
       bar.style.width = (left / THROW_HOLD * 100).toFixed(1) + '%';
       bar.classList.toggle('low', left < 0.55);
     }
+    /* 시간이 다 되면 그 시점의 상황으로 다시 고른다.
+       (전에는 공을 잡을 때 정해 둔 베이스로 그대로 던져서, 주자가 다 들어온 뒤
+        아무도 없는 2루로 공을 던지는 장면이 나왔다) */
     if (left <= 0 && !DBG.hold) {
-      const b = P.throwAutoBase || P.holdBase || autoThrowBase();
       showThrowPad(false);
-      banner(baseName(b) + ' 자동 송구', '시간 초과 · 상황에 맞는 베이스로');
-      startThrow(b, true);
+      const live = P.runners.some(r => !r.done && !r.out && r.dir >= 0);
+      const t3 = live ? pickThrowTarget() : { base: 0 };
+      if (!t3.base) {
+        P.holdDone = false;
+        /* 주자가 아직 달리고 있으면 끝내지 않는다 — 다 들어온 뒤에 정상 종료 조건이 끝낸다 */
+        if (allSettled()) P.endAt = Math.min(P.endAt || 1e9, P.t + 0.45);
+        banner('송구 없음', '주자가 모두 베이스에 들어왔습니다');
+      } else {
+        banner(baseName(t3.base) + ' 자동 송구', '시간 초과 · 상황에 맞는 베이스로');
+        startThrow(t3.cut ? null : t3.base, true);
+      }
     }
   }
 
@@ -10722,7 +10789,7 @@ function startThrow(base, forced) {
     cut: cutTo, arc: clamp(d * 0.085, 1.6, 7.2), relay: dpRelay
   };
   ch.pose = 'throw';
-  ch.throwT = 0.5;
+  ch.throwT = clamp(dur + 0.05, 0.45, 1.4);   // 공이 날아가는 동안 팔을 내리지 않는다
   ch.spd = 0;
   ch.tx = ch.x; ch.tz = ch.z;
   P.throwCount = (P.throwCount || 0) + 1;
@@ -11128,9 +11195,11 @@ function syncBatScene() {
   BSCENE.fielders = [];
   for (const f of G.fielders) {
     if (f.p.pos === 'P' || f.p.pos === 'C') continue;
+    /* 야수의 실제 위치를 그대로 쓴다 — 플레이가 끝난 뒤 제자리로 걸어 돌아가는 중이면
+       타격 화면에서도 그 자리에서 걸어오는 모습이 보인다(전에는 hx로 그려 15~20ft 톡 튀었다) */
     BSCENE.fielders.push({
-      p: f.p, x: f.hx, z: f.hz, pose: 'idle',
-      flip: f.hx > 0, glove: true, chair: f.chair
+      p: f.p, x: f.x, z: f.z, pose: (f.spd || 0) > 1 ? 'run' : 'idle', run: f.run || 0,
+      flip: f.x > 0, glove: true, chair: f.chair
     });
   }
   const pit = G.fielders.find(f => f.p.pos === 'P');
@@ -11153,7 +11222,7 @@ function syncBatScene() {
       tw = lerp(0.05, 0.24 * armTw, Math.min(1, u * 1.8));
     }
     BSCENE.fielders.push({
-      p: pit.p, x: 0, z: 60.5, pose: pose, glove: false, chair: pit.chair,
+      p: pit.p, x: pit.x, z: pit.z, pose: pose, glove: false, chair: pit.chair,
       /* 좌완은 몸통·글러브·릴리스 포인트를 통째로 반전해 오른팔과 확실히 다르게 */
       flip: pit.p.hand === 'L', hand: 'R',
       dlv: dlv, legLift: lift, twist: tw
@@ -12103,7 +12172,11 @@ window.__test = {
     /* 카드 라인업(9타자+1투수)과 보유 카드·팩을 lineup jsonb 에 함께 싣는다 */
     if (window.CardGame) {
       var lu = window.CardGame.cloudLineup();
-      if (lu && lu.cardLineup && lu.cardLineup.order.length) return lu;
+      if (lu && lu.cardLineup && lu.cardLineup.order.length) {
+        /* 🎯 주간 미션 진행도도 같은 줄에 실어 둔다(카드 정보와 같이 비공개 칸) */
+        try { if (window.BYBWeekly) lu.weeklyMission = window.BYBWeekly.state(); } catch (e) { }
+        return lu;
+      }
     }
     try {
       var raw = JSON.parse(lsGet('byb.lineup') || 'null');
@@ -12237,6 +12310,8 @@ window.__test = {
       if (String(row.nickname || '').trim() === '관리자') st.admin = true;
       if (sv.qa) st.qa = true;
       if (String(row.nickname || '').trim() === 'QA봇') st.qa = true;
+      /* 🎯 주간 미션 진행도 합치기(같은 주끼리 큰 값, 수령은 한 번이라도) */
+      try { if (row.lineup && row.lineup.weeklyMission && window.BYBWeekly) window.BYBWeekly.merge(row.lineup.weeklyMission); } catch (e) { }
       if (window.CardGame && window.CardGame.setSignedIn) window.CardGame.setSignedIn(true, st.admin);
       if (hasCards) window.CardGame.applyCloud(row.lineup);
       if (hasGames) {
@@ -13348,5 +13423,164 @@ window.__test = {
 })();
 </script>
 <script src="chat.js"></script>
+<script>
+/* ============================================================
+   🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
+   · 이닝은 일반 경기(3/6/9이닝)를 끝낼 때 그 경기 이닝만큼 쌓인다(랭킹 마스터 제외).
+   · 주간 키(ISO 주 · KST)로 나뉘고, 키가 바뀌면 진행도가 0으로 돌아간다.
+   · 받은 기록은 localStorage 와 player_saves.lineup.weeklyMission 양쪽에 남겨
+     기기를 바꾸거나 새로고침해도 한 주에 한 번만 받는다.
+   포인트·훈련 제도는 아직 정해지지 않아 여기서 다루지 않는다.
+   ============================================================ */
+(function () {
+  var GOAL = 15;
+  var KEY = 'byb.weekly.v1';
+
+  function kstDate() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);
+    return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()));
+  }
+  /* ISO 주 번호 (예: 2026-W50). 월요일 시작 · 목요일 기준 연도 */
+  function weekKey() {
+    var d = kstDate();
+    var day = d.getUTCDay() || 7;
+    d.setUTCDate(d.getUTCDate() + 4 - day);
+    var y = d.getUTCFullYear();
+    var y0 = new Date(Date.UTC(y, 0, 1));
+    var w = Math.ceil((((d - y0) / 86400000) + 1) / 7);
+    return y + '-W' + ('0' + w).slice(-2);
+  }
+  /* 이번 주 월~일 (화면 표시용) */
+  function weekRange() {
+    var d = kstDate();
+    var day = d.getUTCDay() || 7;
+    var mon = new Date(d.getTime() - (day - 1) * 86400000);
+    var sun = new Date(mon.getTime() + 6 * 86400000);
+    function f(x) { return (x.getUTCMonth() + 1) + '/' + x.getUTCDate(); }
+    return f(mon) + '–' + f(sun);
+  }
+
+  function load() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') o = {};
+    var k = weekKey();
+    if (o.key !== k) o = { key: k, inn: 0, claimed: false, claimedAt: 0 };
+    o.inn = Math.max(0, Math.round(+o.inn || 0));
+    o.claimed = !!o.claimed;
+    return o;
+  }
+  function save(o) {
+    try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+  }
+
+  /* 서버 값과 합치기 — 같은 주면 이닝은 큰 쪽, 수령은 한 번이라도 했으면 수령 */
+  function merge(sv) {
+    if (!sv || typeof sv !== 'object' || !sv.key) return false;
+    var cur = load();
+    if (String(sv.key) !== cur.key) {
+      if (String(sv.key) < cur.key) return false;      /* 지난 주 기록은 버린다 */
+      cur = { key: String(sv.key), inn: 0, claimed: false, claimedAt: 0 };
+    }
+    var merged = {
+      key: cur.key,
+      inn: Math.max(cur.inn, Math.max(0, Math.round(+sv.inn || 0))),
+      claimed: cur.claimed || !!sv.claimed,
+      claimedAt: Math.max(+cur.claimedAt || 0, +sv.claimedAt || 0)
+    };
+    save(merged);
+    paint();
+    return true;
+  }
+
+  function addInnings(n) {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!n) return load();
+    var o = load();
+    o.inn += n;
+    save(o);
+    paint();
+    var willClaim = o.inn >= GOAL && !o.claimed;
+    if (willClaim) {
+      try { banner('주간 미션 달성!', '🎯 15이닝 플레이 · 브론즈·실버·골드 팩을 받으세요'); beep('safe'); } catch (e) { }
+      try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    }
+    return o;
+  }
+
+  function signedIn() {
+    try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; }
+  }
+
+  /* 보상 수령 — 로그인 계정에만 팩을 넣는다(카드팩은 계정 귀속) */
+  function claim(quiet) {
+    var o = load();
+    if (o.claimed) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
+    if (o.inn < GOAL) { if (!quiet) toast('이번 주 ' + (GOAL - o.inn) + '이닝만 더 플레이하면 받을 수 있어요'); return false; }
+    if (!signedIn()) {
+      if (!quiet) {
+        toast('로그인하면 주간 미션 보상을 받을 수 있어요');
+        try { if (window.BYBAcct && window.BYBAcct.openAuth) window.BYBAcct.openAuth('in'); } catch (e) { }
+      }
+      return false;
+    }
+    if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    var info = window.CardGame.addPack('gold', 1);       /* 브론즈·실버·골드 팩 1개 */
+    o.claimed = true; o.claimedAt = Date.now();
+    save(o);
+    paint();
+    var nm = (info && info.nm) || '브론즈·실버·골드 팩';
+    try { banner('주간 미션 완료!', '🎁 ' + nm + ' 1개 획득 · 카드 뽑기에서 열어 보세요'); beep('cheer'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🎯 주간 미션 보상 · ' + nm + ' 1개를 받았어요!'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    return true;
+  }
+
+  function toast(t) {
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say(t); else console.log(t); } catch (e) { }
+  }
+
+  function paint() {
+    var o = load();
+    var box = document.getElementById('wmiss');
+    if (!box) return;
+    var done = o.claimed, ready = o.inn >= GOAL && !o.claimed;
+    var inn = Math.min(o.inn, GOAL);
+    var wk = document.getElementById('wmWeek'), txt = document.getElementById('wmTxt');
+    var bar = document.getElementById('wmBar'), rt = document.getElementById('wmRt'), cta = document.getElementById('wmCta');
+    if (wk) wk.textContent = '이번 주 ' + weekRange();
+    if (txt) txt.textContent = ready || done ? '15이닝 달성' : '이번 주 ' + inn + '이닝 / 15';
+    if (bar) bar.style.width = Math.min(100, Math.round(inn / GOAL * 100)) + '%';
+    if (rt) rt.textContent = done ? '완료' : (inn + '/15');
+    if (cta) {
+      cta.textContent = done ? '✅ 수령 완료 · 다음 주 미션을 기다려 주세요'
+        : ready ? (signedIn() ? '🎁 브론즈·실버·골드 팩 받기' : '로그인하고 보상 받기')
+          : '15이닝 플레이하면 브론즈·실버·골드 팩 1개';
+    }
+    box.classList.toggle('done', done);
+    box.classList.toggle('ready', ready);
+  }
+
+  function bind() {
+    var box = document.getElementById('wmiss');
+    if (box) box.addEventListener('click', function () { claim(false); });
+    document.addEventListener('byb:auth', function () { setTimeout(paint, 120); });
+    paint();
+  }
+
+  window.BYBWeekly = {
+    weekKey: weekKey,
+    goal: GOAL,
+    state: function () { return load(); },
+    addInnings: addInnings,
+    merge: merge,
+    claim: claim,
+    paint: paint
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+</script>
 </body>
 </html>
