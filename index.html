@@ -13512,7 +13512,8 @@ window.__test = {
     try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; }
   }
 
-  /* 보상 수령 — 로그인 계정에만 팩을 넣는다(카드팩은 계정 귀속) */
+  /* 보상 수령 — 로그인 계정에만 팩을 넣는다(카드팩은 계정 귀속).
+     다른 기기에서 이미 받았을 수 있으므로 서버 기록을 한 번 읽어 보고 결정한다. */
   function claim(quiet) {
     var o = load();
     if (o.claimed) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
@@ -13525,6 +13526,28 @@ window.__test = {
       return false;
     }
     if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    /* 서버를 먼저 확인 — 이미 받은 기록이 있으면 팩을 더 주지 않는다 */
+    var give = function () { return grant(o); };
+    try {
+      if (window.BYBCloud && window.BYBCloud.load) {
+        return window.BYBCloud.load().then(function (row) {
+          var sv = row && row.lineup && row.lineup.weeklyMission;
+          if (sv && String(sv.key) === o.key && sv.claimed) {
+            o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now();
+            save(o); paint();
+            if (!quiet) toast('이번 주 보상은 이미 받았어요');
+            return false;
+          }
+          if (sv && String(sv.key) === o.key) o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
+          return grant(o);
+        }).catch(function () { return grant(o); });
+      }
+    } catch (e) { }
+    return give();
+  }
+
+  function grant(o) {
+    if (o.inn < GOAL) { toast('이번 주 ' + (GOAL - o.inn) + '이닝만 더 플레이하면 받을 수 있어요'); return false; }
     var info = window.CardGame.addPack('gold', 1);       /* 브론즈·실버·골드 팩 1개 */
     o.claimed = true; o.claimedAt = Date.now();
     save(o);
@@ -13567,7 +13590,6 @@ window.__test = {
     document.addEventListener('byb:auth', function () { setTimeout(paint, 120); });
     paint();
   }
-
   window.BYBWeekly = {
     weekKey: weekKey,
     goal: GOAL,
