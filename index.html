@@ -4567,8 +4567,8 @@ function drawLiveBoardBat(g) {
   const p = PARK();
   const q = pb(0, p.CF - 2, fenceHAt(0));
   if (q.d < 40) return;
-  const bw = clamp(W * 0.35, 120, 168), bh = 38, k = bw / 136;
-  const bx = q.sx, by = q.sy - 4;
+  const bw = clamp(W * 0.33, 116, 160), bh = 38, k = bw / 136;
+  const bx = q.sx - 10, by = q.sy - 4;   // 오른쪽 구종 버튼과 겹치지 않게 살짝 왼쪽으로
   if (by - bh < 104 || bx < 66 || bx > W - 66) return;
   const top = by - bh;
   const night = !!G.night;
@@ -7809,17 +7809,26 @@ function arsenalFor(p) {
   /* 그 투수를 설명하는 주무기부터 */
   if (vel >= 4.3) add('FF');
   if (brk >= 4.3) add('SV');
-  if (vel <= 2.5 && brk >= 3.6) add('KN');
+  if (vel <= 2.8 && brk >= 3.2) add('KN');
   if (ctl >= 4.1) add('CH');
-  if (vel <= 2.3) add('SB');
+  if (vel <= 2.6) add('SB');
   if (arm === 'side') add(p.hand === 'L' ? 'LH' : 'RH');
-  /* 나머지 후보 */
-  if (vel >= 3.0) add('FF'); else add('SI');
-  if (vel >= 3.9) add('CT');
-  if (brk >= 2.3) add('SL');
-  if (brk >= 3.0) add('CB');
-  if (brk >= 3.8) add('FS');
-  if (ctl >= 2.9) add('CH');
+  /* 나머지 후보 — 스탯이 조금만 높아도 5~6종까지 늘어난다 */
+  if (vel >= 3.2) add('FF'); else add('SI');
+  if (vel >= 3.2) add('CT');
+  if (brk >= 2.0) add('SL');
+  if (brk >= 3.2) add('SV');
+  if (brk >= 2.0) add('CB');
+  if (ctl >= 2.8) add('CH');
+  if (brk >= 2.6) add('FS');
+  add('CH');                       // 완급 조절은 누구나 후보
+  /* 같은 스탯의 투수라도 이름에 따라 다른 조합이 나오게 꼬리를 돌린다 */
+  const core = sig.slice(0, 2), tail = sig.slice(2);
+  if (tail.length > 1) {
+    const off = hashStr(p.n) % tail.length;
+    sig.length = 0;
+    sig.push.apply(sig, core.concat(tail.slice(off), tail.slice(0, off)));
+  }
   /* 4~6개: 넘치면 이름 해시로 빼서 조합이 투수마다 달라진다 */
   let list = sig.slice();
   const need = 4 + (hashStr(p.n) % 3);       // 4·5·6
