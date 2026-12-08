@@ -4038,12 +4038,13 @@ function drawFence(g) {
   }
   g.lineCap = 'round';
 
-  // centre field sign board on the fence
-  const sc = pf(0, p.CF, FENCE_H * (p.wallStyle === 'concrete' ? 0.34 : 0.55));
+  // centre field sign board on the fence — 벽 아랫단의 광고판처럼 낮게 붙는다
+  // (벽 중간에 있으면 담장 맞고 튀는 공·파편과 겹쳐 보여서 아래로 내렸다)
+  const sc = pf(0, p.CF, FENCE_H * (p.wallStyle === 'concrete' ? 0.20 : 0.28));
   if (sc.sx > 40 && sc.sx < W - 40) {
     g.save();
     g.translate(sc.sx, sc.sy);
-    const w = Math.min(96, Math.max(64, p.short.length * 7.2)), h = 20;
+    const w = Math.min(96, Math.max(64, p.short.length * 7.2)), h = 17;
     g.fillStyle = p.wallStyle === 'hedge' ? '#e9e0c6' : '#2c5c3a';
     roundRect(g, -w / 2, -h / 2, w, h, 4); g.fill();
     g.strokeStyle = '#e9dcb0'; g.lineWidth = 1.6; g.stroke();
@@ -5399,10 +5400,10 @@ function drawBatBackdrop(g) {
   for (let i = 0; i < base.length; i++) { if (i === 0) g.moveTo(base[i].x, base[i].y); else g.lineTo(base[i].x, base[i].y); }
   g.strokeStyle = 'rgba(60,70,50,.45)'; g.lineWidth = 2; g.stroke();
 
-  // sign board on the CF fence
-  const sc = pb(0, p.CF - 1, FENCE_H * (p.wallStyle === 'concrete' ? 0.36 : 0.6));
+  // sign board on the CF fence — 타석에서는 담장 아래쪽에 낮게
+  const sc = pb(0, p.CF - 1, FENCE_H * (p.wallStyle === 'concrete' ? 0.22 : 0.30));
   if (sc.sx > 54 && sc.sx < W - 54 && p.key !== 'parks') {
-    const w = Math.min(96, Math.max(60, p.short.length * 6.6)), h = 17;
+    const w = Math.min(96, Math.max(60, p.short.length * 6.6)), h = 15;
     g.save(); g.translate(sc.sx, sc.sy);
     g.fillStyle = p.wallStyle === 'hedge' ? '#e9e0c6' : '#2c5c3a';
     roundRect(g, -w / 2, -h / 2, w, h, 3); g.fill();
@@ -6851,17 +6852,17 @@ const DIFFS = [
   { /* 쉬움 */
     batMul: 0.90, batQ: -0.06, timing: 0.075, chase: 0.07, pow: 0.93, ang: -2,
     vel: -0.9, cmd: 1.10, zoneP: 0.10, center: 0.45, breakB: -0.16,
-    fldSpd: 0.92, react: 0.065, arm: 0.94, over: 1.35, tw: 1.18
+    fldSpd: 0.94, react: 0.055, arm: 0.96, over: 1.35, tw: 1.18
   },
-  { /* 보통 */
+  { /* 보통 — 수비도 실전처럼: 첫 발이 빠르고 송구가 정확하다 */
     batMul: 1, batQ: 0, timing: 0, chase: 0, pow: 1, ang: 0,
     vel: 0, cmd: 1, zoneP: 0, center: 0, breakB: 0,
-    fldSpd: 1, react: 0, arm: 1, over: 1, tw: 1
+    fldSpd: 1.07, react: -0.035, arm: 1.03, over: 1, tw: 1
   },
   { /* 어려움 */
     batMul: 1.12, batQ: 0.07, timing: -0.04, chase: -0.055, pow: 1.075, ang: 1.5,
     vel: 1.0, cmd: 0.86, zoneP: -0.10, center: 0, breakB: 0.16,
-    fldSpd: 1.08, react: -0.05, arm: 1.07, over: 0.70, tw: 0.90
+    fldSpd: 1.14, react: -0.075, arm: 1.08, over: 0.70, tw: 0.90
   }
 ];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 2)]; }
@@ -9343,8 +9344,8 @@ function ballFair(speed, ang, dir) {
    BUNT : 느린 타구로 내야를 굴린다 (2스트 파울은 삼진) */
 /* ---- 안타 확률 미세 조정 (원작 대조: 수비가 잡아내는 경계를 살짝 넓혀 준다) ---- */
 const HITTUNE = {
-  flyNear: 0.575,     // 내야 뜬공 판정 여유 (기존 0.52): 조금 더 떨어지게
-  flyDeep: 0.162,     // 외야 뜬공 판정 여유
+  flyNear: 0.55,      // 내야 뜬공 판정 여유 (기존 0.52): 조금 더 떨어지게
+  flyDeep: 0.08,      // 외야 뜬공 판정 여유 — 야수가 조금만 늦어도 잡는다
   groundOut: 94,      // 이 거리(ft) 안에서 잡히면 땅볼 아웃
   reach: 0.08         // 야수 포구 범위
 };
@@ -10289,7 +10290,7 @@ function startPlay(hit) {
     const sp = (13.4 + f.p.fld * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
     // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 낮을수록 늦다)
     const lag = clamp(0.26 - f.p.fld * 0.035 + defDiff().react, 0.04, 0.32);
-    const tt = d / sp + (grounder ? 0.12 : 0.34) + lag + zoneFit(f.p.pos, tgt.x, tgt.z) + (f.p.pos === 'C' ? 0.10 : 0);
+    const tt = d / sp + (grounder ? 0.12 : 0.22) + lag + zoneFit(f.p.pos, tgt.x, tgt.z) + (f.p.pos === 'C' ? 0.10 : 0);
     if (tt < bestT) { bestT = tt; best = f; }
   }
   /* 공을 만날 수 있는 야수가 정해졌으면 그가 쫓는다 (실제 수비 그대로) */
@@ -10307,7 +10308,7 @@ function startPlay(hit) {
     const t1 = baseTarget(1);
     const dd = Math.hypot(meet.x - t1.x, meet.z - t1.z);
     const armv = (70 + ((meet.f.p.fld || 3)) * 3.6) * defDiff().arm;
-    const fieldT = meet.score + 0.26 + clamp(dd / armv, 0.42, 2.3) + 0.06;
+    const fieldT = meet.score + 0.17 + clamp(dd / armv, 0.40, 2.3) + 0.06;
     groundOut = fieldT < bEta - 0.10;
   }
   if (groundOut) type = 'ground';
@@ -10562,6 +10563,10 @@ function assignDefence(o) {
   }
 }
 
+/* 송구 준비 동작(발놀림)에 걸리는 시간 — 가까운 송구는 빨리, 먼 송구는 한 박자 더.
+   수비 판단(arrive·cpuThrowBeats·tagUpChance)과 실제 릴리스(startThrow)가 같은 값을 쓰도록 한다. */
+function throwWind(d) { return d < 105 ? 0.10 : 0.16; }
+
 /* CPU 수비의 송구 판단 — 야구 상식 순서
    ① 땅볼: 2루→1루 병살이 시간상 되면 2루
    ② 정말 아웃을 잡을 수 있는 베이스 중 가장 급한 곳 (리드 주자 우선)
@@ -10575,7 +10580,7 @@ function pickThrowTarget() {
     const tg = baseTarget(base);
     const dd = Math.hypot(ch.x - tg.x, ch.z - tg.z);
     const arm2 = (70 + ((ch.p.fld || 3)) * 3.6) * defDiff().arm;
-    return clamp(dd / arm2, 0.42, 2.3) + 0.20 + (P.gatherDelay || 0);
+    return clamp(dd / arm2, 0.40, 2.3) + throwWind(dd) + (P.gatherDelay || 0);
   };
   /* ① 병살 */
   if (P.type === 'ground' && G.outs < 2) {
@@ -10614,6 +10619,13 @@ function pickThrowTarget() {
     if (m > -0.06 && m < closeM) { closeM = m; close = base; }
   }
   if (close) return { base: close, late: true };
+  /* ②c 플라이 아웃 뒤 태그업: 중계로 돌리지 않고 달리는 주자의 베이스로 곷바로 던진다
+     (전에는 중계수에게 한 번 더 던지느라 플레이가 11초까지 늘어졌다) */
+  if (P.type === 'flyout') {
+    const tu = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target >= 2)
+      .sort((a, b) => etaTo(a, a.target) - etaTo(b, b.target))[0];
+    if (tu) return { base: tu.target };
+  }
   /* ③ 주자가 아직 달리고 있으면 중계수에게 */
   if (P.cutF && !P.cutDone && P.type !== 'ground' && !allSettled()) {
     return { base: P.cutBase || 2, cut: true };
@@ -10635,7 +10647,7 @@ function tagUpChance() {
     const tgt = baseTarget(base);
     const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
     const arm = (70 + ((ch.p.fld || 3)) * 3.6) * defDiff().arm;
-    const dur = clamp(d / arm, 0.42, 2.3) + 0.20;
+    const dur = clamp(d / arm, 0.40, 2.3) + 0.09;
     const m = eta - (dur + 0.11);
     if (m > -0.06 && m < bm) { bm = m; best = base; }
   }
@@ -10706,7 +10718,7 @@ function cpuThrowBeats(base, grace) {
   const tgt = baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
   const arm = (70 + (((ch.p && ch.p.fld) || 3)) * 3.6) * defDiff().arm;
-  const dur = clamp(d / arm, 0.42, 2.3) + (P.quickThrow ? 0.06 : 0.20) + (P.gatherDelay || 0);
+  const dur = clamp(d / arm, 0.40, 2.3) + (P.quickThrow ? 0.05 : throwWind(d)) + (P.gatherDelay || 0);
   return (dur + (c.forced ? 0.02 : 0.11)) < c.eta + 0.06 + (grace || 0);
 }
 
@@ -10904,6 +10916,23 @@ function updateFieldersIdle(dt) {
   }
 }
 
+/* 굴러가는 공을 앞질러 잡는 지점.
+   0.05초 간격으로 공의 미래 위치를 따라가며 "그 자리에 내가 먼저 도착할 수 있는"
+   가장 이른 시간·지점을 찾는다. 야수가 공 뒤를 따라가는 것이 아니라
+   공의 진행선을 가로지르는 차단 각도(intercept)로 달리게 하는 것이 목적이다. */
+function chaseIntercept(f, sp) {
+  const k = Math.pow(rollDamp(), 0.05), carry = rollCarry();
+  let vx = P.ball.vx, vz = P.ball.vz, bx = P.ball.x, bz = P.ball.z, t = 0;
+  for (let i = 0; i < 36; i++) {
+    const d = Math.hypot(f.x - bx, f.z - bz);
+    if (d / sp + 0.04 <= t) return { x: bx, z: bz, t: t };
+    vx *= k; vz *= k;
+    bx += vx * 0.05 * carry; bz += vz * 0.05 * carry; t += 0.05;
+    if (Math.hypot(vx, vz) < 1.2) break;
+  }
+  return { x: bx, z: bz, t: t };
+}
+
 function updatePlay(dt) {  if (!P.active) return;
   P.t += dt;
   /* INSTANT REPLAY 기록: 공과 주자의 궤적을 0.06초 간격으로 남긴다 */
@@ -10939,7 +10968,7 @@ function updatePlay(dt) {  if (!P.active) return;
     /* 첫 발: 수비력이 높을수록 빨리 반응한다. 베이스 커버는 이미 제자리라 바로 출발 */
     if (!f.moveAt) {
       f.moveAt = P.t + (f.role === 'cover2' || f.role === 'cover1' || f.role === 'cut' || f.role === 'backup' || f.role === 'chase'
-        ? clamp(0.30 - fld * 0.040 + (f.reactJit || 0) - errFree() * 0.035 + dDef.react, 0.04, 0.45)
+        ? clamp(0.15 - fld * 0.016 + (f.reactJit || 0) * 0.7 - errFree() * 0.02 + dDef.react, 0.02, 0.30)
         : 0);
     }
     const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? 0.86 : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
@@ -10949,7 +10978,7 @@ function updatePlay(dt) {  if (!P.active) return;
       const chasingBall = f.role === 'chase' && (P.phase === 'rolling' || P.phase === 'flight');
       want = (d > 3 || chasingBall) ? maxSp : 1.4 + d * 2.2;
     }
-    const acc = 25;
+    const acc = 32;
     if (want > f.spd) f.spd = Math.min(want, f.spd + acc * dt);
     else f.spd = Math.max(want, f.spd - acc * 1.9 * dt);
     if (f.spd > 0.05 && d > 0) {
@@ -11116,7 +11145,11 @@ function updatePlay(dt) {  if (!P.active) return;
         if (G.outs >= 3) {
           P.thirdOutForce = false; P.thirdOutAt = P.t; P.endAt = P.t + 1.2; return;
         }
-        if (G.off === 'A') { P.autoThrowAt = P.t + 1.2; }   // 태그업을 판단할 시간을 준다 (희생플라이)
+        if (G.off === 'A') {
+          /* 태그업을 노리는 주자가 있으면 그 판단만큼만 기다리고, 아니면 곷바로 송구한다 */
+          const tagging = P.runners.some(r => !r.out && !r.done && r.tagging);
+          P.autoThrowAt = P.t + (tagging ? 0.95 : 0.45);
+        }
         else { P.afterCatch = true; P.allowThrowAt = P.t + 0.35; }
         return;
       }
@@ -11178,12 +11211,13 @@ function updatePlay(dt) {  if (!P.active) return;
     }
     if (P.chaser && !P.picked && P.t - (P.cmdT || -9) > 1.2) {
       const ch0 = P.chaser;
-      const sp0 = (13.4 + ((ch0.p && ch0.p.fld) || 3) * 2.0) * defDiff().fldSpd;
-      const reach = Math.hypot(ch0.x - ball.x, ch0.z - ball.z) / sp0;
-      const lx = ball.x + ball.vx * clamp(reach, 0, 1.0);
-      const lz = ball.z + ball.vz * clamp(reach, 0, 1.0);
-      P.chaser.tx = lx;
-      P.chaser.tz = clamp(lz, 2, fenceAt(lx, lz) - 3);
+      const sp0 = (13.4 + ((ch0.p && ch0.p.fld) || 3) * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
+      /* 차단 각도로 달린다: "지금부터 1초 뒤 공"이 아니라,
+         내가 그 자리에 먼저 도착할 수 있는 가장 이른 지점을 찾아 그리로 간다.
+         (전에는 공의 뒤꿈무니를 따라가 2.2초 넘게 걸렸다) */
+      const ip = chaseIntercept(ch0, sp0 * 0.94);
+      P.chaser.tx = clamp(ip.x, -170, 170);
+      P.chaser.tz = clamp(ip.z, 2, fenceAt(ip.x, ip.z) - 3);
       P.chaser.chase = true;
     }
     const damp = Math.pow(rollDamp(), dt);
@@ -11277,7 +11311,7 @@ function updatePlay(dt) {  if (!P.active) return;
         P.lastLand = { x: ball.x, z: ball.z };
         /* 공을 잡은 뒤 자세를 잡고(gather) 던진다 — 잡자마자 송구하지 않는다 */
         ch.pose = 'catch'; ch.spd = 0; ch.tx = ch.x; ch.tz = ch.z;
-        P.gatherAt = P.t + (Math.hypot(ch.x, ch.z) < 86 ? 0.30 : 0.42) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.045;
+        P.gatherAt = P.t + (Math.hypot(ch.x, ch.z) < 86 ? 0.17 : 0.26) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.035;
       }
     }
     if (P.t > 6.5 && !P.picked) { P.picked = true; FSCENE.ball = null; P.lastLand = { x: ball.x, z: ball.z }; P.gatherAt = P.t + 0.4; }
@@ -11380,7 +11414,7 @@ function updatePlay(dt) {  if (!P.active) return;
       } else {
         beep('mitt');
         if (P.verdict && !P.verdict.done) resolveVerdict();
-        P.nextAt = P.t + (P.dpOut ? 0.14 : 0.45);
+        P.nextAt = P.t + (P.dpOut ? 0.10 : 0.40);
       }
     }
     if (P.throw && P.throw.landed && P.t >= P.nextAt) {
@@ -11390,6 +11424,11 @@ function updatePlay(dt) {  if (!P.active) return;
       FSCENE.ball = null;
       if (G.outs >= 3) { P.endAt = P.t + 0.8; }
       else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.75; }
+      else if (P.type === 'flyout' && !P.runners.some(r => r.tagPending)) {
+        /* 플라이 아웃: 타자 아웃은 이미 잡혔다. 한 번 던졌으면 더 돌리지 않고 정리한다
+           (중계→다시 중계로 플레이가 11초까지 늘어지던 것을 막는다) */
+        P.endAt = P.t + 0.8;
+      }
       else if (G.off === 'B') {
         const nb = wasDp ? 1 : bestDefenceBase();
         const pendingTag = P.runners.some(r => r.tagPending);
@@ -11404,7 +11443,7 @@ function updatePlay(dt) {  if (!P.active) return;
           if (wasDp) banner('병살 기회!', '1루로 중계 송구');
         }
       } else {
-        if (wasDp) { P.autoThrowAt = P.t + 0.12; P.autoThrowBase = 1; P.quickThrow = true; }
+        if (wasDp) { P.autoThrowAt = P.t + 0.06; P.autoThrowBase = 1; P.quickThrow = true; }
         else {
           /* 주자가 아직 달리고 있으면 잡을 수 있는 곳이 없어도 일단 송구한다 */
           let t2 = pickThrowTarget();
@@ -11514,7 +11553,7 @@ function chooseThrowBase() {
     if (lead && ch) {
       const tgt = baseTarget(2);
       const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-      const dur = clamp(d / ((70 + ch.p.fld * 3.6) * defDiff().arm), 0.42, 2.3) + 0.20;
+      const dur = clamp(d / ((70 + ch.p.fld * 3.6) * defDiff().arm), 0.40, 2.3) + throwWind(d);
       const eta = etaTo(lead, 2);
       if (eta !== null && dur + 0.10 < eta) return 2;
     }
@@ -11558,7 +11597,7 @@ function startThrow(base, forced) {
   const gather = P.gatherDelay || 0;      // 실책 뒤 공을 줍고 다듬는 시간
   P.gatherDelay = 0;
   const dpRelay = !!P.quickThrow;              // 2루를 거친 병살 중계
-  const wind = dpRelay ? 0.02 : 0.20;          // 병살 중계는 발놀림이 빠르다
+  const wind = dpRelay ? 0.02 : throwWind(d);   // 병살 중계는 발놀림이 빠르다
   P.quickThrow = false;
   let dur = clamp(d / arm, 0.42, 2.3) + wind + gather;
   if (dpRelay) dur *= 0.88;                     // 2루 턴 뒤 1루 송구는 릴리스가 더 빠르다 (6-4-3 완성)
