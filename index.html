@@ -2030,7 +2030,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   <div class="bullpen" id="bullpen">
     <div class="bp-hd">
       <b>불 펜</b>
-      <span>지친 투수를 내리고, 고른 선수와 포지션을 맞바꿉니다</span>
+      <span>지친 투수를 내리고, 불펜 투수로 교체합니다</span>
       <button id="bpClose">닫기</button>
     </div>
     <div class="bp-list" id="bpList"></div>
@@ -6278,6 +6278,132 @@ function drawBatterFigure(g, x, y, S, o) {
 /* ---------- dynamic render ---------- */
 const BAT_ANCHOR = { xf: 0.700, yf: 0.868, hf: 0.292 };
 
+/* 포수 — 타석 카메라(홈 뒤)에서 보이는 뒷모습 (지시 24).
+   쪼그려 앉아 글러브를 존 아래로 내밀고, 공이 들어오면 글러브가 공 쪽으로 살짝 움직인다.
+   S = 앉은 키(머리끝까지). 발이 (x, y), 그림은 위로 그려진다. */
+function drawCatcherFigure(g, x, y, S, o) {
+  o = o || {};
+  const p = o.p || {};
+  const cap = p.cap || '#2f5fbf', skin = p.skin || '#f0c39a', tee = p.tee || '#fbf8ec';
+  const jean = p.jean || '#3d5a8c', sleeve = p.sleeve || cap;
+  const t = o.t || 0;
+  const gp = clamp(o.glove || 0, 0, 1);
+  const bob = Math.sin(t * 1.6 + 0.7) * S * 0.007;
+
+  g.save();
+  g.translate(x, y + bob);
+
+  // 바닥 그림자
+  g.fillStyle = 'rgba(20,40,15,.24)';
+  g.beginPath(); g.ellipse(0, 0, S * 0.52, S * 0.115, 0, 0, TAU); g.fill();
+
+  /* ---- 다리: 쪼그려 앉아 무릎이 양옆으로 벌어지고 발은 뒤로 ---- */
+  const hipY = -S * 0.40;
+  g.fillStyle = shade(jean, -14);
+  roundRect(g, -S * 0.44, -S * 0.235, S * 0.36, S * 0.145, S * 0.06); g.fill();
+  roundRect(g, S * 0.08, -S * 0.235, S * 0.36, S * 0.145, S * 0.06); g.fill();
+  g.fillStyle = jean;
+  roundRect(g, -S * 0.40, -S * 0.135, S * 0.26, S * 0.14, S * 0.055); g.fill();
+  roundRect(g, S * 0.14, -S * 0.135, S * 0.26, S * 0.14, S * 0.055); g.fill();
+  // 신발
+  g.fillStyle = '#2b2b33';
+  roundRect(g, -S * 0.44, -S * 0.045, S * 0.20, S * 0.055, S * 0.022); g.fill();
+  roundRect(g, S * 0.24, -S * 0.045, S * 0.20, S * 0.055, S * 0.022); g.fill();
+  // 무릎 보호대
+  g.fillStyle = shade(cap, -10);
+  g.beginPath(); g.ellipse(-S * 0.30, hipY + S * 0.02, S * 0.075, S * 0.065, 0.1, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(S * 0.30, hipY + S * 0.02, S * 0.075, S * 0.065, -0.1, 0, TAU); g.fill();
+
+  /* ---- 골반·등: 앞으로 숙인 자세 ---- */
+  g.fillStyle = jean;
+  roundRect(g, -S * 0.235, hipY - S * 0.055, S * 0.47, S * 0.10, S * 0.04); g.fill();
+  const torsoTop = -S * 0.775, torsoH = S * 0.38, torsoW = S * 0.46;
+  g.fillStyle = tee;
+  g.beginPath();
+  g.moveTo(-torsoW * 0.48, torsoTop + S * 0.06);
+  g.quadraticCurveTo(-torsoW * 0.54, torsoTop - S * 0.01, -torsoW * 0.28, torsoTop - S * 0.015);
+  g.lineTo(torsoW * 0.28, torsoTop - S * 0.015);
+  g.quadraticCurveTo(torsoW * 0.54, torsoTop - S * 0.01, torsoW * 0.48, torsoTop + S * 0.06);
+  g.lineTo(torsoW * 0.44, torsoTop + torsoH);
+  g.quadraticCurveTo(0, torsoTop + torsoH + S * 0.035, -torsoW * 0.44, torsoTop + torsoH);
+  g.closePath(); g.fill();
+
+  /* ---- 가슴 보호대: 등을 덮는 한 장 + 허리끈 ---- */
+  g.fillStyle = shade(cap, -4);
+  roundRect(g, -S * 0.245, torsoTop + S * 0.012, S * 0.49, torsoH * 0.88, S * 0.075); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.13)';
+  roundRect(g, -S * 0.205, torsoTop + S * 0.045, S * 0.41, torsoH * 0.74, S * 0.05); g.fill();
+  g.fillStyle = 'rgba(0,0,0,.16)';
+  roundRect(g, -S * 0.245, torsoTop + torsoH * 0.50, S * 0.49, S * 0.038, S * 0.018); g.fill();
+  // 등번호
+  g.fillStyle = tee;
+  g.font = '700 ' + Math.round(S * 0.155) + 'px "Black Han Sans", sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(o.number || '2', 0, torsoTop + torsoH * 0.30);
+
+  /* ---- 어깨 패드 ---- */
+  g.fillStyle = shade(cap, 20);
+  g.beginPath(); g.ellipse(-S * 0.245, torsoTop + S * 0.035, S * 0.10, S * 0.058, 0.18, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(S * 0.245, torsoTop + S * 0.035, S * 0.10, S * 0.058, -0.18, 0, TAU); g.fill();
+
+  /* ---- 팔: 왼팔은 글러브를 위로, 오른팔은 허벅지 뒤로 ---- */
+  const shY = torsoTop + S * 0.085;
+  function limb(x1, y1, x2, y2, w, col) {
+    g.strokeStyle = col; g.lineWidth = w; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x1, y1);
+    g.quadraticCurveTo(lerp(x1, x2, 0.5), lerp(y1, y2, 0.55) + w * 0.25, x2, y2);
+    g.stroke();
+  }
+  // 오른팔(화면 오른쪽) — 글러브 팔: 위로 뻗어 공을 받는다
+  const gx = S * (0.20 + 0.04 * gp), gy = -S * (0.935 + 0.075 * gp);
+  limb(S * 0.20, shY, gx, gy + S * 0.05, S * 0.115, sleeve);
+  limb(S * 0.22, shY + S * 0.02, gx, gy + S * 0.06, S * 0.085, skin);
+  // 글러브(포수 미트)
+  g.save();
+  g.translate(gx, gy);
+  g.rotate(-0.20);
+  g.fillStyle = '#7d4f22';
+  roundRect(g, -S * 0.105, -S * 0.095, S * 0.21, S * 0.20, S * 0.085); g.fill();
+  g.fillStyle = '#b1763c';
+  roundRect(g, -S * 0.078, -S * 0.070, S * 0.156, S * 0.150, S * 0.065); g.fill();
+  g.fillStyle = '#c99054';
+  roundRect(g, -S * 0.052, -S * 0.050, S * 0.104, S * 0.062, S * 0.030); g.fill();
+  g.strokeStyle = '#5f3d1b'; g.lineWidth = Math.max(1, S * 0.014);
+  g.beginPath(); g.moveTo(-S * 0.026, -S * 0.055); g.lineTo(-S * 0.026, S * 0.070); g.stroke();
+  g.beginPath(); g.moveTo(S * 0.026, -S * 0.055); g.lineTo(S * 0.026, S * 0.070); g.stroke();
+  g.restore();
+  // 왼팔(화면 왼쪽) — 무릎 사이로 내린 손
+  limb(-S * 0.20, shY, -S * 0.26, -S * 0.34, S * 0.115, sleeve);
+  limb(-S * 0.22, shY + S * 0.02, -S * 0.26, -S * 0.32, S * 0.085, skin);
+
+  /* ---- 머리: 헬멧(뒤통수)·귀가리개·목가리개 ---- */
+  const hy = -S * 0.855, hr = S * 0.150;
+  // 목·머리카락
+  g.fillStyle = skin;
+  roundRect(g, -hr * 0.40, hy + hr * 0.52, hr * 0.80, hr * 0.52, hr * 0.18); g.fill();
+  g.fillStyle = p.hair || '#2b1b12';
+  g.beginPath(); g.ellipse(0, hy + hr * 0.52, hr * 0.62, hr * 0.30, 0, 0, TAU); g.fill();
+  // 헬멧 본체
+  g.fillStyle = cap;
+  g.beginPath(); g.arc(0, hy, hr, Math.PI * 0.98, Math.PI * 2.02); g.fill();
+  roundRect(g, -hr, hy - hr * 0.10, hr * 2, hr * 0.86, hr * 0.30); g.fill();
+  // 뒤통수 통풍구 한 줄
+  g.fillStyle = 'rgba(0,0,0,.13)';
+  roundRect(g, -hr * 0.52, hy - hr * 0.30, hr * 1.04, hr * 0.14, hr * 0.07); g.fill();
+  // 광택
+  g.fillStyle = 'rgba(255,255,255,.20)';
+  g.beginPath(); g.ellipse(-hr * 0.38, hy - hr * 0.52, hr * 0.32, hr * 0.15, -0.45, 0, TAU); g.fill();
+  // 귀가리개(양옆)
+  g.fillStyle = shade(cap, -14);
+  g.beginPath(); g.ellipse(-hr * 0.92, hy + hr * 0.30, hr * 0.20, hr * 0.30, 0.15, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(hr * 0.92, hy + hr * 0.30, hr * 0.20, hr * 0.30, -0.15, 0, TAU); g.fill();
+  // 헬멧 테두리(아래)
+  g.strokeStyle = shade(cap, -34); g.lineWidth = Math.max(1, S * 0.012);
+  g.beginPath(); g.moveTo(-hr * 0.95, hy + hr * 0.24); g.quadraticCurveTo(0, hy + hr * 0.52, hr * 0.95, hy + hr * 0.24); g.stroke();
+
+  g.restore();
+}
+
 /* ---- 주자·도루를 배팅뷰(포수 뒤)에 실제로 그린다 ---- */
 function runnerTrackPos(from, u) {
   const a = from <= 0 ? { x: 0, z: 0 } : BASES[Math.min(3, from)];
@@ -6586,6 +6712,15 @@ function renderBat(now, dim) {
     if (f.confuse) drawDizzy(g, p.sx, p.sy - hh * (f.p.ht || 1) * 1.02, hh, now);
   }
   drawBatRunners(g, now);
+
+  /* 포수 — 홈 뒤에 앉아 공을 받는다 (지시 24). 예전에는 타석 화면에 아예 없었다. */
+  if (BSCENE.catcher) {
+    const c = BSCENE.catcher;
+    const cs = H * 0.142;
+    const cx = W * 0.5 + W * 0.028;
+    const cy = Math.min(H * 0.918, H - cs * 0.30);
+    drawCatcherFigure(g, cx, cy, cs, { p: c.p, t: now, glove: c.glove, number: c.number });
+  }
 
   // batter (3/4 back-view figure, Backyard style) — 좌타자는 홈플레이트 오른쪽, 우타자는 왼쪽 타석
   if (BSCENE.batter) {
@@ -7539,8 +7674,29 @@ function setShift(n) {
 
 /* ---------------- bullpen: 투수 교체 ----------------
    원작은 경기 전 Strategy 화면에서 포지션을 바꿔 투수를 정했다.
-   여기서는 수비 중에 지친 투수를 다른 야수와 맞바꾸는 것으로 옮겼다. */
+   여기서는 수비 중에 지친 투수를 불펜 투수로 바꾼다. */
 const PSWAPS = { A: 0, B: 0 };
+/* 팀의 투수진 — 카드 로스터(staff.bull 불펜 + staff.start 선발진)의 투수만 모은다.
+   전에는 players(타자 9명) 전체를 구속·구위 순으로 올려서 타자·지명타자가 '구속 0'으로
+   줄줄이 뜨고 정작 불펜 투수가 보이지 않았다 (지시 23). */
+function teamPitchers(t) {
+  const out = [], seen = {};
+  const push = (p) => {
+    if (!p || !p.n || seen[p.n]) return;
+    seen[p.n] = 1; out.push(p);
+  };
+  const hasStaff = !!(t && t.staff && (((t.staff.start || []).length) || ((t.staff.bull || []).length)));
+  if (hasStaff) {
+    (t.staff.bull || []).forEach(push);
+    (t.staff.start || []).forEach(push);
+    (t.players || []).forEach(p => { if (p && (p.pos === 'P' || p.kind === 'pit' || (p.cv && p.cv.velo > 0))) push(p); });
+  } else {
+    /* 카드 로스터가 없는 팀은 예전처럼 야수와 맞바꿔 올릴 수 있다 */
+    (t && t.players || []).forEach(push);
+  }
+  if (t && t.pitcher) push(t.pitcher);
+  return out;
+}
 function closeBullpen() {
   const el = $('#bullpen');
   if (el) el.classList.remove('show');
@@ -7566,47 +7722,79 @@ function openBullpen() {
   const list = $('#bpList');
   if (!list) return;
   list.innerHTML = '';
-  const arr = t.players.slice().sort((a, b) => {
+  const cur = G.pitcher;
+  const arr = teamPitchers(t).sort((a, b) => {
+    if (a === cur) return -1;
+    if (b === cur) return 1;
     const A = pitchRat(a), B = pitchRat(b);
     return (B.vel + B.ctl) - (A.vel + A.ctl);
   });
   for (const p of arr) {
     const ps = pstatOf(p);
-    const cur = p === G.pitcher;
+    const isCur = p === cur;
     const rt = pitchRat(p);
     const b = document.createElement('button');
-    b.className = 'bp-row' + (cur ? ' cur' : '');
+    b.type = 'button';
+    b.className = 'bp-row' + (isCur ? ' cur' : '');
     b.innerHTML =
       '<span class="bp-f">' + faceSVG(p) + '</span>' +
-      '<span class="bp-n"><b>' + p.n + (cur ? ' · 마운드' : '') + '</b><i>' + p.pos + ' · ' + ARM_NAME[p.arm] + ' · 구속 ' + dispStat(p, 'velo', rt.vel) + ' · 구위 ' + dispStat(p, 'stuff', rt.ctl) + '</i>' +
+      '<span class="bp-n"><b>' + p.n + (isCur ? ' · 마운드' : '') + '</b><i>' +
+      (isCur ? '선발' : '불펜') + ' · ' + (ARM_NAME[p.arm] || '') +
+      ' · 구속 ' + dispStat(p, 'velo', rt.vel) + ' · 구위 ' + dispStat(p, 'stuff', rt.ctl) + '</i>' +
       '<span class="sta"><u style="width:' + Math.max(4, Math.round(clamp(ps.stam, 0, 100))) + '%"></u></span></span>' +
       '<span class="bp-r"><b>' + Math.round(ps.stam) + '%</b>' + ps.pitches + '구</span>';
     b.addEventListener('click', () => {
-      if (cur) { closeBullpen(); return; }
+      if (isCur) { closeBullpen(); return; }
       swapPitcherTo(p);
     });
     list.appendChild(b);
   }
+  /* 카드 시스템(cards.js)이 같은 투수진을 한 번 더 붙이지 않게 알린다 */
+  window.__bullpenStaffListed = true;
   $('#bullpen').classList.add('show');
   beep('catch');
 }
+/* 불펜 투수로 교체 — 투수진(staff)과 마운드(players)를 함께 바꾼다.
+   카드 로스터의 불펜은 타순(players)에 없어서, 포지션 맞바꾸기로는 올릴 수 없었다. */
 function swapPitcherTo(who) {
   if (!who || G.off !== 'B' || P.active) return false;
   const cur = G.pitcher;
   const t = teamOf(other(G.off));
-  if (!cur || who === cur || t.players.indexOf(who) < 0) { closeBullpen(); return false; }
-  const fromPos = cur.pos;
-  const inPos = who.pos;
-  cur.pos = who.pos;
-  who.pos = fromPos;
+  if (!cur || who === cur) { closeBullpen(); return false; }
+  if (teamPitchers(t).indexOf(who) < 0) { closeBullpen(); return false; }
+  const ps = pstatOf(who);
+  if (t.staff && ((t.staff.start || []).length || (t.staff.bull || []).length)) {
+    /* 투수진 정리: 새 투수를 선발 첫 자리로, 내려온 투수를 불펜으로
+       (나머지 선발진은 그대로 둔다 — 전에는 start=[who] 로 밀어버려 다른 투수들이 사라졌다) */
+    const st = t.staff;
+    const rest = (st.start || []).filter(x => x !== who);
+    const bl = (st.bull || []).filter(x => x !== who && x !== cur);
+    bl.push(cur);
+    st.start = [who].concat(rest);
+    st.bull = bl;
+    t.pitcher = who;
+    who.pos = 'P'; cur.pos = 'P';
+    /* 타순의 투수 자리(있다면)도 새 투수로 바꾼다 */
+    if (t.players) {
+      const i = t.players.indexOf(cur);
+      if (i >= 0 && t.players.indexOf(who) < 0) t.players[i] = who;
+    }
+  } else {
+    /* 카드 로스터가 없는 팀: 예전처럼 포지션을 맞바꾼다 */
+    const fromPos = cur.pos, inPos = who.pos;
+    cur.pos = inPos; who.pos = fromPos;
+  }
   G.pspec[other(G.off)] = [];
   G.armSpec = null;
   buildFielders();
-  const ps = pstatOf(who);
+  if (!(t.staff && ((t.staff.start || []).length || (t.staff.bull || []).length))) {
+    who.x = who.hx; who.z = who.hz;      // 야수에서 올라온 투수는 바로 마운드에
+  }
   ps.entered = true;
   markPitcher(other(G.off), who);
   PSWAPS[G.off]++;
-  banner('투수 교체', who.n + ' 등판 · ' + ARM_NAME[who.arm] + ' · ' + inPos + ' → P');
+  try { if (typeof window.refreshBench === 'function') window.refreshBench(); } catch (e) { }
+  banner('투수 교체', who.n + ' 등판 · ' + (ARM_NAME[who.arm] || '') + ' · 체력 ' + Math.round(ps.stam) + '%');
   beep('mitt');
   closeBullpen();
   updateHud();
@@ -8678,9 +8866,40 @@ function startHalf(first) {
 }
 
 /* ---------------- pitching ---------------- */
+/* 마운드 준비(지시 22): 투수가 마운드로 걸어오는 중인데 공이 먼저 날아가던 문제.
+   투수 피겨의 자기 자리(hx,hz)까지 거리를 재서, 자리에 닿은 뒤에만 투구한다. */
+function pitcherFig() {
+  return (G.fielders || []).find(f => f && f.p && f.p.pos === 'P') || null;
+}
+function pitcherHomeDist() {
+  const p = pitcherFig();
+  return p ? Math.hypot(p.x - p.hx, p.z - p.hz) : 0;
+}
+/* 가까우면 마운드 위에 딱 세워 둔다(걸어오는 중 발이 미끄러지는 느낌 제거) */
+function settlePitcher(limit) {
+  const p = pitcherFig();
+  if (!p) return true;
+  const d = Math.hypot(p.x - p.hx, p.z - p.hz);
+  if (d > (limit === undefined ? 9 : limit)) return false;
+  if (d > 0.15) spawnDust(p.x, p.z, 3);
+  p.x = p.hx; p.z = p.hz; p.spd = 0; p.pose = 'pitch2'; p.run = 0;
+  return true;
+}
 function beginWindup() {
   if (G.phase !== 'ready' || G.off !== 'A') return;
   if (G.paused) { G.wantWindup = true; return; }   // TIME OUT 중이면 멈춰 두었다가 재개 뒤에
+  /* 투수가 마운드에 도착하기 전에 투구하던 현상 — 자리에 닿을 때까지 잠깐 미룬다 */
+  if (pitcherHomeDist() > 1.2) {
+    settlePitcher(3.2);
+    if (pitcherHomeDist() > 1.2) {
+      clearTimeout(G.windWaitT);
+      G.windWaitT = setTimeout(() => {
+        if (G.phase === 'ready' && G.off === 'A') beginWindup();   // 일시정지 중이면 beginWindup이 예약만 해 둔다
+      }, 80);
+      return;
+    }
+  }
+  settlePitcher(1.2);
   maybeCpuSwap(false);                        // 위기 + 지친 투수 → CPU 불펜
   // 상대 벤치의 고의사구: 1루 비고 득점권 주자, 강타자
   const batA = batterOf('A');
@@ -8756,6 +8975,7 @@ function beginWindup() {
 
 function throwNow() {
   if (G.phase !== 'windup') return;
+  settlePitcher(3.2);                       // 릴리스 순간에는 반드시 마운드 위(지시 22)
   const pp = G.pendingPitch || { x1: 0, h1: 2.4, type: 'FF' };
   G.pendingPitch = null;
   releasePitch(pp.x1, pp.h1, pp.type, pp.spec);
@@ -8894,6 +9114,20 @@ function controlErr(pit, ps, type) {
 function playerPitchAt(px, py) {
   if (G.paused) return;                       // TIME OUT 패널이 떠 있으면 투구하지 않는다
   if (G.phase !== 'ready' || G.off !== 'B') return;
+  /* 투수가 아직 마운드로 걸어오는 중이면 자리에 닿은 뒤에 던진다(지시 22).
+     가까우면(12ft) 마운드 위에 세우고 바로, 멀면 잠깐(최대 0.7초) 기다렸다 다시 시도한다. */
+  if (pitcherHomeDist() > 1.2 && !settlePitcher(12)) {
+    G.pitchQueued = (G.pitchQueued || 0) + 1;
+    if (G.pitchQueued <= 8) {
+      setTimeout(() => {
+        if (G.phase === 'ready' && G.off === 'B' && !G.paused) playerPitchAt(px, py);
+        else G.pitchQueued = 0;
+      }, 90);
+      return;
+    }
+  }
+  G.pitchQueued = 0;
+  settlePitcher(1.2);
   if (G.pitchType === 'WALK') { doWalk(); return; }
   const z = zoneFromTap(px, py);
   G.aim = z;
@@ -10945,7 +11179,7 @@ function updateFieldersIdle(dt) {
   if (P && P.active) return;
   const hurry = (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch');
   for (const f of G.fielders) {
-    if (!f || (f.p && f.p.pos === 'C')) continue;
+    if (!f) continue;
     if (f.chase || f.cover) continue;
     const dx = f.hx - f.x, dz = f.hz - f.z;
     const d = Math.hypot(dx, dz);
@@ -10953,7 +11187,12 @@ function updateFieldersIdle(dt) {
       if (f.spd > 0.5) { f.spd = 0; f.pose = (f.p && f.p.pos === 'P') ? 'pitch2' : 'idle'; f.run = 0; }
       continue;
     }
-    const sp = hurry ? 22 : 11;
+    /* 투수는 투구 전에 반드시 마운드로 돌아와 있어야 한다(지시 22).
+       포수도 홈 뒤 자기 자리로 걸어 돌아온다 — 전에는 이 목록에서 빠져 있어
+       한 번 공을 쫓으면 홈에 아무도 없었다(지시 24). */
+    const isP = f.p && f.p.pos === 'P';
+    const isC = f.p && f.p.pos === 'C';
+    const sp = hurry ? (isP ? 34 : isC ? 24 : 22) : (isC ? 14 : 11);
     const step = Math.min(d, sp * dt);
     f.x += dx / d * step;
     f.z += dz / d * step;
@@ -11173,18 +11412,28 @@ function updatePlay(dt) {  if (!P.active) return;
       ball.h = Math.min(ball.h, 6);
     }
 
-    /* 야수 몸·글러브에 닿은 타구는 그 자리에서 막힌다 (지시 16).
-       낮게 날아가는 타구가 야수를 스치고 그대로 외야까지 빠지던 문제 —
+    /* 야수 몸·글러브에 닿은 타구는 그 자리에서 막힌다 (지시 16·21).
+       낮게 날아오는 타구뿐 아니라, 가슴 높이(≤5.2ft)로 야수 몸통을 스치는 타구도
+       그대로 빠져나가 뒤로 구르지 않게 한다.
        타구 종류(안타/땅볼 아웃)는 그대로 두고, 야수가 몸으로 막아 공을 떨어뜨린다. */
     if (!P.errFly && !P.cbunt && !P.crazy && P.type !== 'hr' && P.type !== 'flyout' &&
-        ball.h > 0.18 && ball.h <= 3.0) {
-      const blockF = catcherNear(ball, 2.5, false);
+        ball.h > 0.18 && ball.h <= 5.2 && P.t - (P.blockAt || -9) > 0.22) {
+      const blockF = catcherNear(ball, ball.h <= 3.0 ? 2.5 : 1.7, false);
       if (blockF) {
+        P.blockAt = P.t;
         if (blockF.f !== P.chaser) takeOverChase(blockF.f);
-        P.phase = 'rolling';
-        ball.h = 0.15;
-        ball.vx *= 0.28; ball.vz *= 0.28;
-        if (Math.hypot(ball.vx, ball.vz) < 2) { ball.vx = 0; ball.vz = 0; }
+        if (ball.h <= 3.0) {
+          /* 낮은 타구: 몸 앞에서 막아 발밑에 떨어져 굴러간다 */
+          P.phase = 'rolling';
+          ball.h = 0.15;
+          ball.vx *= 0.28; ball.vz *= 0.28;
+          if (Math.hypot(ball.vx, ball.vz) < 2) { ball.vx = 0; ball.vz = 0; }
+        } else {
+          /* 가슴 높이 타구: 야수 몸에 맞고 힘을 잃으며 앞으로 떨어진다(공이 튀어 오르지 않게) */
+          ball.vx *= 0.30; ball.vz *= 0.30;
+          ball.vy = -Math.abs(ball.vy) * 0.35 - 2.2;
+          if (P.pred) P.pred.land = { x: ball.x + ball.vx * 0.4, z: ball.z + ball.vz * 0.4 };
+        }
         spawnDust(ball.x, ball.z, 5);
         beep('bounce');
       }
@@ -11292,6 +11541,13 @@ function updatePlay(dt) {  if (!P.active) return;
   if (P.phase === 'rolling') {
     /* 굴러가는 공을 계속 추적한다 (0.18초 앞질러 달린다).
        더 가까운 야수가 있으면 뒤늦게라도 그 야수에게 넘긴다. */
+    /* 공에 닿을 만큼 가까운 야수는 쿨다운 없이 매 프레임 확인한다(지시 21).
+       (전에는 1.2초 쿨다운에 걸린 동안 공이 야수 발밑을 그대로 지나갔다) */
+    if (!P.picked) {
+      const curD0 = P.chaser ? Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z) : 1e9;
+      const touch = catcherNear(ball, 2.7, false);
+      if (touch && touch.f !== P.chaser && touch.d + 0.35 < curD0) takeOverChase(touch.f);
+    }
     if (!P.picked && P.t - (P.cmdT || -9) > 1.2) {
       let best = null, bt = 1e9;
       for (const f of G.fielders) {
@@ -11306,10 +11562,7 @@ function updatePlay(dt) {  if (!P.active) return;
       const curD = P.chaser ? Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z) : 1e9;
       /* 공이 야수 발밑을 지나가면 그 야수가 줍는다 — 쫓는 야수가 뒤에서 따라오는 중이어도
          앞에 있는 야수가 잡는다 (공이 내야를 지나 외야까지 빠지던 문제) */
-      const nearG = catcherNear(ball, 2.95, false);
-      if (nearG && nearG.f !== P.chaser && nearG.d + 0.35 < curD) {
-        takeOverChase(nearG.f);
-      } else if (best && best !== P.chaser && (curD > 26 || curD > Math.hypot(best.x - ball.x, best.z - ball.z) + 6) &&
+      if (best && best !== P.chaser && (curD > 26 || curD > Math.hypot(best.x - ball.x, best.z - ball.z) + 6) &&
                  Math.hypot(best.x - ball.x, best.z - ball.z) < 30 && !best.cover) {
         takeOverChase(best);
       }
@@ -12221,7 +12474,7 @@ function frame(ts) {
       /* 세리머니: 야수들이 모여 뛰어오른다 */
       FSCENE.actors = G.fielders.map(f => ({
         p: f.p, x: f.hx, z: f.hz, pose: 'idle', flip: f.hx > 0,
-        glove: f.p.pos !== 'P', chair: f.chair, hide: f.p.pos === 'C'
+        glove: f.p.pos !== 'P', chair: f.chair, hide: false
       }));
       FSCENE.runners = [];
       FSCENE.ball = null;
@@ -12243,7 +12496,7 @@ function titleScene() {
   if (!G.fielders.length) buildFielders();
   FSCENE.actors = G.fielders.map(f => ({
     p: f.p, x: f.hx, z: f.hz, pose: f.p.pos === 'P' ? 'pitch2' : 'idle',
-    glove: f.p.pos !== 'P', flip: f.hx > 0, chair: f.chair, hide: f.p.pos === 'C'
+    glove: f.p.pos !== 'P', flip: f.hx > 0, chair: f.chair, hide: false
   }));
   FSCENE.runners = [{ x: 2.2, z: 1.6, pose: 'bat', bat: true, p: MY_TEAM.players[0], batT: 0, flip: false }];
   FSCENE.ball = null;
@@ -12308,6 +12561,12 @@ function syncBatScene() {
     number: bat.num || String((G.idx[G.off] % 9) + 7)
   };
   BSCENE.pitch = (G.phase === 'pitch' && G.pitch && !(G.steal && G.steal.caught)) ? G.pitch : null;
+  /* 포수(지시 24): 홈 뒤에 앉아 있고, 공이 홈으로 들어오면 미트를 그 쪽으로 내민다 */
+  const catF = G.fielders.find(f => f.p.pos === 'C');
+  BSCENE.catcher = catF ? {
+    p: catF.p, number: catF.p.num,
+    glove: (BSCENE.pitch && BSCENE.pitch.u !== undefined) ? clamp((BSCENE.pitch.u - 0.58) / 0.34, 0, 1) : 0
+  } : null;
   BSCENE.zone = (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch' || (G.timing && G.clock - G.timing.at < 1.5)) && G.view === 'bat';
   BSCENE.aimGrid = (G.off === 'B' && (G.phase === 'ready' || G.phase === 'windup'));
   BSCENE.aim = G.aim;
@@ -12335,7 +12594,10 @@ function sepRunnerPos(x, z) {
 function syncFieldScene() {
   FSCENE.actors = G.fielders.map(f => ({
     p: f.p, x: f.x, z: f.z, pose: f.pose, run: f.run, flip: f.flip,
-    glove: f.glove, chair: f.chair, hide: f.p.pos === 'C' && !(f.chase || f.cover || (f.spd || 0) > 0.6), cover: !!f.cover,
+    /* 포수도 홈 뒤에 그대로 보인다 — 전에는 숨겨서 홈이 비어 있었다(지시 24)
+       서 있을 때는 살짝 낮게 그려 쪼그려 앉은 자세로 읽히게 한다 */
+    glove: f.glove, chair: f.chair, hide: false, cover: !!f.cover,
+    scale: (f.p.pos === 'C' && !(f.chase || f.cover)) ? 0.84 : 1,
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
   FSCENE.runners = P.runners.filter(r => !r.out && !r.done && !r.scored).map(r => {

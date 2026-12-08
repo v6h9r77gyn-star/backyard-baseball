@@ -1360,11 +1360,14 @@
       };
     }
 
-    /* 불펜: 라인업 밖 보유 투수 3명을 목록 맨 위에 추가 */
+    /* 불펜: 라인업 밖 보유 투수 3명을 목록 맨 위에 추가
+       — 단, index.html 이 이미 투수진 전체(선발진+불펜)를 올렸으면(지시 23) 중복해서 붙이지 않는다 */
     var baseBullpen = W.openBullpen;
     W.openBullpen = function () {
+      window.__bullpenStaffListed = false;
       var r = typeof baseBullpen === 'function' ? baseBullpen.apply(this, arguments) : undefined;
       if (!ready) return r;
+      if (window.__bullpenStaffListed) return r;
       var list = el('bpList');
       if (!list || !benchPlayers.length) return r;
       var head = doc.createElement('div');
@@ -1405,7 +1408,9 @@
     var bi = bl.indexOf(who);
     if (bi >= 0) bl[bi] = cur;
     else bl.push(cur);
-    MY_TEAM.staff = { start: [who], bull: bl };
+    /* 나머지 선발진은 유지한다 (전에는 start=[who] 로 밀어 다른 투수가 사라졌다) */
+    var restStart = (MY_TEAM.staff.start || []).filter(function (x) { return x !== who; });
+    MY_TEAM.staff = { start: [who].concat(restStart), bull: bl };
     MY_TEAM.pitcher = who;
     who.pos = 'P';
     cur.pos = 'P';
