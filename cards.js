@@ -1302,9 +1302,8 @@
     renderChoice(pack);
   }
   function renderChoice(pack) {
-    var stage = el('packStage');
-    var res = el('packRes');
-    if (!stage) return;
+    var sh = ensureChoiceSheet();
+    if (!sh) return;
     var grade = pack.choice;
     var pool = POOL[grade].filter(function (c) { return choiceKind === 'all' || c.kind === choiceKind; });
     pool.sort(function (a, b) {
@@ -1312,12 +1311,14 @@
       if (oa !== ob) return oa - ob;              // 없는 선수를 먼저
       return ovrOf(b) - ovrOf(a);
     });
-    var h = '<div class="choice-hd"><b>' + esc(pack.nm) + '</b><span>원하는 선수 1명을 고르세요 · 남은 팩 ' + (state.packsBy[choiceType] | 0) + '개</span></div>' +
-      '<div class="choice-tabs">' +
+    var title = el('choiceTitle'), sub = el('choiceSub'), list = el('choiceList');
+    if (title) title.textContent = pack.nm;
+    if (sub) sub.textContent = '원하는 선수 1명 · 남은 팩 ' + (state.packsBy[choiceType] | 0) + '개';
+    if (!list) return;
+    var h = '<div class="choice-tabs">' +
       [['all', '전체'], ['bat', '타자'], ['pit', '투수']].map(function (x) {
         return '<button type="button" data-k="' + x[0] + '"' + (choiceKind === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>';
-      }).join('') + '</div>' +
-      '<div class="choice-list">';
+      }).join('') + '</div>';
     pool.forEach(function (c) {
       var n = owned(c.id);
       h += '<button type="button" class="choice-row g-' + c.g + '" data-id="' + esc(c.id) + '">' +
@@ -1327,16 +1328,31 @@
         '<u>OVR ' + ovrOf(c) + '</u>' +
         '<s>' + (n ? '보유 ×' + n : '미보유') + '</s></button>';
     });
-    h += '</div>';
-    stage.innerHTML = h;
-    res.className = 'pack-res';
-    res.textContent = pack.nm + ' · ' + gradeNameOf(grade) + ' 선수 ' + POOL[grade].length + '명 중에서 선택';
-    Array.prototype.forEach.call(stage.querySelectorAll('.choice-tabs button'), function (b) {
+    list.innerHTML = h;
+    Array.prototype.forEach.call(list.querySelectorAll('.choice-tabs button'), function (b) {
       b.addEventListener('click', function () { choiceKind = b.getAttribute('data-k'); renderChoice(pack); });
     });
-    Array.prototype.forEach.call(stage.querySelectorAll('.choice-row'), function (b) {
+    Array.prototype.forEach.call(list.querySelectorAll('.choice-row'), function (b) {
       b.addEventListener('click', function () { grantChoice(choiceType, b.getAttribute('data-id')); });
     });
+    sh.classList.add('show');
+  }
+  /* 선택 화면은 뽑기 시트 위에 뜨는 별도 시트로 — 팩 그림 위에 겹치지 않는다 */
+  function ensureChoiceSheet() {
+    var s = el('choiceSheet');
+    if (s) return s;
+    s = document.createElement('div');
+    s.className = 'sheet';
+    s.id = 'choiceSheet';
+    s.setAttribute('role', 'dialog');
+    s.innerHTML = '<div class="sheet-card"><div class="sh-hd"><b id="choiceTitle">선수 선택</b>' +
+      '<span class="sh-sub" id="choiceSub"></span>' +
+      '<button class="sh-x" id="choiceX" type="button" aria-label="닫기">✕</button></div>' +
+      '<div class="choice-list" id="choiceList"></div></div>';
+    document.body.appendChild(s);
+    var x = s.querySelector('#choiceX');
+    if (x) x.addEventListener('click', function () { s.classList.remove('show'); });
+    return s;
   }
   function grantChoice(type, id) {
     var pack = PACKS[type];
@@ -1362,6 +1378,8 @@
         '<div class="st">' + miniStats(c) + ' · 수 <b>' + c.fld + '</b></div>' +
         '</div>';
     }
+    var cs = el('choiceSheet');
+    if (cs) cs.classList.remove('show');
     if (res) {
       res.className = 'pack-res' + (before ? ' dup' : '');
       res.innerHTML = before
