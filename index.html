@@ -1734,7 +1734,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
 .choice-tabs button.on{background:linear-gradient(#fffdf6,#f5dfa6);border-color:#8a6a22;font-weight:700}
 .choice-list{max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding-right:2px}
-.choice-row{display:grid;grid-template-columns:38px minmax(0,1fr) 46px 42px 46px;gap:4px;align-items:center;white-space:nowrap;
+.choice-row{display:grid;grid-template-columns:38px minmax(0,1fr) 58px 42px 46px;gap:4px;align-items:center;white-space:nowrap;
   padding:4px 6px;border-radius:8px;font-family:var(--ui);font-size:9.5px;color:#2a1c06;text-align:left;
   background:rgba(74,52,19,.06);border:1.5px solid rgba(74,52,19,.18)}
 .choice-row i{font-style:normal;font-size:7.5px;font-weight:700;text-align:center;border-radius:5px;padding:1px 0}
@@ -7174,7 +7174,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.3';
+const BUILD = '2026-12-09.4';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -10756,6 +10756,7 @@ function startPlay(hit) {
   P.wallFx = null; P.wallArc = null; P.wallHit = null; P.dustAt = 0;
   P.fenceRebound = false;            // 담장에 맞고 되돌아온 공 — 수비가 승부를 걸 수 있다
   P.rec = null; P.recAt = -1; P.closePlay = false;
+  P.longLogged = false;              // 긴 플레이 [ANOMALY] 는 플레이당 한 번만
   G.replay = null;
   P.holdDone = false; P.holdT = 0; P.cmdT = -9; showThrowPad(false);
   P.holdEnd = false;
@@ -11107,7 +11108,10 @@ function assignDefence(o) {
   if (infield) {
     /* 내야 땅볼: 타구 반대쪽 미들 야수가 2루 **베이스를 밟는다** (베이스에서 5ft 떨어진
        자리에 서 있으면 송구가 와도 포스 아웃이 화면에서 안 잡힌다) */
-    const cover2 = sideRight ? ss : b2;
+    /* 쫓는 야수의 반대편 내야수가 반드시 2루를 밟는다 — 쫓는 야수가 유격수면 2루수,
+       2루수면 유격수가 커버한다. (정중앙 땅볼에서 유격수가 쫓는데 sideRight 때문에 2루수가
+       shift 만 하고 2루가 비어 포스 아웃이 안 되던 문제 · 5차 테스트 N5-1) */
+    const cover2 = (best === ss) ? b2 : (best === b2 ? ss : (sideRight ? ss : b2));
     if (cover2 && cover2 !== best && !cover2.chase) {
       cover2.chase = true; cover2.cover = true; cover2.role = 'cover2';
       cover2.tx = BASES[2].x - (sideRight ? 2.0 : -2.0);
@@ -12334,7 +12338,8 @@ function updatePlay(dt) {  if (!P.active) return;
         P.cutHoldAt = 0;
       }
     }
-    if (P.t > 9) diagAnomaly('longPlay', { type: P.type, adv: adv.length });
+    /* 긴 플레이 신고는 플레이당 한 번만 — 한 플레이에서 1초마다 같은 [ANOMALY] 가 쌓이던 문제 (N5-2) */
+    if (P.t > 9 && !P.longLogged) { P.longLogged = true; diagAnomaly('longPlay', { type: P.type, adv: adv.length }); }
   }
 
   if (P.throw) {
@@ -12809,7 +12814,12 @@ function resolveVerdict() {
     /* 주자가 그 베이스에 가까이 오지도 않은 채(1초 이상 남았거나 앞 베이스를 아직 지나지 않은 경우)
        아웃을 선언하지 않는다. 공은 먼저 왔어도 주자는 아직 그 베이스에 없으므로, 기다렸다가 태그한다. */
     const far = (r.from + 1 !== v.base) || (etaLeft !== null && etaLeft > 0.95);
-    if (!v.forced ? left > 3.2 : far) {
+    /* 비포스(태그 승부)에서 공이 먼저 닿아도, 주자가 아직 그 베이스에 없으면 미리 묶지 않는다.
+       전에는 여기서 tagPending 을 걸어 1루→2루 진루 중 '귀루'를 눌러도 2루에 묶여 아웃됐다 (신고 id 17 · 귀루 불가).
+       이제는 실제 접촉(tagContactOut)과 베이스 도착 판정에만 맡기고, 포스 아웃만 베이스에서 기다린다. */
+    if (!v.forced) {
+      if (left > 3.2) return;                   // 아직 베이스에서 멀다 — 주자를 놓아 두고 지켜본다
+    } else if (far) {
       r.tagPending = { base: v.base, at: P.t, who: (P.throw && P.throw.who) || '' };
       P.closePlay = true;                       // 태그 장면은 리플레이로 다시 보여 준다
       banner('태그 대기', baseName(v.base) + '에서 주자를 기다린다');
@@ -13130,8 +13140,16 @@ function runCommand(cmd) {
   } else if (cmd === 'back') {
     let moved = 0;
     for (const r of list) {
-      if (r.out || r.done || r.isBatter) continue;
+      /* 타자 주자도 1루를 이미 밟았으면(from >= 1) 귀루할 수 있다.
+         (홈으로 되돌아가는 것만 막는다. 전에는 isBatter 를 통째로 건너뛰어 1루→2루 진루 중
+          '귀루'를 눌러도 아무 반응이 없었다 — 신고 id 17) */
+      if (r.out || r.done) continue;
+      if (r.isBatter && r.from < 1) continue;
       r.dir = -1; r.maxU = undefined; r.target = r.from;
+      r.tagging = false; r.tagWait = 0;
+      /* 태그 대기 중이어도 실제 접촉 전이면 즉시 되돌린다 — 2루수가 공을 쥐고 있으면 1루 송구·추격으로 바뀐다 */
+      if (r.tagPending && r.from !== r.tagPending.base) r.tagPending = null;
+      r.legDur = Math.max(0.5, legTime(r.p, r.from, Math.min(4, r.from + 1)) * 0.8);
       moved++;
     }
     banner(one ? (moved ? who + ' 귀루' : who + '는 귀루 불가') : '귀루', moved || !one ? '베이스로 복귀' : '타자 주자는 1루로만');
