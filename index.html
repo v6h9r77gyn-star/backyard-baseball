@@ -7105,6 +7105,12 @@ const DIFFS = [
   }
 ];
 const DIFF_NAMES = ['쉬움', '보통', '어려움', '매우 어려움'];
+const DIFF_HINT = [
+  '옆집 꼬마들이 조금 느슨해진다',
+  '원작 기본 밸런스 그대로',
+  '옆집 꼬마들이 진심이다 · 존과 코너를 노린다',
+  '골드 올스타 · 이기면 브론즈·실버·골드 팩'
+];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
 function defDiff() { return G.off === 'A' ? DIFF() : DIFFS[1]; }
@@ -8818,7 +8824,7 @@ function paintOptBtns() {
   const h = $('#optHint');
   if (h) {
     h.classList.toggle('show', locked);
-    h.textContent = locked ? '어려움 난이도에서는 스윙 스팟·피치 로케이터가 모두 꺼집니다' : '';
+    h.textContent = locked ? (DIFF_NAMES[G.diff | 0] || '어려움') + ' 난이도에서는 스윙 스팟·피치 로케이터가 모두 꺼집니다' : '';
   }
 }
 function paintTimeout() {
@@ -8869,7 +8875,7 @@ function closeTimeout() {
 }
 function setOpt(kind) {
   if (optLocked()) {
-    banner('어려움 난이도', '스윙 스팟·피치 로케이터는 쓸 수 없습니다', 'warn');
+    banner((DIFF_NAMES[G.diff | 0] || '어려움') + ' 난이도', '스윙 스팟·피치 로케이터는 쓸 수 없습니다', 'warn');
     return;
   }
   G.opts[kind] = !G.opts[kind];
@@ -13776,11 +13782,10 @@ function bindUI() {
     beep('catch');
   }));
   $$('#diffSeg .diffbtn').forEach(b => b.addEventListener('click', () => {
-    const d = clamp(parseInt(b.dataset.d, 10) || 0, 0, 2);
+    const d = clamp(parseInt(b.dataset.d, 10) || 0, 0, 3);
     if (d === G.diff) return;
     applyDiff(d, true);
-    banner(['쉬움 난이도', '보통 난이도', '어려움 난이도'][d],
-      d === 0 ? '옆집 꼬마들이 조금 느슨해진다' : d === 2 ? '옆집 꼬마들이 진심이다 · 존과 코너를 노린다' : '원작 기본 밸런스 그대로');
+    banner((DIFF_NAMES[d] || '보통') + ' 난이도', DIFF_HINT[d] || '');
     beep('catch');
   }));
   const pop = $('#batPop');
