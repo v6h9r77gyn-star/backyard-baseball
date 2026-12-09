@@ -422,6 +422,10 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   flex:1 1 auto;min-width:0;width:100%;height:16px;margin:0;padding:0;
   background:transparent;-webkit-appearance:none;appearance:none;
 }
+/* 매우 어려움: 반발력 100% 고정 — 슬라이더를 잠근다 */
+.poprow input[type=range]:disabled{opacity:.32;filter:grayscale(.6)}
+.optduo .duocell.locked{border-style:dashed;border-color:rgba(255,236,170,.42)}
+.optduo .duocell.locked .lb{color:#ffe9a8}
 .poprow input[type=range]::-webkit-slider-runnable-track{
   height:6px;border-radius:3px;border:1px solid rgba(0,0,0,.4);
   background:linear-gradient(90deg,#7f9a63,#ffe066 55%,#ff7a2c);
@@ -2194,11 +2198,12 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <div class="duocell">
           <span class="lb">배트 반발력</span>
           <div class="poprow">
-            <input type="range" id="batPop" min="70" max="140" step="5" value="100" aria-label="배트 반발력">
+            <input type="range" id="batPop" min="70" max="120" step="5" value="100" aria-label="배트 반발력">
             <b id="batPopVal">100%</b>
           </div>
         </div>
       </div>
+      <div class="opthint" id="popHint">매우 어려움은 배트 반발력 100% 고정입니다</div>
       <div class="nightrow" id="errRow">
         <span class="lb">실책</span>
         <button class="nightbtn errbtn on" data-e="1">실책 켜기</button>
@@ -7109,12 +7114,19 @@ const DIFF_HINT = [
   '옆집 꼬마들이 조금 느슨해진다',
   '원작 기본 밸런스 그대로',
   '옆집 꼬마들이 진심이다 · 존과 코너를 노린다',
-  '골드 올스타 · 이기면 브론즈·실버·골드 팩'
+  '골드 올스타 · 이기면 브론즈·실버·골드 팩 · 반발력 100% 고정'
 ];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
 function defDiff() { return G.off === 'A' ? DIFF() : DIFFS[1]; }
-function batPop() { return clamp((G.batPop || 100) / 100, 0.5, 1.6); }
+/* 배트 반발력 — 사용자가 고른 값(70~120%). `매우 어려움`에서는 100%로 고정한다. */
+const BAT_POP = { min: 70, max: 120, def: 100, hardLock: 100 };
+function batPopPct() {
+  if ((G.diff | 0) === 3) return BAT_POP.hardLock;      // 매우 어려움: 100% 고정
+  return clamp(G.batPop || BAT_POP.def, BAT_POP.min, BAT_POP.max);
+}
+/* 타구 초기 속도·비거리에 그대로 곱한다 (양 팀 공통 — CPU 타격도 같이 세진다) */
+function batPop() { return batPopPct() / 100; }
 
 const G = {
   started: false,
@@ -7146,7 +7158,7 @@ const G = {
   errOn: true,          // 원작 Game Options: 실책 On/Off
   night: 0,             // 0 낮, 1 야간 경기(조명)
   diff: 1,              // CPU 난이도: 0 쉬움, 1 보통, 2 어려움, 3 매우 어려움
-  batPop: 100,          // 배트 반발력 (%)
+  batPop: 100,          // 배트 반발력 (%) — 사용자가 고른 값(70~120), 매우 어려움에서는 100 고정
   clock: 0,
   swingAt: undefined,
   viewFade: 0,
@@ -7192,7 +7204,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.5';
+const BUILD = '2026-12-09.6';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -7268,7 +7280,7 @@ function diagState() {
       inning: G.inning, top: !!G.top, outs: G.outs, balls: G.balls, strikes: G.strikes,
       score: G.sc.A + ':' + G.sc.B,
       diff: G.diff, innings: G.innings, park: G.park, night: G.night, errOn: !!G.errOn,
-      batPop: G.batPop, swingType: G.swingType, stance: G.stance, shift: G.shift,
+      batPop: G.batPop, batPopEff: batPopPct(), swingType: G.swingType, stance: G.stance, shift: G.shift,
       opts: { swingSpot: !!G.opts.swingSpot, pitchLoc: !!G.opts.pitchLoc },
       batter: (G.idx && G.idx[G.off] !== undefined && teamOf(G.off).players.length) ? batterOf(G.off).n : '',
       pitcher: G.pitcher ? (G.pitcher.n + '/' + G.pitcher.pos) : '',
@@ -7747,18 +7759,34 @@ function applyDiff(d, save) {
   if (save) { try { localStorage.setItem('byb.diff', String(G.diff)); } catch (e) { } }
   /* 어려움 난이도에서는 스윙 스팟·피치 로케이터가 모두 꺼진다 (원작 HARD) */
   paintTimeout();
+  /* 매우 어려움에서는 배트 반발력을 100%로 잠근다 — 슬라이더는 사용자가 고른 값을 기억해 두었다가 돌아오면 되살린다 */
+  paintBatPop();
   /* 상대 팀도 난이도에 맞는 카드 로스터로 바뀐다 (쉬움 브론즈 / 보통 브론즈+실버 / 어려움 실버+골드) */
   try { if (window.CardGame && window.CardGame.applyOpponent) window.CardGame.applyOpponent(G.diff); } catch (e) { }
   try { if (typeof window.renderOppLine === 'function') window.renderOppLine(); } catch (e) { }
 }
 function applyBatPop(v, save) {
-  const n = isFinite(+v) ? +v : 100;
-  G.batPop = clamp(Math.round(n / 5) * 5, 70, 140);
-  const sl = $('#batPop');
-  if (sl) sl.value = String(G.batPop);
-  const lb = $('#batPopVal');
-  if (lb) lb.textContent = G.batPop + '%';
+  const n = isFinite(+v) ? +v : BAT_POP.def;
+  G.batPop = clamp(Math.round(n / 5) * 5, BAT_POP.min, BAT_POP.max);
   if (save) { try { localStorage.setItem('byb.batPop', String(G.batPop)); } catch (e) { } }
+  paintBatPop();
+}
+/* 슬라이더·눈금 표시 — 매우 어려움이면 100%로 잠기고, 다른 난이도로 돌아오면 고른 값이 다시 나온다 */
+function paintBatPop() {
+  const locked = (G.diff | 0) === 3;
+  const shown = batPopPct();
+  const sl = $('#batPop');
+  if (sl) {
+    sl.value = String(shown);
+    sl.disabled = locked;
+    sl.setAttribute('aria-valuetext', shown + '%' + (locked ? ' · 매우 어려움 고정' : ''));
+  }
+  const lb = $('#batPopVal');
+  if (lb) lb.textContent = shown + '%';
+  const hint = $('#popHint');
+  if (hint) hint.classList.toggle('show', locked);
+  const cell = sl && sl.parentNode && sl.parentNode.parentNode;
+  if (cell && cell.classList) cell.classList.toggle('locked', locked);
 }
 
 /* ---------------- power-ups ----------------
@@ -13794,10 +13822,14 @@ function bindUI() {
   const pop = $('#batPop');
   if (pop) {
     pop.addEventListener('input', () => {
+      if ((G.diff | 0) === 3) return;                 // 매우 어려움: 잠김
       const lb = $('#batPopVal');
-      if (lb) lb.textContent = (parseInt(pop.value, 10) || 100) + '%';
+      if (lb) lb.textContent = (parseInt(pop.value, 10) || BAT_POP.def) + '%';
     });
-    pop.addEventListener('change', () => { applyBatPop(pop.value, true); beep('catch'); });
+    pop.addEventListener('change', () => {
+      if ((G.diff | 0) === 3) { paintBatPop(); return; }   // 매우 어려움: 잠김
+      applyBatPop(pop.value, true); beep('catch');
+    });
   }
   $$('#throwPad button').forEach(b => {
     b.addEventListener('click', () => {
