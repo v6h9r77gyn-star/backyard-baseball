@@ -14482,16 +14482,49 @@ window.__test = {
      로그인하지 않은 플레이어도 접속 현황·활동·경기 기록이 관리자 패널에 보이도록
      브라우저마다 고유 게스트 id(byb.guest_id)로 heartbeat 를 보낸다.
      로그인하면 여기서는 아무것도 보내지 않고 회원(player_saves) 저장만 돈다. */
+  /* 진행 중인 경기 스냅샷 — 끝까지 마치지 않고 나가도 관리자 패널에 남긴다 */
+  function liveGame() {
+    try {
+      if (typeof G === 'undefined' || !G || !G.started) return null;
+      var st0 = G.gameStartAt || 0;
+      return {
+        on: G.over ? 0 : 1,
+        inn: G.inning || 1, top: G.top ? 1 : 0,
+        sc: [G.sc ? (G.sc.A | 0) : 0, G.sc ? (G.sc.B | 0) : 0],
+        outs: G.outs | 0, b: G.balls | 0, s: G.strikes | 0,
+        hs: [G.hs ? (G.hs.A | 0) : 0, G.hs ? (G.hs.B | 0) : 0],
+        hr: G.hr | 0, diff: G.diff | 0, innings: G.innings | 0,
+        startedAt: st0 ? new Date(st0).toISOString() : '',
+        sec: st0 ? Math.max(0, Math.round((Date.now() - st0) / 1000)) : 0
+      };
+    } catch (e) { return null; }
+  }
+  /* 최근 플레이 로그 (블랙박스 링 버퍼의 마지막 줄들) — 미완료 경기도 흔적이 남는다 */
+  function recentLog(n) {
+    try {
+      if (typeof DIAG === 'undefined' || !DIAG || !Array.isArray(DIAG.ev)) return [];
+      return DIAG.ev.slice(-(n || 12)).map(function (e) {
+        if (!e || typeof e !== 'object') return null;
+        var o = {};
+        Object.keys(e).slice(0, 8).forEach(function (k) { o[k] = e[k]; });
+        return o;
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  }
+  var guestSessAt = '';
   function guestPayload() {
     var g = readGuest();
     var a = currentActivity();
+    if (!guestSessAt) guestSessAt = new Date().toISOString();
     return {
       activity: { s: a[0], d: a[1], at: new Date().toISOString() },
       stats: {
         g: g.g, w: g.w, l: g.l, t: g.t, hr: g.hr, runs: g.runs, ra: g.ra,
         hits: g.hits, ks: g.ks, errs: g.errs, psec: g.psec, inn: g.inn,
         best: +(lsGet('byb.best') || 0),
-        byDiff: g.byDiff, recent: (g.recent || []).slice(0, 10), sessions: (g.sessions || []).slice(0, 20)
+        byDiff: g.byDiff, recent: (g.recent || []).slice(0, 10), sessions: (g.sessions || []).slice(0, 20),
+        live: liveGame(), log: recentLog(12),
+        sessAt: guestSessAt, lastAt: new Date().toISOString()
       }
     };
   }
@@ -15145,6 +15178,26 @@ window.__test = {
       html += '<div class="ps-sec">현재 활동</div><div class="sess-row"><b>' + esc(activityLabel(row.activity)) + '</b>' +
         '<em>' + (row.updated ? '최근 접속 ' + fmtDT(row.updated) : '접속 기록 없음') + '</em>' +
         '<u>로그인하지 않은 플레이어 · 이 브라우저에 남은 기록을 서버로 보내는 중</u></div>';
+      /* 진행 중(미완료) 경기도 그대로 보인다 — 끝까지 안 해도 흔적이 남는다 */
+      var lv = row.live;
+      html += '<div class="ps-sec">진행 중 경기</div>';
+      if (lv && lv.on) {
+        html += '<div class="sess-row"><b>경기 중 · ' + (lv.inn || 1) + '회 ' + (lv.top ? '초' : '말') + ' · ' + lv.sc[0] + ':' + lv.sc[1] + '</b>' +
+          '<em>' + (lv.startedAt ? fmtDT(lv.startedAt) + ' 시작 · ' + Math.round((+lv.sec || 0) / 60) + '분 경과' : '') + '</em>' +
+          '<u>' + (+lv.innings || 3) + '이닝 · ' + (['쉬움', '보통', '어려움'][lv.diff | 0] || '보통') +
+          ' · 아웃 ' + (lv.outs | 0) + ' · B' + (lv.b | 0) + ' S' + (lv.s | 0) + ' · 안타 ' + lv.hs[0] + ' · 홈런 ' + (lv.hr | 0) + '</u></div>';
+      } else if (row.sessAt) {
+        html += '<div class="rv-empty">지금 진행 중인 경기는 없어요 · 접속 ' + fmtDT(row.sessAt) + ' 부터</div>';
+      } else {
+        html += '<div class="rv-empty">지금 진행 중인 경기는 없어요.</div>';
+      }
+      if (row.log && row.log.length) {
+        html += '<div class="ps-sec">최근 플레이 로그 (' + row.log.length + '건)</div>';
+        row.log.slice(0, 10).forEach(function (e) {
+          var line = guestLogLine(e);
+          if (line) html += '<div class="sess-row"><b>' + esc(String(e.k || '')) + '</b><em>' + esc(line) + '</em><u></u></div>';
+        });
+      }
     }
     if (!r) {
       html += row.guest
@@ -15201,7 +15254,8 @@ window.__test = {
       sessions: Array.isArray(s.sessions) ? s.sessions : [],
       master: { g: 0, w: 0, l: 0, rating: 1000 },
       updated: g && g.at ? new Date(g.at).toISOString() : '',
-      activity: (g && g.a) || null, gid: (g && g.id) || ''
+      activity: (g && g.a) || null, gid: (g && g.id) || '',
+      live: s.live || null, log: Array.isArray(s.log) ? s.log : [], sessAt: s.sessAt || ''
     });
   }
 
@@ -15464,12 +15518,31 @@ window.__test = {
   function guestRecLine(s) {
     s = s || {};
     var g = +(s.g || 0);
-    if (!g) return '';
-    var t = g + '경기 ' + (+(s.w || 0)) + '승';
-    if (+(s.l || 0)) t += ' ' + (+s.l) + '패';
-    if (+(s.t || 0)) t += ' ' + (+s.t) + '무';
-    if (+(s.inn || 0)) t += ' · ' + (+s.inn) + '이닝';
-    return t;
+    var out = [];
+    if (g) {
+      var t = g + '경기 ' + (+(s.w || 0)) + '승';
+      if (+(s.l || 0)) t += ' ' + (+s.l) + '패';
+      if (+(s.t || 0)) t += ' ' + (+s.t) + '무';
+      if (+(s.inn || 0)) t += ' · ' + (+s.inn) + '이닝';
+      out.push(t);
+    }
+    var lv = s.live;
+    if (lv && lv.on) out.push('진행 ' + (lv.inn || 1) + '회 ' + (lv.top ? '초' : '말') + ' ' + lv.sc[0] + ':' + lv.sc[1]);
+    return out.join(' · ');
+  }
+  /* 게스트 상세 — 진행 중 경기·최근 플레이 로그 */
+  function guestLogLine(e) {
+    if (!e || typeof e !== 'object') return '';
+    var bits = [];
+    Object.keys(e).forEach(function (k) {
+      if (k === 't') return;
+      var v = e[k];
+      if (v === null || v === undefined || v === '') return;
+      if (typeof v === 'object') return;
+      bits.push(k + ' ' + String(v));
+    });
+    var t = (+e.t || 0);
+    return (t ? t.toFixed(1) + 's · ' : '') + bits.slice(0, 5).join(' · ');
   }
   async function renderAdminLive() {
     if (!st.admin || !ui.adminBody) return;
