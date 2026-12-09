@@ -11035,13 +11035,30 @@ function tagChaseSet() {
   const h = P.holder;
   if (!h || !h.p) return;
   const idle = () => {
-    if (h.role === 'tagchase') { h.role = ''; h.chase = false; h.tx = h.x; h.tz = h.z; }
+    if (h.role === 'tagchase' || h.role === 'force') { h.role = ''; h.chase = false; h.tx = h.x; h.tz = h.z; }
   };
   if (P.throw || P.holdDone || (P.phase !== 'caught' && P.phase !== 'thrown')) { idle(); return; }
+  /* ① 포스 아웃이 살아 있는 주자: 태그 추격 대신 베이스로 — 가까우면 직접 밟는다 (지시) */
+  for (const r of P.runners) {
+    if (r.out || r.scored || r.done || r.dir < 0) continue;
+    const base = r.target;
+    if (base < 1 || base > 4) continue;
+    if (!isForcedAt(r, base)) continue;
+    const bt = baseTarget(base);
+    const d = Math.hypot(h.x - bt.x, h.z - bt.z);
+    if (d <= 12) {
+      h.chase = true; h.role = 'force';
+      h.tx = bt.x; h.tz = bt.z;
+      h.moveAt = Math.min(h.moveAt || P.t, P.t + 0.02);
+      return;
+    }
+  }
+  /* ② 포스가 아닌 루 밖 주자만 태그 추격 (베이스 도착 여부와 무관) */
   let tgt = null, bd = 1e9;
   for (const r of P.runners) {
     if (r.out || r.scored || r.done) continue;
     if (runnerSafeOnBase(r)) continue;
+    if (isForcedAt(r, r.target)) continue;               // 포스 주자는 송구·직접 밟기로 처리
     const rp = runnerPos(r);
     const d = Math.hypot(h.x - rp.x, h.z - rp.z);
     if (d < bd) { bd = d; tgt = rp; }
