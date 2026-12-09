@@ -722,7 +722,9 @@
       var n = state.packsBy[t] | 0;
       if (n > 0) parts.push(PACKS[t].tag + ' ' + n);
     });
-    return parts.length ? parts.join(' · ') : '없음';
+    if (!parts.length) return '없음';
+    /* 종류가 6가지라 머리말을 다 쓰면 제목이 밀려 줄바꿔 된다 — 앞 3개만 */
+    return parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' 외 ' + (parts.length - 3) : '');
   }
   function updateCounters() {
     var c = el('collCnt'); if (c) c.textContent = ownedCount();
