@@ -14810,6 +14810,8 @@ window.__test = {
       try { if (row.lineup && row.lineup.weeklyMission && window.BYBWeekly) window.BYBWeekly.merge(row.lineup.weeklyMission); } catch (e) { }
       if (window.CardGame && window.CardGame.setSignedIn) window.CardGame.setSignedIn(true, st.admin);
       if (hasCards) window.CardGame.applyCloud(row.lineup);
+      /* 포인트·재훈련권·훈련 배분: lineup.cards 에 없으면 stats 쪽에서 되살린다 */
+      try { if (window.CardGame && window.CardGame.applyPoints) window.CardGame.applyPoints(sv); } catch (e) { }
       if (hasGames) {
         mergeStats(sv);
         applyLineup(row.lineup);

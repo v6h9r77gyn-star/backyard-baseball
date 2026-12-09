@@ -1930,8 +1930,36 @@
   function cloudLineup() {
     return {
       cardLineup: lineupPayload(),
-      cards: { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, lastCheckin: state.lastCheckin || '', v: 4 }
+      cards: {
+        ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy,
+        lastCheckin: state.lastCheckin || '',
+        points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
+        v: 5
+      }
     };
+  }
+  /* stats 쪽에만 남은 포인트·훈련값도 복원한다(다른 기기에서 들어온 경우 대비) */
+  function applyPoints(sv) {
+    if (!sv || typeof sv !== 'object') return false;
+    var changed = false;
+    var pv = Math.max(0, Math.round(+sv.points || 0));
+    if (pv > pointsOf()) { state.points = pv; changed = true; }
+    var rv = Math.max(0, Math.round(+sv.retrain || 0));
+    if (rv > retrainOf()) { state.retrain = rv; changed = true; }
+    var tv = sanitizeTrain(sv.train);
+    Object.keys(tv).forEach(function (k) {
+      var cur = state.train && state.train[k];
+      if (!cur || (cur.lv | 0) < (tv[k].lv | 0)) {
+        if (!state.train) state.train = {};
+        state.train[k] = tv[k]; changed = true;
+      }
+    });
+    if (sv.rtPaid !== undefined && sv.rtPaid !== null) {
+      var paid = Math.max(0, Math.round(+sv.rtPaid || 0));
+      if (state.rtPaid === null || state.rtPaid === undefined || paid > state.rtPaid) { state.rtPaid = paid; changed = true; }
+    }
+    if (changed) { saveLocal(); refreshTeam(); updateCounters(); }
+    return changed;
   }
   function cloudStats() { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; }
   /* 계정 복원 — 서버 기록이 정본이다.
@@ -2143,6 +2171,7 @@
     },
     signedIn: function () { return !!state.signedIn; },
     cloudLineup: cloudLineup,
+    applyPoints: applyPoints,
     simulateVs: simulateVs,
     deckOf: deckOf,
     cardName: function (id) { var c = byId(id); return c ? c.short : ''; },
