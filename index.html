@@ -9637,9 +9637,10 @@ function startCatcherThrow() {
       plan[e.id] = Math.random() >= pt;
     }
   }
-  /* 화면: 판정에 맞춰 공이 주자보다 먼저/나중에 도착하게 송구 시간을 맞춘다 */
+  /* 화면: 판정에 맞춰 공이 주자보다 먼저/나중에 도착하게 송구 시간을 맞춘다.
+     홈 스틸은 포수가 홈에 서서 받는 짧은 송구라 시간을 늘리지 않는다. */
   let dur = baseDur + (wild ? 0.45 : 0);
-  if (!pitchWild && !wild) {
+  if (!pitchWild && !wild && lead.to < 4) {
     const gap = rnd(0.06, 0.20);
     const want = plan[lead.id]
       ? (eta - STEAL_TAG - gap) - startAt      // 아웃: 태그가 먼저
