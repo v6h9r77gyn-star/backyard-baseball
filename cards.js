@@ -254,7 +254,9 @@
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
   var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
-    points: 0, retrain: 0, rtPaid: null, train: {} };
+    points: 0, retrain: 0, rtPaid: null, train: {},
+    /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
+    masterPtsDay: '', masterPtsToday: 0 };
 
   /* ---------- 카드팩 3종 ----------
      브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
@@ -478,6 +480,10 @@
     state.retrain = Math.max(0, Math.round(+raw.retrain || 0));
     state.rtPaid = (raw.rtPaid === undefined || raw.rtPaid === null) ? null : Math.max(0, Math.round(+raw.rtPaid || 0));
     state.train = sanitizeTrain(raw.train);
+    /* 랭킹 마스터 일일 포인트 — 저장된 날짜가 오늘이 아니면 0부터 */
+    state.masterPtsDay = String(raw.masterPtsDay || '').slice(0, 10);
+    state.masterPtsToday = Math.max(0, Math.round(+raw.masterPtsToday || 0));
+    if (state.masterPtsDay !== todayKST()) { state.masterPtsDay = todayKST(); state.masterPtsToday = 0; }
     syncPacks();
     if (raw.packSel && PACKS[raw.packSel]) state.packSel = raw.packSel;
     var lu = sanitizeLineup(raw.lineup);
@@ -503,7 +509,9 @@
   var TRAIN_MAX = 15;
   var TRAIN_UNIT = 3;
   var PT_WIN = 400;
-  var PT_DIFF = 200;
+  var PT_DIFF = 200;          // 일반 경기: 점수 차 1점당 200P
+  var PT_MASTER_DIFF = 10;    // 랭킹 마스터: 점수 차 1점당 10P (400 + 점수 차×10)
+  var MASTER_DAY_CAP = 1000;  // 랭킹 마스터 포인트 하루(KST) 한도
 
   function trainPool(c) { return (c && c.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
   function statNm(k) { return ({ pow: '파워', acc: '정확', spd: '주루', velo: '구속', stuff: '구위', brk: '변화' })[k] || k; }
@@ -566,12 +574,32 @@
     return v;
   }
   /* 경기 종료 — 로그인 회원만 포인트·재훈련권이 쌓인다 */
-  function awardMatch(win, diff) {
-    var res = { ok: false, points: 0, tickets: 0, total: pointsOf(), retrain: retrainOf() };
+  function awardMatch(win, diff, opts) {
+    var master = !!(opts && opts.master);
+    var res = { ok: false, points: 0, raw: 0, tickets: 0, total: pointsOf(), retrain: retrainOf(), master: master };
     if (!state.signedIn) return res;
     res.ok = true;
     if (win) {
-      res.points = addPoints(PT_WIN + Math.abs(Math.round(+diff || 0)) * PT_DIFF);
+      var raw = PT_WIN + Math.abs(Math.round(+diff || 0)) * (master ? PT_MASTER_DIFF : PT_DIFF);
+      res.raw = raw;
+      if (master) {
+        /* 하루(KST) 1,000P 한도 — 이미 지급된 포인트는 건드리지 않고, 넘는 만큼만 지급하지 않는다 */
+        var today = todayKST();
+        if (state.masterPtsDay !== today) { state.masterPtsDay = today; state.masterPtsToday = 0; }
+        var used = Math.max(0, Math.round(+state.masterPtsToday || 0));
+        var left = Math.max(0, MASTER_DAY_CAP - used);
+        var give = Math.min(raw, left);
+        state.masterPtsToday = used + give;
+        res.points = addPoints(give);
+        res.capped = raw > give;
+        res.masterToday = state.masterPtsToday;
+        res.masterLeft = Math.max(0, MASTER_DAY_CAP - state.masterPtsToday);
+        res.masterCap = MASTER_DAY_CAP;
+        res.masterDay = state.masterPtsDay;
+        saveLocal();
+      } else {
+        res.points = addPoints(raw);
+      }
       var wins = totalWins();
       var ms = Math.floor(wins / 5);
       if (state.rtPaid === undefined || state.rtPaid === null) state.rtPaid = ms;
@@ -584,6 +612,13 @@
     res.total = pointsOf(); res.retrain = retrainOf();
     res.toNext = 5 - (totalWins() % 5);
     return res;
+  }
+  /* 오늘(KST) 랭킹 마스터 포인트 현황 */
+  function masterPoints() {
+    var today = todayKST();
+    if (state.masterPtsDay !== today) return { day: today, today: 0, cap: MASTER_DAY_CAP, left: MASTER_DAY_CAP };
+    var used = Math.max(0, Math.round(+state.masterPtsToday || 0));
+    return { day: today, today: Math.min(MASTER_DAY_CAP, used), cap: MASTER_DAY_CAP, left: Math.max(0, MASTER_DAY_CAP - used) };
   }
   function train(id) {
     var c = byId(id);
@@ -886,6 +921,7 @@
     state.lineup = autoLineup();
     state.signedIn = false; state.admin = false;
     state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {};
+    state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
     saveLocal(); refreshTeam(); updateCounters();
     if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
@@ -1934,6 +1970,7 @@
         ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy,
         lastCheckin: state.lastCheckin || '',
         points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
+        masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
         v: 5
       }
     };
@@ -1958,8 +1995,21 @@
       var paid = Math.max(0, Math.round(+sv.rtPaid || 0));
       if (state.rtPaid === null || state.rtPaid === undefined || paid > state.rtPaid) { state.rtPaid = paid; changed = true; }
     }
+    if (mergeMasterPts(sv.masterPtsDay, sv.masterPtsToday)) changed = true;
     if (changed) { saveLocal(); refreshTeam(); updateCounters(); }
     return changed;
+  }
+  /* 랭킹 마스터 일일 포인트 합치기 — 더 최근 날짜가 정본, 같은 날이면 지급액이 큰 쪽 */
+  function mergeMasterPts(day, today) {
+    var d = String(day || '').slice(0, 10);
+    var v = Math.max(0, Math.round(+today || 0));
+    var cur = String(state.masterPtsDay || '');
+    var cv = Math.max(0, Math.round(+state.masterPtsToday || 0));
+    var now = todayKST();
+    if (!d || d > now) return false;
+    if (cur !== now) { state.masterPtsDay = now; state.masterPtsToday = (d === now ? v : 0); return true; }
+    if (d === cur && v > cv) { state.masterPtsToday = v; return true; }
+    return false;
   }
   function cloudStats() { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; }
   /* 계정 복원 — 서버 기록이 정본이다.
@@ -1997,6 +2047,7 @@
     state.retrain = Math.max(retrainOf(), Math.max(0, Math.round(+c.retrain || 0)));
     var paid = (c.rtPaid === undefined || c.rtPaid === null) ? null : Math.max(0, Math.round(+c.rtPaid || 0));
     if (paid !== null) state.rtPaid = Math.max(state.rtPaid === null || state.rtPaid === undefined ? 0 : state.rtPaid, paid);
+    mergeMasterPts(c.masterPtsDay, c.masterPtsToday);
     var ct = sanitizeTrain(c.train);
     Object.keys(ct).forEach(function (k) {
       var cur = state.train && state.train[k];
@@ -2104,6 +2155,7 @@
     addPoints: addPoints,
     addRetrain: addRetrain,
     awardMatch: awardMatch,
+    masterPoints: masterPoints,
     train: train,
     retrainCard: retrain,
     trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: TRAIN_MAX }; },

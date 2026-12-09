@@ -406,9 +406,12 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .diffseg{display:flex;gap:3px;min-width:0}
 .diffbtn{
   flex:1 1 0;min-width:0;height:19px;padding:0 1px;border-radius:10px;
-  font-family:var(--ui);font-size:8.5px;line-height:1;white-space:nowrap;
+  font-family:var(--ui);font-size:8.5px;line-height:1;white-space:nowrap;letter-spacing:-.02em;
   background:rgba(12,34,14,.6);border:1.3px solid rgba(255,255,255,.2);color:#dfeccb;
+  overflow:hidden;text-overflow:clip;
 }
+.diffbtn.wide{font-size:7.6px;flex-grow:1.35;letter-spacing:-.04em}
+@media (max-width:410px){ .diffbtn{font-size:7.8px} .diffbtn.wide{font-size:6.9px} }
 .diffbtn.on{
   background:linear-gradient(#fff1a8,#ffd23f);border-color:#8a5a00;color:#3f2400;
   box-shadow:0 0 0 2px rgba(255,210,63,.28)
@@ -1323,6 +1326,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ms-in em{font-style:normal;color:#5a3c0e;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ms-note{margin-top:5px;font-family:var(--ui);font-size:9px;line-height:1.5;color:#4a3413;text-align:center}
 .ms-note b{color:#2a1c06}
+.ms-note.ms-pts{margin-top:7px;padding-top:6px;border-top:1px dashed rgba(74,52,19,.28);font-size:9.5px;color:#3d2a0c}
+.ms-note.ms-pts b{font-size:11px}
 .rank-row{
   display:grid;grid-template-columns:18px minmax(0,1fr) 30px 24px 22px 36px 30px;gap:2px;align-items:center;
   padding:6px 5px;border-radius:7px;font-size:10.5px;color:#2a1c06;white-space:nowrap;
@@ -2183,6 +2188,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
             <button class="diffbtn" data-d="0">쉬움</button>
             <button class="diffbtn on" data-d="1">보통</button>
             <button class="diffbtn" data-d="2">어려움</button>
+            <button class="diffbtn wide" data-d="3">매우 어려움</button>
           </div>
         </div>
         <div class="duocell">
@@ -2335,7 +2341,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%)<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
     </div>
   </div>
 
@@ -7091,9 +7097,15 @@ const DIFFS = [
     batMul: 1.05, batQ: 0.025, timing: -0.02, chase: -0.035, pow: 1.04, ang: 0.8,
     vel: 1.0, cmd: 0.86, zoneP: -0.10, center: 0, breakB: 0.16,
     fldSpd: 1.14, react: -0.075, arm: 1.08, over: 0.70, tw: 0.90
+  },
+  { /* 매우 어려움 — 골드 올스타. 규칙은 그대로 두고 CPU의 판단·구위·수비만 끝까지 올린다 */
+    batMul: 1.10, batQ: 0.055, timing: -0.035, chase: -0.055, pow: 1.09, ang: 1.5,
+    vel: 1.7, cmd: 0.74, zoneP: -0.18, center: -0.06, breakB: 0.30,
+    fldSpd: 1.22, react: -0.095, arm: 1.14, over: 0.46, tw: 0.80
   }
 ];
-function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 2)]; }
+const DIFF_NAMES = ['쉬움', '보통', '어려움', '매우 어려움'];
+function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
 function defDiff() { return G.off === 'A' ? DIFF() : DIFFS[1]; }
 function batPop() { return clamp((G.batPop || 100) / 100, 0.5, 1.6); }
@@ -7174,7 +7186,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.4';
+const BUILD = '2026-12-09.5';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -7723,7 +7735,7 @@ function applyErr(on, save) {
 
 /* ---------------- Game Options: CPU 난이도 · 배트 반발력 ---------------- */
 function applyDiff(d, save) {
-  G.diff = clamp(d | 0, 0, 2);
+  G.diff = clamp(d | 0, 0, 3);
   $$('#diffSeg .diffbtn').forEach(b => b.classList.toggle('on', (parseInt(b.dataset.d, 10) || 0) === G.diff));
   if (save) { try { localStorage.setItem('byb.diff', String(G.diff)); } catch (e) { } }
   /* 어려움 난이도에서는 스윙 스팟·피치 로케이터가 모두 꺼진다 (원작 HARD) */
@@ -8793,7 +8805,7 @@ function paintJug(pct) {
 }
 
 /* ---------------- TIME OUT (원작 스페이스바 옵션) ---------------- */
-function optLocked() { return G.diff === 2; }          // 어려움에서는 두 옵션이 모두 꺼진다
+function optLocked() { return G.diff >= 2; }          // 어려움·매우 어려움에서는 두 옵션이 모두 꺼진다
 /* 같은 값이 타이틀 Game Setup과 TIME OUT 패널 두 곳에 나오므로 한 함수로 그린다 */
 function paintOptBtns() {
   const locked = optLocked();
@@ -9317,8 +9329,8 @@ function releasePitch(x1, h1, type, spec) {
       G.pitch.cpuSwingAt = clamp(G.pitch.dur + base + rnd(-tj, tj), 0.26, G.pitch.dur + 0.20);
     }
   }
-  /* 투구 전에 걸어 둔 도루: 이 순간 주자가 출발한다 */
-  if (G.off === 'A' && G.stealPlans.length && !G.steal) beginSteal();
+  /* 투구 전에 걸어 둔 도루: 이 순간 주자가 출발한다 (공격·수비 양쪽) */
+  if (G.stealPlans.length && !G.steal) beginSteal(true);
   updateHud();
 }
 
@@ -9376,6 +9388,8 @@ function playerPitchAt(px, py) {
     G.pspec.A.splice(G.pspec.A.indexOf(spec), 1);
     G.armSpec = null;
   }
+  /* 수비 중: 투구 직전에 CPU 주자가 도루를 걸었는지 판단한다 */
+  maybeCpuSteal();
   releasePitch(x1, h1, type, spec);
   if (spec) banner('특수구!', SPECIALS[spec].nm + ' · ' + SPECIALS[spec].tag, 'warn');
   updateHud();
@@ -9480,8 +9494,28 @@ function toggleDoubleSteal() {
 }
 /* 원작도 "No leading off"라 리드는 없다. 대신 도루 출발이 빠른 대신
    90ft를 legTime의 0.86~0.90배로 끊는다 (스피드가 높을수록 더 빠르다). */
-function beginSteal() {
-  if (G.steal || !G.stealPlans.length || !canStealNow()) return;
+/* 수비 시(CPU 공격) CPU 주자의 도루 시도 — 투구 직전에 확률로 걸어 둔다.
+   리드는 원작처럼 없고(No leading off), 주자가 투구와 함께 출발한다. */
+function maybeCpuSteal() {
+  if (G.off !== 'B' || G.over || G.ending || G.paused || P.active) return false;
+  if (G.phase !== 'ready' || G.steal || (G.stealPlans && G.stealPlans.length)) return false;
+  if (!G.runners.length) return false;
+  const cands = G.runners.filter(r => r.base >= 1 && r.base <= 2 && !stealTargetOccupied(r.base + 1, r));
+  if (!cands.length) return false;
+  const r = cands[Math.floor(Math.random() * cands.length)];
+  const spd = r.p.spd || 3;
+  let p = 0.030 + Math.max(0, spd - 2.6) * 0.035;        // spd 3 ≈ 4.4% · spd 5 ≈ 11%
+  if (r.base === 2) p *= 0.45;                           // 2루→3루는 더 어렵다
+  if (G.outs >= 2) p *= 0.6;
+  if (G.diff >= 3) p *= 1.7;                             // 매우 어려움: 주루 판단도 최상
+  else if (G.diff === 2) p *= 1.25;
+  if (Math.random() >= p) return false;
+  G.stealPlans.push({ id: r.id, to: r.base + 1 });
+  return true;
+}
+function beginSteal(force) {
+  if (G.steal || !G.stealPlans.length) return;
+  if (!force && !canStealNow()) return;
   const pl = (G.phase === 'pitch' && G.pitch) ? Math.max(0.08, G.pitch.dur - G.pitch.t) : 0.78;
   /* 점프 타이밍: 투구 전에 예약하면 준비된 점프, 투구 중에 빨리 누르면 빠른 점프,
      늦게 누르면 점프가 무거워진다 (원작의 Steal! 타이밍 감각) */
@@ -9514,8 +9548,10 @@ function beginSteal() {
   const names = S.entries.map(e => e.r.p.n + ' ' + baseName(e.to) + (e.to >= 4 ? '으로' : '로')).join(' · ');
   banner('도루!', names + ' · ' + jumpGrade);
   beep('cheer');
-  crowdCheer('cheer', 1.3);
-  say('써니', '주자가 달립니다! ' + names + '!');
+  crowdCheer(G.off === 'A' ? 'cheer' : 'sigh', 1.3);
+  say(G.off === 'A' ? '써니' : '구치', G.off === 'A'
+    ? '주자가 달립니다! ' + names + '!'
+    : '상대 주자가 달립니다! ' + names + ' · 포수가 잡아야 합니다.');
   paintAux();
 }
 function updateSteal(dt) {
@@ -9542,30 +9578,81 @@ function updateSteal(dt) {
   if (S.throw && !S.verdict && !S.contact && S.t >= S.verdictAt) resolveStealVerdict();
 }
 /* 포수가 공을 잡으면 곧바로 2루/3루/홈으로 송구한다.
-   팝 타임(포구→릴리스) + 송구 비행 시간이 주자 도달 시간보다 빠르면 아웃. */
+   승부는 세 시간이 만든다.
+     ① 투수 딜리버리(pitch.dur) ─ 포수가 공을 받는 시각
+     ② 포수 어깨(fld · 훈련 반영) ─ 팝 타임 + 송구 비행
+     ③ 주자 주루(spd) · 점프 등급 ─ 도달 시각
+   시간 차를 그대로 컷으로 쓰면 spd 3 이하는 100% 아웃, spd 5 는 100% 세이프로
+   갈렸다. 그래서 시간 차(m)를 확률로 옮겨(0.66 + 0.24×m) 승부가 실제로 갈리게 하고,
+   화면의 송구는 그 판정에 맞춰 도착 시각을 조금 늘리거나 줄여 아슬아슬한 승부로 보여 준다. */
+const STEAL_TAG = 0.14;                 // 포구 뒤 태그까지 걸리는 시간
+const STEAL_WIN = 0.24;                 // 1초 차이가 성공률을 몇 %p 옮기는가
+const STEAL_BASE_P = 0.66;              // 기준(평균 주자 · 평균 포수) 성공률
+function stealFldOf(cf) {
+  const fld = (cf && cf.p ? cf.p.fld : 3) || 3;
+  return { fld: fld, fm: clamp((fld - 1.9) / 3.1, 0, 1) };    // 카드 40~99 눈금 → 0~1
+}
 function startCatcherThrow() {
   const S = G.steal; if (!S) return;
   const cf = G.fielders.find(f => f.p.pos === 'C');
-  const fld = (cf && cf.p ? cf.p.fld : 3) || 3;
+  const fldf = stealFldOf(cf);
+  const fld = fldf.fld, fm = fldf.fm;
   const lead = S.entries.slice().sort((a, b) => b.to - a.to)[0];
   if (!lead) return;
-  const pop0 = 0.50 + (5 - fld) * 0.035 + rnd(-0.06, 0.07);   // fld5 0.44~0.57초, fld3 0.51~0.64초
-  const pop = pop0 + (lead.to >= 4 && Math.random() < 0.40 ? 1.15 : 0);   // 홈 스틸은 투수가 방심해야 산다
-  const armSpd = 86 + fld * 4.5;                                 // 포수 송구 속도 ft/s (fld3 ≈ 100 → 2루까지 1.3초)
+  /* 팝 타임: 약한 포수 0.86초 → 최고 포수 0.64초 (아이들 리그 실제 범위) */
+  const pop = Math.max(0.42, 0.86 - 0.22 * fm + rnd(-0.05, 0.08))
+    + (lead.to >= 4 && Math.random() < 0.40 ? 1.15 : 0);      // 홈 스틸은 투수가 방심해야 산다
+  /* 송구 속도: 70~94 ft/s (2루 127ft → 1.35~1.82초) */
+  const armSpd = 70 + 24 * fm;
   const tgt = lead.to >= 4 ? { x: 0, z: 0.5 } : BASES[lead.to];
   const dist = Math.hypot(tgt.x, tgt.z);
-  const wildP = clamp(0.10 - fld * 0.012, 0.02, 0.09);
-  const wild = Math.random() < wildP + (G.pitch && G.pitch.wild ? 0.30 : 0);
-  const delay = G.pitch && G.pitch.wild ? 0.24 : 0;             // 폭투면 포수가 공을 쫓는다
-  const dur = lead.to >= 4 ? 0.24 : dist / armSpd + 0.08 + (lead.to === 3 ? 0.16 : 0);   // 3루 송구는 타자·주자를 피해 던진다
+  const baseDur = lead.to >= 4 ? 0.24 : dist / armSpd + 0.10 + (lead.to === 3 ? 0.18 : 0);   // 3루 송구는 타자·주자를 피해 던진다
+  const wildP = clamp(0.055 - fm * 0.03, 0.015, 0.06);
+  const pitchWild = !!(G.pitch && G.pitch.wild);
+  const wild = Math.random() < wildP + (pitchWild ? 0.45 : 0);
+  const delay = pitchWild ? 0.24 : 0;                            // 폭투면 포수가 공을 쫓는다
+  const startAt = S.catchT + pop + delay;
+  /* 승부 판정 먼저 — 포수 송구와 주자 도착의 시간 차로 성공률을 잡는다 */
+  const plan = {};
+  let eta = 0, m = 0, pLead = 0;
+  if (pitchWild || wild) {
+    for (const e of S.entries) plan[e.id] = false;              // 송구가 흘러 전원 세이프
+  } else {
+    eta = lead.delay + lead.legDur;
+    m = (startAt + baseDur + STEAL_TAG) - eta;                  // +면 송구가 빠르다(아웃 쪽)
+    pLead = clamp(STEAL_BASE_P + STEAL_WIN * m + rnd(-0.03, 0.03), 0.05, 0.96);
+    if (lead.to >= 4) pLead = Math.max(0.04, pLead - 0.10);     // 홈 스틸은 원래 뜸하다
+    plan[lead.id] = Math.random() >= pLead;                     // true = 아웃
+    for (const e of S.entries) {
+      if (e === lead) continue;
+      /* 더블 스틸의 뒤 주자 — 송구는 앞 주자에게 가므로 거의 살지만, 앞이 잡히면 덤도 있다 */
+      let pt = clamp(0.86 + ((e.r.p.spd || 3) - 3) * 0.07, 0.35, 0.97);
+      if (plan[lead.id]) pt -= 0.10;
+      plan[e.id] = Math.random() >= pt;
+    }
+  }
+  /* 화면: 판정에 맞춰 공이 주자보다 먼저/나중에 도착하게 송구 시간을 맞춘다 */
+  let dur = baseDur + (wild ? 0.45 : 0);
+  if (!pitchWild && !wild) {
+    const gap = rnd(0.06, 0.20);
+    const want = plan[lead.id]
+      ? (eta - STEAL_TAG - gap) - startAt      // 아웃: 태그가 먼저
+      : (eta - STEAL_TAG + gap) - startAt;     // 세이프: 주자가 먼저
+    dur = clamp(want, 0.45, 2.4);
+  }
   S.throw = {
-    startAt: S.catchT + Math.max(0.42, pop) + delay, dur: dur + (wild ? 0.45 : 0),
+    startAt: startAt, dur: dur,
     to: lead.to, entry: lead, wild: wild, fld: fld
   };
+  S.plan = plan;
+  S.race = { m: r2(m), p: r2(pLead), eta: r2(eta) };
   let last = S.t;
   for (const e of S.entries) last = Math.max(last, e.arrivedT || (e.delay + e.legDur));
   S.verdictAt = Math.max(last, S.throw.startAt + S.throw.dur) + 0.12;
-  diag('stealThrow', { to: lead.to, fld: fld, pop: r2(Math.max(0.42, pop) + delay), dur: r2(S.throw.dur), wild: wild ? 1 : 0, eta: r2(last) });
+  diag('stealThrow', {
+    to: lead.to, fld: r2(fld), spd: r2(lead.r.p.spd || 3), pop: r2(pop + delay), dur: r2(dur),
+    wild: wild ? 1 : 0, eta: r2(last), m: r2(m), p: r2(pLead), out: plan[lead.id] ? 1 : 0
+  });
   beep('catch');
   if (cf) cf.pose = 'throw';
   banner('포수 송구!', (cf ? cf.p.n : '포수') + ' → ' + baseName(lead.to) + (wild ? ' · 악송구!' : ''));
@@ -9586,23 +9673,18 @@ function resolveStealVerdict() {
   S.done = true;
   S.verdict = true;
   const T = S.throw;
-  const throwAt = T ? T.startAt + T.dur : 1e9;
-  const lead = T ? T.entry : null;
-  let leadOut = false;
-  if (lead && T) {
-    const eta = lead.delay + lead.legDur;
-    leadOut = !T.wild && (throwAt + (lead.to >= 4 ? 0.02 : 0.09)) < eta;
-  }
   let outs = 0, scored = 0;
   const outNames = [], safeNames = [];
   for (const e of S.entries) {
+    /* startCatcherThrow 가 미리 정한 승부(S.plan)를 그대로 쓴다.
+       계획이 없으면(예전 저장·특수 상황) 송구 시간으로 판정한다. */
     let out;
-    if (!T || T.wild) out = false;
-    else if (e === lead) out = leadOut;
-    else out = !!(leadOut && (e.r.p.spd || 3) <= 2 && (e.delay + e.legDur) > throwAt + 0.55);
+    if (S.plan) out = !!S.plan[e.id];
+    else if (!T || T.wild) out = false;
+    else out = (T.startAt + T.dur + STEAL_TAG) < (e.delay + e.legDur);
     e.out = out;
     if (out) {
-      e.u = Math.min(e.u, e.to >= 4 ? 0.90 : 0.92);
+      e.u = Math.min(e.u, e.to >= 4 ? 0.90 : 0.93);
       G.runners = G.runners.filter(x => x !== e.r);
       addOut(); outs++;
       outNames.push(e.r.p.n + ' ' + baseName(e.to));
@@ -9624,7 +9706,7 @@ function resolveStealVerdict() {
   if (outs) {
     banner(outs >= 2 ? '더블 스틸 아웃!' : '도루 아웃!', outNames.join(' · ') + ' · 포수 송구가 앞섰다', 'warn');    beep('out');
     crowdCheer('sigh', 1.8);
-    say('써니', '포수가 정확하게 송구했습니다! ' + outNames.join(', ') + ' 아웃.');
+    say(G.off === 'A' ? '써니' : '구치', '포수가 정확하게 송구했습니다! ' + outNames.join(', ') + ' 아웃.');
   } else if (scored) {
     banner('홈 스틸!', safeNames.join(' · ') + ' · 한 점');
     beep('hr');
@@ -10566,7 +10648,7 @@ function saveRecord(win, tie) {
     if (streak > num('byb.bstreak')) localStorage.setItem('byb.bstreak', String(streak));
     let byDiff = {};
     try { byDiff = JSON.parse(localStorage.getItem('byb.byDiff') || '{}') || {}; } catch (e) { byDiff = {}; }
-    const dk = String(clamp(G.diff | 0, 0, 2));
+    const dk = String(clamp(G.diff | 0, 0, 3));
     const de = byDiff[dk] || { g: 0, w: 0, l: 0, t: 0 };
     de.g++; if (win) de.w++; else if (tie) de.t++; else de.l++;
     byDiff[dk] = de;
@@ -12810,21 +12892,14 @@ function resolveVerdict() {
      야수가 베이스에서 기다렸다가 주자가 닿는 순간 태그한다. */
   if (v.out && v.base >= 1 && v.base <= 4 && !r.done) {
     const left = (1 - clamp(r.u, 0, 1)) * 88;      // 베이스까지 남은 거리(ft)
-    const etaLeft = etaTo(r, v.base);
-    /* 주자가 그 베이스에 가까이 오지도 않은 채(1초 이상 남았거나 앞 베이스를 아직 지나지 않은 경우)
-       아웃을 선언하지 않는다. 공은 먼저 왔어도 주자는 아직 그 베이스에 없으므로, 기다렸다가 태그한다. */
-    const far = (r.from + 1 !== v.base) || (etaLeft !== null && etaLeft > 0.95);
     /* 비포스(태그 승부)에서 공이 먼저 닿아도, 주자가 아직 그 베이스에 없으면 미리 묶지 않는다.
        전에는 여기서 tagPending 을 걸어 1루→2루 진루 중 '귀루'를 눌러도 2루에 묶여 아웃됐다 (신고 id 17 · 귀루 불가).
-       이제는 실제 접촉(tagContactOut)과 베이스 도착 판정에만 맡기고, 포스 아웃만 베이스에서 기다린다. */
+       이제는 실제 접촉(tagContactOut)과 베이스 도착 판정에만 맡긴다. */
     if (!v.forced) {
       if (left > 3.2) return;                   // 아직 베이스에서 멀다 — 주자를 놓아 두고 지켜본다
-    } else if (far) {
-      r.tagPending = { base: v.base, at: P.t, who: (P.throw && P.throw.who) || '' };
-      P.closePlay = true;                       // 태그 장면은 리플레이로 다시 보여 준다
-      banner('태그 대기', baseName(v.base) + '에서 주자를 기다린다');
-      return;
     }
+    /* 포스 아웃(forced)은 야수가 베이스에 서서 공을 받는 순간 끝이다 — 주자가 닿을 때까지 기다리지 않는다.
+       (예전에는 포스인데도 tagPending 으로 기다려, 1루수가 공을 잡고 서 있는데 주자가 계속 뛰었다 · 신고 id 18) */
   }
   /* 판정 순간의 위치에 OUT / SAFE 콜을 띄운다 (원작 수비 화면과 같은 연출) */
   {
@@ -14266,6 +14341,11 @@ window.__test = {
           s.train = cs2.train || {};
           s.rtPaid = cs2.rtPaid;
         }
+        if (window.CardGame.masterPoints) {
+          var mp2 = window.CardGame.masterPoints();
+          s.masterPtsDay = mp2.day;
+          s.masterPtsToday = mp2.today;
+        }
       }
     } catch (e) { }
     if (st.admin) s.admin = 1;
@@ -14369,7 +14449,7 @@ window.__test = {
       g.hr += (G.hr || 0); g.runs += (G.sc.A || 0); g.ra += (G.sc.B || 0);
       g.hits += (G.hs.A || 0); g.ks += (G.ks.A || 0); g.errs += (G.err.A || 0);
       g.psec += playedSec; g.inn += innPlayed;
-      var dk = String(Math.max(0, Math.min(2, G.diff | 0)));
+      var dk = String(Math.max(0, Math.min(3, G.diff | 0)));
       var de = g.byDiff[dk] || { g: 0, w: 0, l: 0, t: 0 };
       de.g = (de.g || 0) + 1;
       if (win) de.w = (de.w || 0) + 1; else if (tie) de.t = (de.t || 0) + 1; else de.l = (de.l || 0) + 1;
@@ -15047,7 +15127,7 @@ window.__test = {
     if (open('authSheet')) return ['auth', '로그인 화면'];
     if (open('oppSheet')) return ['opp', '상대 라인업 보는 중'];
     if (typeof G !== 'undefined' && G.started && !G.over) {
-      return ['game', (G.inning || 1) + '회 ' + (G.top ? '초' : '말') + ' · ' + G.sc.A + ':' + G.sc.B + ' · ' + ['쉬움', '보통', '어려움'][(G.diff | 0)]];
+      return ['game', (G.inning || 1) + '회 ' + (G.top ? '초' : '말') + ' · ' + G.sc.A + ':' + G.sc.B + ' · ' + (DIFF_NAMES[(G.diff | 0)] || '보통')];
     }
     if (typeof G !== 'undefined' && G.over) return ['over', '경기 결과 보는 중'];
     return ['title', '타이틀 화면'];
@@ -15147,7 +15227,7 @@ window.__test = {
       parts.push('아웃 ' + G.outs + ' · B' + G.balls + ' S' + G.strikes);
       parts.push((G.off === 'A' ? '공격' : '수비'));
     }
-    parts.push('난이도 ' + ['쉬움', '보통', '어려움'][(typeof G !== 'undefined' ? G.diff : 1) | 0]);
+    parts.push('난이도 ' + (DIFF_NAMES[(typeof G !== 'undefined' ? G.diff : 1) | 0] || '보통'));
     if (typeof G !== 'undefined') parts.push(G.innings + '이닝');
     parts.push('화면 ' + (window.innerWidth || 0) + 'x' + (window.innerHeight || 0));
     parts.push('로그 ' + DIAG.ev.length + '건' + (DIAG.err.length ? ' · 오류 ' + DIAG.err.length : ''));
@@ -15453,7 +15533,7 @@ window.__test = {
       if (lv && lv.on) {
         html += '<div class="sess-row"><b>경기 중 · ' + (lv.inn || 1) + '회 ' + (lv.top ? '초' : '말') + ' · ' + lv.sc[0] + ':' + lv.sc[1] + '</b>' +
           '<em>' + (lv.startedAt ? fmtDT(lv.startedAt) + ' 시작 · ' + Math.round((+lv.sec || 0) / 60) + '분 경과' : '') + '</em>' +
-          '<u>' + (+lv.innings || 3) + '이닝 · ' + (['쉬움', '보통', '어려움'][lv.diff | 0] || '보통') +
+          '<u>' + (+lv.innings || 3) + '이닝 · ' + (DIFF_NAMES[lv.diff | 0] || '보통') +
           ' · 아웃 ' + (lv.outs | 0) + ' · B' + (lv.b | 0) + ' S' + (lv.s | 0) + ' · 안타 ' + lv.hs[0] + ' · 홈런 ' + (lv.hr | 0) + '</u></div>';
       } else if (row.sessAt) {
         html += '<div class="rv-empty">지금 진행 중인 경기는 없어요 · 접속 ' + fmtDT(row.sessAt) + ' 부터</div>';
@@ -15485,7 +15565,7 @@ window.__test = {
     if (games.length) {
       html += '<div class="ps-sec">최근 경기 결과</div>';
       games.slice(0, 8).forEach(function (x) {
-        var diff = ['쉬움', '보통', '어려움'][(x.diff | 0)] || '보통';
+        var diff = DIFF_NAMES[(x.diff | 0)] || '보통';
         html += '<div class="sess-row"><b>' + (x.r === 'W' ? '승' : x.r === 'L' ? '패' : '무') + ' · ' +
           (x.a | 0) + ':' + (x.b | 0) + '</b><em>' + fmtDT(x.s) + ' ~ ' + hhmmOf(x.e) + '</em>' +
           '<u>' + (x.m ? '랭킹 마스터' : diff) + ' · ' + (x.inn || 9) + '이닝 · 상대 ' + esc(x.op || '—') +
@@ -15528,23 +15608,41 @@ window.__test = {
     });
   }
 
-  /* ---------- 포인트 지급 (일반 경기 · 랭킹 마스터 공통) ---------- */
-  function awardPoints(win, diff) {
+  /* ---------- 포인트 지급 (일반 경기 · 랭킹 마스터 공통) ----------
+     일반 경기: 400P + 점수 차×200P · 랭킹 마스터: 400P + 점수 차×10P (하루 1,000P 한도) */
+  function awardPoints(win, diff, master) {
     if (!st.user || !window.CardGame || !window.CardGame.awardMatch) return null;
-    var res = window.CardGame.awardMatch(!!win, diff | 0);
+    var res = window.CardGame.awardMatch(!!win, diff | 0, { master: !!master });
     if (!res || !res.ok) return res;
+    var dd = Math.abs(diff | 0);
+    var how = master ? (400 + (dd ? ' + ' + dd + '×10' : '')) : (400 + (dd ? ' + ' + dd + '×200' : ''));
     if (res.points) {
-      var dd = Math.abs(diff | 0);
-      say('💰 승리 포인트 +' + res.points.toLocaleString('ko-KR') + 'P (' + 400 + (dd ? ' + ' + dd + '×200' : '') + ') · 보유 ' + res.total.toLocaleString('ko-KR') + 'P');
+      say('💰 ' + (master ? '마스터 ' : '') + '승리 포인트 +' + res.points.toLocaleString('ko-KR') + 'P (' + how + ')' +
+        (res.capped ? ' · 오늘 한도 때문에 ' + (+res.raw || 0).toLocaleString('ko-KR') + 'P 중 일부만' : '') +
+        ' · 보유 ' + res.total.toLocaleString('ko-KR') + 'P');
       try { beep('safe'); } catch (e) { }
+    } else if (master && win && res.raw) {
+      say('💰 오늘 마스터 포인트 한도(' + (res.masterCap || 1000).toLocaleString('ko-KR') + 'P)를 모두 받았어요 · 이번 판 포인트는 없습니다');
     }
     if (res.tickets) {
       setTimeout(function () {
-        say('🎟️ ' + (5 * Math.floor((totalWinsSafe() / 5))) + '승 달성 · 재훈련권 ' + res.tickets + '장을 받았어요!');
+        say('🎟️ ' + (5 * Math.floor(totalWinsSafe() / 5)) + '승 달성 · 재훈련권 ' + res.tickets + '장을 받았어요!');
         try { beep('hr'); } catch (e) { }
       }, 1600);
     }
     return res;
+  }
+  /* 랭킹 마스터 결과판에 붙는 오늘 포인트 줄 */
+  function masterPtsLine(pr, win) {
+    var mp = (window.CardGame && window.CardGame.masterPoints) ? window.CardGame.masterPoints() : null;
+    if (!mp) return '';
+    var capTxt = mp.cap.toLocaleString('ko-KR') + 'P';
+    var nowTxt = mp.today.toLocaleString('ko-KR');
+    var line = mp.left <= 0
+      ? '오늘 마스터 포인트 한도(' + capTxt + ') 달성'
+      : '오늘 마스터 포인트 <b>' + nowTxt + ' / ' + capTxt + '</b>';
+    if (pr && pr.ok && win && pr.raw) line = '이번 판 <b>+' + pr.points.toLocaleString('ko-KR') + 'P</b> · ' + line;
+    return '<div class="ms-note ms-pts">' + line + '</div>';
   }
   function totalWinsSafe() {
     var w = +(lsGet('byb.wins') || 0), m = +(lsGet('byb.mw') || 0);
@@ -15576,12 +15674,13 @@ window.__test = {
         a: res.me.runs, b: res.op.runs, op: row.nick
       });
     } catch (e) { }
-    /* 랭킹 마스터 승리도 같은 포인트를 준다 */
-    try { awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0)); } catch (e) { }
+    /* 랭킹 마스터 승리 포인트 — 400P + 점수 차×10P, 하루(KST) 1,000P 한도 */
+    var pr = null;
+    try { pr = awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0), true); } catch (e) { }
     pushSoon();
-    showMaster(row, res, delta, m);
+    showMaster(row, res, delta, m, pr);
   }
-  function showMaster(row, res, delta, m) {
+  function showMaster(row, res, delta, m, pr) {
     closeSheet(ui.playerSheet);
     ui.masterTitle.textContent = '랭킹 마스터';
     ui.masterSub.textContent = '9이닝 자동 대결 · ' + (res.win ? '승리' : res.tie ? '무승부' : '패배');
@@ -15609,7 +15708,8 @@ window.__test = {
         if (fr) {
           fr.innerHTML = '<div class="ms-note">내 팀 안타 <b>' + aH + '</b> · 홈런 <b>' + res.me.hr + '</b> · 삼진 <b>' + res.me.k + '</b><br>' +
             '상대 안타 <b>' + bH + '</b> · 홈런 <b>' + res.op.hr + '</b> · 삼진 <b>' + res.op.k + '</b></div>' +
-            '<div class="ms-note">레이팅 <b>' + m.rating + '</b> (' + (delta >= 0 ? '+' : '') + delta + ') · 마스터 ' + m.w + '승 ' + m.l + '패</div>';
+            '<div class="ms-note">레이팅 <b>' + m.rating + '</b> (' + (delta >= 0 ? '+' : '') + delta + ') · 마스터 ' + m.w + '승 ' + m.l + '패</div>' +
+            masterPtsLine(pr, res.win);
         }
         return;
       }
@@ -15656,7 +15756,7 @@ window.__test = {
     if (!x || !x.s) return '';
     var tail;
     if (x.k === 'game') {
-      var diff = ['쉬움', '보통', '어려움'][(x.diff | 0)] || '보통';
+      var diff = DIFF_NAMES[(x.diff | 0)] || '보통';
       tail = (x.m ? '랭킹 마스터' : diff) + ' ' + (x.a | 0) + ':' + (x.b | 0) +
         ' ' + (x.r === 'W' ? '승' : x.r === 'L' ? '패' : '무');
       if (x.op) tail = (x.m ? 'vs ' + x.op + ' · ' : x.op + ' · ') + tail;
@@ -15673,7 +15773,7 @@ window.__test = {
     if (h) return h + '시간' + (m ? ' ' + m + '분' : '');
     return Math.max(1, m) + '분';
   }
-  function diffNm(d) { return ['쉬움', '보통', '어려움'][d | 0] || '보통'; }
+  function diffNm(d) { return DIFF_NAMES[d | 0] || '보통'; }
   /* 그 사람의 가장 최근 활동 — 경기가 있으면 경기 줄을, 아니면 접속 구간 */
   function lastSessOf(sessions) {
     var arr = Array.isArray(sessions) ? sessions : [];
@@ -15705,7 +15805,7 @@ window.__test = {
     var h = '<h4>난이도별 전적</h4>';
     var bd = s.byDiff || {};
     var anyDiff = false;
-    [0, 1, 2].forEach(function (d) {
+    [0, 1, 2, 3].forEach(function (d) {
       var e = bd[String(d)] || bd[d];
       if (!e || !e.g) return;
       anyDiff = true;
