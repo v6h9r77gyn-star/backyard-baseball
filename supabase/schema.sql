@@ -211,12 +211,17 @@ create table if not exists public.gifts (
   id             bigserial   primary key,
   recipient_id   uuid        references auth.users (id) on delete cascade,  -- null = 전체
   recipient_nick text,
-  pack_type      text        not null check (pack_type in ('bronze', 'silver', 'gold')),
+  pack_type      text        not null check (pack_type in ('bronze', 'silver', 'gold', 'choice_bronze', 'choice_silver', 'choice_gold')),
   amount         integer     not null default 1 check (amount between 1 and 10),
   message        text        not null default '',
   created_by     uuid,
   created_at     timestamptz not null default now()
 );
+
+/* 2026-12-09: 선수 선택팩(choice_*) 추가 — 예전 제약이 남아 있으면 새 타입 insert 가 거부된다 */
+alter table public.gifts drop constraint if exists gifts_pack_type_check;
+alter table public.gifts add constraint gifts_pack_type_check
+  check (pack_type in ('bronze', 'silver', 'gold', 'choice_bronze', 'choice_silver', 'choice_gold'));
 
 comment on table public.gifts is '동네 뒷마당 야구 관리자 선물(카드팩)';
 

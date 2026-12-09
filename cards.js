@@ -253,7 +253,7 @@
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
-  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '' };
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '' };
 
   /* ---------- 카드팩 3종 ----------
      브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
@@ -262,14 +262,23 @@
   var PACKS = {
     bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈만' },
     silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
-    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['G', 0.15], ['S', 0.40], ['B', 0.45]], note: '골드 15%' }
+    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['G', 0.15], ['S', 0.40], ['B', 0.45]], note: '골드 15%' },
+    /* 선택팩 — 그 등급 안에서 원하는 선수 1명을 직접 고른다 (관리자 선물 전용) */
+    choice_bronze: { id: 'choice_bronze', nm: '브론즈 선수 선택팩', tag: '선수 선택·브론즈', grades: [['B', 1]], note: '브론즈 1명 선택', choice: 'B' },
+    choice_silver: { id: 'choice_silver', nm: '실버 선수 선택팩', tag: '선수 선택·실버', grades: [['S', 1]], note: '실버 1명 선택', choice: 'S' },
+    choice_gold: { id: 'choice_gold', nm: '골드 선수 선택팩', tag: '선수 선택·골드', grades: [['G', 1]], note: '골드 1명 선택', choice: 'G' }
   };
-  var PACK_ORDER = ['bronze', 'silver', 'gold'];
+  var PACK_ORDER = ['bronze', 'silver', 'gold', 'choice_bronze', 'choice_silver', 'choice_gold'];
+  function zeroPacks() {
+    var o = {};
+    PACK_ORDER.forEach(function (t) { o[t] = 0; });
+    return o;
+  }
   function syncPacks() {
-    state.packs = (state.packsBy.bronze | 0) + (state.packsBy.silver | 0) + (state.packsBy.gold | 0);
+    state.packs = PACK_ORDER.reduce(function (n, t) { return n + (state.packsBy[t] | 0); }, 0);
   }
   function normPacks(raw) {
-    var out = { bronze: 0, silver: 0, gold: 0 };
+    var out = zeroPacks();
     if (raw && typeof raw === 'object') {
       PACK_ORDER.forEach(function (t) { out[t] = Math.max(0, Math.round(+raw[t] || 0)); });
       /* 예전 '하드 팩'(실버 55%) 저장은 골드 팩으로 옮긴다 */
@@ -422,7 +431,7 @@
   function freshState() {
     state.owned = {};
     BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-    state.packsBy = { bronze: 0, silver: 0, gold: 0 };   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
+    state.packsBy = zeroPacks();   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
     syncPacks();
     state.lineup = autoLineup();
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
@@ -1243,6 +1252,8 @@
       el('packRes').textContent = '보유한 팩이 없어요 · 경기에서 이기면 난이도별 팩을, 매일 접속하면 브론즈·실버 팩을 받습니다';
       return;
     }
+    /* 선택팩은 뽑기 대신 '선수 고르기' 화면을 연다 */
+    if (PACKS[currentPackType()] && PACKS[currentPackType()].choice) { openChoice(currentPackType()); return; }
     packBusy = true;
     el('packOpen').disabled = true;
     el('packRes').textContent = '';
@@ -1273,6 +1284,95 @@
       renderPackTypes();
       if (!res.dup && c.g === 'G') { try { banner('골드 카드!', c.nm); } catch (e) { } }
     }, 880);
+  }
+
+  /* ============================================================
+     선택팩 — 등급 안에서 원하는 선수 1명을 직접 고른다
+     ============================================================ */
+  var choiceType = '', choiceKind = 'all';
+  function gradeNameOf(g) { return g === 'G' ? '골드' : g === 'S' ? '실버' : '브론즈'; }
+  function openChoice(type) {
+    var pack = PACKS[type];
+    if (!pack || !pack.choice) return;
+    if ((state.packsBy[type] | 0) <= 0) return;
+    choiceType = type;
+    choiceKind = 'all';
+    renderChoice(pack);
+  }
+  function renderChoice(pack) {
+    var stage = el('packStage');
+    var res = el('packRes');
+    if (!stage) return;
+    var grade = pack.choice;
+    var pool = POOL[grade].filter(function (c) { return choiceKind === 'all' || c.kind === choiceKind; });
+    pool.sort(function (a, b) {
+      var oa = owned(a.id) ? 1 : 0, ob = owned(b.id) ? 1 : 0;
+      if (oa !== ob) return oa - ob;              // 없는 선수를 먼저
+      return ovrOf(b) - ovrOf(a);
+    });
+    var h = '<div class="choice-hd"><b>' + esc(pack.nm) + '</b><span>원하는 선수 1명을 고르세요 · 남은 팩 ' + (state.packsBy[choiceType] | 0) + '개</span></div>' +
+      '<div class="choice-tabs">' +
+      [['all', '전체'], ['bat', '타자'], ['pit', '투수']].map(function (x) {
+        return '<button type="button" data-k="' + x[0] + '"' + (choiceKind === x[0] ? ' class="on"' : '') + '>' + x[1] + '</button>';
+      }).join('') + '</div>' +
+      '<div class="choice-list">';
+    pool.forEach(function (c) {
+      var n = owned(c.id);
+      h += '<button type="button" class="choice-row g-' + c.g + '" data-id="' + esc(c.id) + '">' +
+        '<i class="g-' + c.g + '">' + gradeNameOf(c.g) + '</i>' +
+        '<b>' + esc(c.short || c.nm) + '</b>' +
+        '<em>' + esc(posLabel(c)) + '</em>' +
+        '<u>OVR ' + ovrOf(c) + '</u>' +
+        '<s>' + (n ? '보유 ×' + n : '미보유') + '</s></button>';
+    });
+    h += '</div>';
+    stage.innerHTML = h;
+    res.className = 'pack-res';
+    res.textContent = pack.nm + ' · ' + gradeNameOf(grade) + ' 선수 ' + POOL[grade].length + '명 중에서 선택';
+    Array.prototype.forEach.call(stage.querySelectorAll('.choice-tabs button'), function (b) {
+      b.addEventListener('click', function () { choiceKind = b.getAttribute('data-k'); renderChoice(pack); });
+    });
+    Array.prototype.forEach.call(stage.querySelectorAll('.choice-row'), function (b) {
+      b.addEventListener('click', function () { grantChoice(choiceType, b.getAttribute('data-id')); });
+    });
+  }
+  function grantChoice(type, id) {
+    var pack = PACKS[type];
+    if (!pack || !pack.choice) return null;
+    if ((state.packsBy[type] | 0) <= 0) return null;
+    var c = null;
+    for (var i = 0; i < CARDS.length; i++) if (CARDS[i].id === id) { c = CARDS[i]; break; }
+    if (!c) return null;
+    state.packsBy[type] -= 1;
+    syncPacks();
+    var before = owned(c.id);
+    state.owned[c.id] = before + 1;
+    saveLocal();
+    emit();
+    updateCounters();
+    if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    var stage = el('packStage'), res = el('packRes');
+    if (stage) {
+      stage.innerHTML = '<div class="cardout g-' + c.g + '">' +
+        '<div class="big">' + faceSVG(visOf(c)) + '</div>' +
+        '<div class="nm">' + esc(c.short) + ' <u class="ovrbadge g-' + c.g + '">OVR ' + ovrOf(c) + '</u></div>' +
+        '<div class="sub">' + gradeName(c.g) + ' · ' + esc(posLabel(c)) + ' · ' + esc(pack.nm) + '</div>' +
+        '<div class="st">' + miniStats(c) + ' · 수 <b>' + c.fld + '</b></div>' +
+        '</div>';
+    }
+    if (res) {
+      res.className = 'pack-res' + (before ? ' dup' : '');
+      res.innerHTML = before
+        ? '<b>' + esc(c.short) + '</b> 중복 카드 · 보관함 ×' + (before + 1) + '<br>이미 가진 선수라 수량만 늘었어요'
+        : '<b>' + esc(c.short) + '</b> 영입 완료! <br>보관함에서 라인업에 넣어 보세요';
+    }
+    try { beep(before ? 'catch' : 'safe'); } catch (e) { }
+    renderPackTypes();
+    var o = el('packOpen');
+    if (o) { o.disabled = false; o.textContent = packGoLabel(); }
+    /* 같은 종류의 선택팩이 더 남았으면 다시 고를 수 있게 이어서 보여 준다 */
+    if ((state.packsBy[type] | 0) > 0) setTimeout(function () { if (el('packSheet') && el('packSheet').classList.contains('show')) openChoice(type); }, 1600);
+    return { card: c, dup: !!before, count: before + 1, pack: type };
   }
 
   /* ============================================================
@@ -1729,7 +1829,7 @@
     ovrById: ovrById,
     packs: PACKS,
     packOrder: PACK_ORDER,
-    packsBy: function () { return { bronze: state.packsBy.bronze | 0, silver: state.packsBy.silver | 0, gold: state.packsBy.gold | 0 }; },
+    packsBy: function () { return Object.assign({}, state.packsBy); },
     addPack: giftPacks,
     checkDaily: checkDaily,
     lastCheckin: function () { return state.lastCheckin || ''; },
@@ -1743,6 +1843,8 @@
     refresh: refreshTeam,
     openCollection: openColl,
     openPacks: openPacks,
+    openChoice: openChoice,
+    grantChoice: grantChoice,
     openLineup: openLineup2,
     bench: function () { return benchPlayers.map(function (p) { return p.cardId; }); },
     team: function () {

@@ -1692,7 +1692,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rm-go.off{background:rgba(74,52,19,.1);border-color:rgba(74,52,19,.3);color:#8a7350;box-shadow:none}
 
 /* ---- 팩 종류 선택 ---- */
-.pack-types{display:flex;gap:4px;margin:0 0 6px}
+.pack-types{display:flex;gap:4px;margin:0 0 6px;flex-wrap:wrap}
 .ptype{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 3px;border-radius:9px;
   font-family:var(--ui);color:#4a3413;background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
 .ptype b{font-size:8.5px;font-weight:700;white-space:normal;line-height:1.12;text-align:center}
@@ -1703,6 +1703,28 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ptype.p-bronze.on{border-color:#5f3210;background:linear-gradient(#fbe0c0,#c07c3f)}
 .ptype.p-silver.on{border-color:#4e657a;background:linear-gradient(#ffffff,#b3c3d1)}
 .ptype.p-gold.on{border-color:#7d5500;background:linear-gradient(#fffbe0,#e8b207)}
+/* 선택팩 — 원하는 선수 고르기 */
+.ptype.p-choice_bronze.on,.ptype.p-choice_silver.on,.ptype.p-choice_gold.on{background:linear-gradient(#e9f4ff,#9ecbf1);border-color:#2b5c8c}
+.choice-hd{display:flex;flex-direction:column;gap:1px;margin:2px 0 5px;font-family:var(--ui);color:#2a1c06}
+.choice-hd b{font-size:11px}
+.choice-hd span{font-size:8.5px;color:#6d5320}
+.choice-tabs{display:flex;gap:4px;margin:0 0 5px}
+.choice-tabs button{flex:1 1 0;height:24px;border-radius:8px;font-family:var(--ui);font-size:9px;color:#4a3413;
+  background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
+.choice-tabs button.on{background:linear-gradient(#fffdf6,#f5dfa6);border-color:#8a6a22;font-weight:700}
+.choice-list{max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding-right:2px}
+.choice-row{display:grid;grid-template-columns:40px minmax(0,1fr) 34px 44px 50px;gap:4px;align-items:center;
+  padding:4px 6px;border-radius:8px;font-family:var(--ui);font-size:9.5px;color:#2a1c06;text-align:left;
+  background:rgba(74,52,19,.06);border:1.5px solid rgba(74,52,19,.18)}
+.choice-row i{font-style:normal;font-size:7.5px;font-weight:700;text-align:center;border-radius:5px;padding:1px 0}
+.choice-row i.g-B{background:#f0d3b0;color:#5f3210}
+.choice-row i.g-S{background:#dfe7ee;color:#39506a}
+.choice-row i.g-G{background:#ffe9a0;color:#6b4a00}
+.choice-row b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.choice-row em{font-style:normal;font-size:8px;color:#6d5320}
+.choice-row u{text-decoration:none;font-size:8.5px;font-weight:700;color:#1f4f8a}
+.choice-row s{text-decoration:none;font-size:7.5px;color:#7a5a24;text-align:right}
+.choice-row:active{transform:translateY(1px)}
 
 /* ---- 채팅 (전체 · 1:1) ---- */
 #chatSheet{z-index:49}
@@ -2373,6 +2395,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
           <option value="bronze">브론즈 팩 · 브론즈만</option>
           <option value="silver" selected>브론즈·실버 팩 · 실버 28%</option>
           <option value="gold">브론즈·실버·골드 팩 · 골드 15%</option>
+          <option value="choice_bronze">브론즈 선수 선택팩 · 원하는 브론즈</option>
+          <option value="choice_silver">실버 선수 선택팩 · 원하는 실버</option>
+          <option value="choice_gold">골드 선수 선택팩 · 원하는 골드</option>
         </select>
         <input id="giftMsg" type="text" maxlength="60" placeholder="함께 보낼 메시지 (선택)">
         <button id="giftGo" type="button">🎁 선물 보내기</button>
@@ -7167,7 +7192,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.1';
+const BUILD = '2026-12-09.2';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -9505,7 +9530,7 @@ function beginSteal() {
   G.stealPlans = [];
   G.steal = S;
   S.jumpGrade = jumpGrade; S.jumpMul = jumpMul;
-  const names = S.entries.map(e => e.r.p.n + ' ' + baseName(e.to) + '로').join(' · ');
+  const names = S.entries.map(e => e.r.p.n + ' ' + baseName(e.to) + (e.to >= 4 ? '으로' : '로')).join(' · ');
   banner('도루!', names + ' · ' + jumpGrade);
   beep('cheer');
   crowdCheer('cheer', 1.3);
@@ -11211,7 +11236,8 @@ function pickThrowTarget() {
     const base = r.target;
     if (base < 1 || base > 4) continue;
     if (!throwCanOut(r, base)) continue;                  // 허락된 진루는 던지지 않는다 (홈·리바운드는 제외)
-    if (recentThrowTo(base)) continue;                    // 방금 던진 베이스 (공회전 방지)
+    const inbound = P.runners.some(x => !x.out && !x.done && x.dir > 0 && x.target === base && x.u > 0.06);
+    if (recentThrowTo(base) && !inbound) continue;        // 방금 던진 베이스 (공회전 방지 · 달려오는 주자가 있으면 다시 던진다)
     if (throwerTooClose(base)) continue;                  // 서 있는 베이스로 다시 던지지 않는다
     const eta = etaTo(r, base);
     if (eta === null) continue;
@@ -11764,7 +11790,7 @@ function updatePlay(dt) {  if (!P.active) return;
              화면이 멈춘 것처럼 보인다. 짧게 돌고 바로 다음 타자로 넘긴다. */
           for (const r of P.runners) if (!r.out) r.legDur = Math.min(r.legDur || 0.8, 0.55);
           P.closePlay = false;                       // 홈런에는 INSTANT REPLAY 를 띄우지 않는다
-          P.endAt = Math.min(P.endAt || 1e9, P.t + 2.2);
+          P.endAt = Math.min(P.endAt || 1e9, P.t + 2.6);
         }
       } else if (ball.h < wallH) {
         /* 맞은 공은 수평·수직 모두 반사되고, 펜스면 위로 되돌아온다 */
@@ -12060,6 +12086,34 @@ function updatePlay(dt) {  if (!P.active) return;
         spawnDust(ball.x, ball.z, 5);
         /* 1루수가 베이스 바로 옆에서 잡았다면 송구 대신 직접 베이스를 밠아 아웃 */
         const br0 = batterRunner();
+        /* 1루 송구·직접 밟기 중 더 빠른 쪽을 고른다 (지시: "둘중 더 빠른거 해야지")
+           ① 1루수가 직접 1루까지 달려 밟는 시간 vs ② 투수가 1루 커버 → 1루수가 투수에게 송구하는 시간.
+           가까우면 직접 밟고, 멀거나 옆으로 빠졌으면 투수가 커버해 송구로 잡는다. */
+        if (ch.p.pos === '1B') {
+          const bag1 = baseTarget(1);
+          const dSelf = Math.hypot(ch.x - bag1.x, ch.z - bag1.z);
+          const selfT = dSelf / (13.4 + ((ch.p.fld || 3)) * 2.0);
+          const pitF = G.fielders.find(f => f.p.pos === 'P' && f !== ch);
+          const pitD = pitF ? Math.hypot(pitF.x - bag1.x, pitF.z - bag1.z) : 1e9;
+          const throwT = Math.min(selfT, 0.10 + dSelf / throwArmOf(ch) + pitD / (13.4 + 3 * 2.0) * 0.5);
+          P.firstChoice = { selfT: r2(selfT), throwT: r2(throwT), d1: r1(dSelf), mode: '' };
+          const batRun = br0 && !br0.out && br0.target === 1;
+          if (dSelf >= 8 && batRun && pitF && throwT < selfT - 0.04) {
+            /* 투수 커버 + 1루수 송구 */
+            P.firstChoice.mode = 'throw';
+            pitF.chase = true; pitF.cover = true; pitF.role = 'cover1';
+            pitF.tx = bag1.x + 3.0; pitF.tz = bag1.z - 2.8;
+            pitF.moveAt = Math.min(pitF.moveAt || P.t, P.t + 0.03);
+            P.coverTag = { f: pitF, base: 1, still: false };
+            P.autoThrowAt = P.t + 0.12; P.autoThrowBase = 1;
+          } else if (dSelf >= 8 && batRun) {
+            /* 1루수가 직접 달려 밟기 */
+            P.firstChoice.mode = 'step';
+            ch.chase = true; ch.role = 'cover1';
+            ch.tx = bag1.x; ch.tz = bag1.z;
+            ch.moveAt = Math.min(ch.moveAt || P.t, P.t + 0.02);
+          }
+        }
         /* 1루수 직접 밟기: 타자 주자가 정말 1루로 가고 있을 때만 판정한다.
            2루 이상을 노리는 타구에서 etaTo가 null이 나오는 것을 '아웃'으로 읽지 않는다. */
         if (ch.p.pos === '1B' && br0 && br0.target === 1 && Math.hypot(ball.x - BASES[1].x, ball.z - BASES[1].z) < 8) {
@@ -12156,7 +12210,9 @@ function updatePlay(dt) {  if (!P.active) return;
       r.u = 0; r.from += 1; r.base = r.from;
       if (r.from >= 4) { r.done = true; r.scored = true; r.scoreT = P.t; r.base = 4; continue; }
       if (r.from >= r.target) { r.done = true; continue; }
-      r.legDur = legTime(r.p, r.from, r.from + 1) * (r.fast ? 0.55 : 1);
+      /* 홈런 트롯은 짧은 루타(0.55초) 그대로 — 여기서 정상 주루 속도로 다시 계산하면
+         플레이 종료(2.6초) 전에 홈에 닿지 못해 미완료 주자가 다음 타석에 남는다 (3차 테스트 H1) */
+      r.legDur = (P.type === 'hr') ? Math.min(r.legDur || 0.55, 0.55) : legTime(r.p, r.from, r.from + 1) * (r.fast ? 0.55 : 1);
     } else if (r.dir < 0 && r.u <= 0) {
       r.u = 0; r.base = r.from;
       if (r.tagging) {
@@ -12178,10 +12234,15 @@ function updatePlay(dt) {  if (!P.active) return;
     if (behind.from + behind.u > lim) behind.u = Math.max(0, lim - behind.from);
   }
 
-  /* 공을 먼저 잡은 야수가 베이스에서 주자를 기다렸다가, 주자가 닿는 순간 태그한다 */
+  /* 공을 먼저 잡은 야수가 베이스에서 주자를 기다렸다가, 주자가 닿는 순간 태그한다.
+     단, 공을 쥔 야수가 실제로 그 베이스 3.5ft 안에 있을 때만 — 공이 베이스에 없는데
+     주자가 루에 닿았다고 아웃을 선언하지 않는다 (3차 테스트 H2) */
   for (const r of P.runners) {
     if (!r.tagPending || r.out) continue;
     if (r.done && r.from === r.tagPending.base) {
+      const tbp = baseTarget(r.tagPending.base);
+      const nearBase = !!(P.holder && Math.hypot(P.holder.x - tbp.x, P.holder.z - tbp.z) <= 3.5);
+      if (!nearBase) { r.tagPending = null; continue; }      // 공이 베이스에 없다 — 세이프
       r.out = true; r.done = true; r.tagPending = null; r.scored = false;   // 홈에서 막혔으면 득점은 취소
       addOut(); P.outsOnPlay++;
       const rp = runnerPos(r);
@@ -12551,6 +12612,12 @@ function startThrow(base, forced) {
   }
   const ch = pickThrower();
   if (!ch) { P.endAt = P.t + 0.8; return; }
+  /* 외야 깊은 곳(110ft 초과)에서 3루·홈으로 한 번에 던지지 않는다 — 중계수를 거친다.
+     사용자가 직접 고른 송구·자동 송구(플라이 태그업 포함) 모두 같은 규칙 (3차 테스트 M1) */
+  if (!cutTo && (base === 4 || base === 3) && P.cutF && !P.cutDone && (!P.cutBase || P.cutBase === base)) {
+    const tb0 = baseTarget(base);
+    if (Math.hypot(ch.x - tb0.x, ch.z - tb0.z) > 110) cutTo = P.cutF;
+  }
   if (G.off === 'B' && !forced) {
     P.holdDone = true;
     P.holdT = P.t;
@@ -12751,6 +12818,14 @@ function endPlay() {
   /* 원작 97의 INSTANT REPLAY: 근접 승부가 있었던 플레이를 전광판에 다시 보여 준다 */
   if (P.closePlay) startReplay(P.rec, P.hit.who);
   const who = P.hit.who;
+  /* 홈런: 담장을 넘은 순간 타자·주자 전원 득점이 확정이다.
+     트롯이 끝나기 전에 플레이가 끝나도 미완료 주자가 다음 타석 베이스에 남지 않게 전부 정리한다 (H1) */
+  if (P.type === 'hr') {
+    for (const r of P.runners) {
+      if (r.out) continue;
+      r.scored = true; r.done = true; r.dir = 1; r.base = 4; r.from = 4;
+    }
+  }
   let runs = 0;
   for (const r of P.runners) {
     if (!r.scored || r.out) continue;
@@ -14319,14 +14394,18 @@ window.__test = {
     lsSet('byb.last', String(Math.max(+(lsGet('byb.last') || 0), Math.round(+sv.last || 0))));
     /* 난이도별 전적 — 경기를 더 많이 한 쪽 기록을 쓴다 */
     if (useServer && sv.byDiff && typeof sv.byDiff === 'object') lsSet('byb.byDiff', JSON.stringify(sv.byDiff));
-    /* 최근 경기 — 양쪽을 합쳐 시각 순으로, 중복은 하나만 */
+    /* 최근 경기 — 양쪽을 합쳐 시각 순으로, 중복은 하나만
+       (같은 경기가 거의 같은 시각·같은 스코어로 두 번 들어온 경우도 하나로 본다 — 3차 테스트 M2) */
     var mine = readRecent(), theirs = Array.isArray(sv.recent) ? sv.recent : [];
-    var seen = {}, out = [];
+    var out = [];
     mine.concat(theirs).forEach(function (r) {
       if (!r || !r.t) return;
-      var key = r.t + '|' + (r.a | 0) + '|' + (r.b | 0) + '|' + (r.r || '');
-      if (seen[key]) return;
-      seen[key] = 1; out.push(r);
+      for (var i = 0; i < out.length; i++) {
+        var x = out[i];
+        if ((x.a | 0) === (r.a | 0) && (x.b | 0) === (r.b | 0) && (x.r || '') === (r.r || '') &&
+            Math.abs((+x.t || 0) - (+r.t || 0)) < 90000) return;
+      }
+      out.push(r);
     });
     out.sort(function (a, b) { return (+b.t || 0) - (+a.t || 0); });
     lsSet('byb.recent', JSON.stringify(out.slice(0, 10)));
@@ -14344,6 +14423,12 @@ window.__test = {
       if (!x || !x.s) return;
       var key = (x.k || 'session') + '|' + x.s + '|' + (x.r || '');
       if (seenS[key]) return;
+      /* 같은 경기가 거의 같은 시각에 두 번 들어온 경우도 하나만 (M2) */
+      for (var i = 0; i < sess.length; i++) {
+        var y = sess[i];
+        if ((y.k || 'session') === (x.k || 'session') && (y.r || '') === (x.r || '') &&
+            Math.abs(new Date(y.s).getTime() - new Date(x.s).getTime()) < 60000) return;
+      }
       seenS[key] = 1; sess.push(x);
     });
     sess.sort(function (a, b) { return new Date(b.s).getTime() - new Date(a.s).getTime(); });
@@ -15805,7 +15890,9 @@ window.__test = {
         h += '<div class="rank-empty" style="padding:10px 6px">보낸 선물이 없어요.</div>';
       } else {
         h += rows.map(function (r) {
-          var nm = r.pack_type === 'gold' ? '브론즈·실버·골드' : r.pack_type === 'bronze' ? '브론즈' : '브론즈·실버';
+          var nm = r.pack_type === 'gold' ? '브론즈·실버·골드' : r.pack_type === 'bronze' ? '브론즈'
+            : r.pack_type === 'choice_bronze' ? '브론즈 선수 선택팩' : r.pack_type === 'choice_silver' ? '실버 선수 선택팩'
+            : r.pack_type === 'choice_gold' ? '골드 선수 선택팩' : '브론즈·실버';
           var who = r.recipient_nick || (r.recipient_id ? '회원' : '전체');
           return '<div class="bug-row"><div class="h"><b>🎁 ' + esc(nm) + ' ' + (r.amount | 0) + '개 → ' + esc(who) + '</b><span>' + fmtDT(r.created_at) + '</span></div>' +
             '<div class="w">수령 ' + (cnt[r.id] || 0) + '명' + (r.message ? ' · ' + esc(r.message) : '') + '</div></div>';
