@@ -2131,7 +2131,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
           <i class="sw"></i>
         </button>
       </div>
-      <p class="to-note" id="toNote">어려움 난이도에서는 두 옵션이 모두 꺼집니다</p>
+      <p class="to-note" id="toNote">어려움·매우 어려움 난이도에서는 두 옵션이 모두 꺼집니다</p>
       <div class="to-btns">
         <button id="toResume">계속하기</button>
         <button id="toChat" class="ghost">💬 채팅</button>
@@ -7145,7 +7145,7 @@ const G = {
   innings: 3,           // 원작 Game Options: 3이닝 / 6이닝
   errOn: true,          // 원작 Game Options: 실책 On/Off
   night: 0,             // 0 낮, 1 야간 경기(조명)
-  diff: 1,              // CPU 난이도: 0 쉬움, 1 보통, 2 어려움
+  diff: 1,              // CPU 난이도: 0 쉬움, 1 보통, 2 어려움, 3 매우 어려움
   batPop: 100,          // 배트 반발력 (%)
   clock: 0,
   swingAt: undefined,
@@ -7708,6 +7708,7 @@ function pstatOf(p) {
 }
 /* 아웃 하나 — 마운드에 있는 투수의 이닝(IP)도 같이 센다 */
 function addOut() {
+  if (G.outs >= 3) return;      // 이미 3아웃 — 이닝이 끝났다 (병살·태그가 겹쳐 '4아웃'이 뜨는 것을 막는다 · 지시 O-2)
   G.outs++;
   diag('out', { outs: G.outs });
   if (G.pitcher && !G.over) pstatOf(G.pitcher).outs = (pstatOf(G.pitcher).outs || 0) + 1;
@@ -8834,13 +8835,14 @@ function paintTimeout() {
   if (sw) { sw.classList.toggle('on', !!G.opts.swingSpot && !locked); sw.classList.toggle('dis', locked); }
   if (pl) { pl.classList.toggle('on', !!G.opts.pitchLoc && !locked); pl.classList.toggle('dis', locked); }
   const sS = $('#optSwingS'), sP = $('#optPitchS');
-  if (sS) sS.textContent = locked ? '어려움 난이도 · 꺼짐' : (G.opts.swingSpot ? '켜짐 · 타자가 보는 예상 지점' : '꺼짐 · 직접 판단');
-  if (sP) sP.textContent = locked ? '어려움 난이도 · 꺼짐' : (G.opts.pitchLoc ? '켜짐 · 정확한 자리에 X' : '꺼짐 · 공을 보고 판단');
+  const lockTxt = (DIFF_NAMES[G.diff | 0] || '어려움') + ' · 꺼짐';
+  if (sS) sS.textContent = locked ? lockTxt : (G.opts.swingSpot ? '켜짐 · 타자가 보는 예상 지점' : '꺼짐 · 직접 판단');
+  if (sP) sP.textContent = locked ? lockTxt : (G.opts.pitchLoc ? '켜짐 · 정확한 자리에 X' : '꺼짐 · 공을 보고 판단');
   const note = $('#toNote');
   if (note) {
     note.classList.toggle('warn', locked);
     note.textContent = locked
-      ? '어려움 난이도에서는 스윙 스팟과 피치 로케이터가 모두 꺼집니다'
+      ? (DIFF_NAMES[G.diff | 0] || '어려움') + ' 난이도에서는 스윙 스팟과 피치 로케이터가 모두 꺼집니다'
       : '스윙 스팟은 타자의 예상, 피치 로케이터는 실제 통과 지점입니다';
   }
   const ii = $('#toInn');
@@ -14598,8 +14600,10 @@ window.__test = {
     var useServer = server.games >= local.games;
     var src = useServer ? server : local;
     lk.forEach(function (k) { lsSet('byb.' + k, String(src[k] || 0)); });
-    /* 최고점·최다 연승·마지막 플레이 시각은 둘 중 더 좋은/최근 값 */
-    lsSet('byb.best', String(Math.max(local.best || 0, server.best || 0)));
+    /* 최고점·최다 연승·마지막 플레이 시각은 둘 중 더 좋은/최근 값
+       (best 는 lk 목록에 없어 local.best 가 비었다 — 저장값을 직접 읽어야 새로고침 후 0으로 돌아가지 않는다 · 지시 O-1) */
+    var localBest = +(lsGet('byb.best') || 0);
+    lsSet('byb.best', String(Math.max(localBest, server.best || 0)));
     lsSet('byb.bstreak', String(Math.max(local.bstreak || 0, server.bstreak || 0)));
     lsSet('byb.last', String(Math.max(+(lsGet('byb.last') || 0), Math.round(+sv.last || 0))));
     /* 난이도별 전적 — 경기를 더 많이 한 쪽 기록을 쓴다 */
@@ -15217,7 +15221,7 @@ window.__test = {
     h += '<div class="ps-sec">타순 9명</div>' + p.batters.map(oppRow).join('');
     h += '<div class="ps-sec">선발 투수</div>' + p.starters.map(oppRow).join('');
     if (p.bull.length) h += '<div class="ps-sec">불펜</div>' + p.bull.map(oppRow).join('');
-    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>쉬움 브론즈 · 보통 브론즈+실버 · 어려움 실버+골드</p>';
+    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>쉬움 브론즈 · 보통 브론즈+실버 · 어려움 실버+골드 · 매우 어려움 골드</p>';
     ui.oppBody.innerHTML = h;
     ui.oppSheet.classList.add('show');
   }
