@@ -11052,6 +11052,23 @@ function tagChaseSet() {
   h.moveAt = Math.min(h.moveAt || P.t, P.t + 0.02);
 }
 
+/* 1루수는 공이 자기 쪽으로 오지 않으면 1루 베이스를 밟아 송구를 받는다 (지시).
+   유격수·2루수·3루수·투수 어느 쪽 땅볼이든 1루수는 베이스에 서 있어야 1루 송구가 이어진다. */
+function coverFirstBase() {
+  if (!P.active || !G.fielders || P.type === 'hr') return;
+  const b1 = G.fielders.find(f => f.p.pos === '1B');
+  if (!b1) return;
+  if (P.chaser === b1 || b1 === P.holder) return;            // 공을 쫓거나 쥐고 있으면 제자리
+  if (b1.role === 'cut' || b1.role === 'backup' || b1.role === 'backupP') return;
+  const br = batterRunner();
+  if (br && (br.out || br.done)) return;                     // 타자가 이미 아웃·세이프
+  const bag = baseTarget(1);
+  const d = Math.hypot(b1.x - bag.x, b1.z - bag.z);
+  b1.cover = true; b1.chase = true; b1.role = 'cover1';
+  b1.tx = bag.x; b1.tz = bag.z;                              // 베이스를 밟는다
+  b1.moveAt = (d < 1.2) ? b1.moveAt : Math.min(b1.moveAt || P.t, P.t + 0.04);
+}
+
 function baseTarget(b) { return b >= 4 ? { x: 0, z: 0.3 } : BASES[b]; }
 
 /* ============================================================
@@ -11242,10 +11259,16 @@ function pickThrowTarget() {
     const eta = etaTo(r, base);
     if (eta === null) continue;
     if (!cpuThrowBeats(base)) continue;
-    opts.push({ base: base, eta: eta, lead: !r.isBatter });
+    opts.push({ base: base, eta: eta, lead: !r.isBatter, force: !!(isForcedAt(r, base) || (r.isBatter && base === 1)) });
   }
   if (opts.length) {
-    opts.sort((a, b) => (b.lead - a.lead) || (a.eta - b.eta));
+    opts.sort((a, b) => {
+      /* 포스 아웃이 걸린 베이스를 먼저 — 멀고 eta가 긴 홈 송구보다 가까운 2·3루 포스가 우선 (id 12) */
+      if (a.force !== b.force) return (b.force ? 1 : 0) - (a.force ? 1 : 0);
+      if (a.base === 4 && b.base !== 4) return 1;
+      if (b.base === 4 && a.base !== 4) return -1;
+      return (b.lead - a.lead) || (a.eta - b.eta);
+    });
     /* 긴 송구는 중계수를 거친다 — 외야 깊은 곳(110ft 초과)에서 홈·3루로 한 번에 던지지 않고
        중계수에게 먼저 보내 다음 베이스를 잇게 한다 (원작 수비 장면처럼 두 번에 나눈다). */
     const b0 = opts[0].base;
@@ -11682,6 +11705,8 @@ function updatePlay(dt) {  if (!P.active) return;
   const dDef = defDiff();
   /* 공을 쥔 야수가 루 밖 주자를 쫓아 태그하러 간다 (베이스 도착 여부와 무관) */
   tagChaseSet();
+  /* 1루수가 공을 쫓지 않는 타구라면 1루 베이스를 밟아 송구를 받는다 */
+  coverFirstBase();
 
   for (const f of G.fielders) {
     const fld = (f.p && f.p.fld) || 3;
