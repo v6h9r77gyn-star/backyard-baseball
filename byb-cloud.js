@@ -56,11 +56,43 @@
     if (error) throw error;
   }
 
-  async function currentUser() {
+  /* 세션 확정 — 토큰 만료·네트워크 순단으로 로그인 상태를 잃지 않게 한다.
+     ① 저장된 세션을 먼저 읽고 ② 곷 만료면 refresh ③ 서버 확인이 401일 때만 한 번 더 refresh.
+     네트워크 오류는 '로그아웃'이 아니라 '일시 오류'로 본다. */
+  async function resolveUser() {
     need();
-    const { data } = await sb.auth.getUser();
-    rememberSession();
-    return data ? data.user : null;
+    let s = null;
+    try { var r = await sb.auth.getSession(); s = (r && r.data) ? r.data.session : null; } catch (e) { s = null; }
+    if (!s) { SESSION = null; return null; }
+    SESSION = s;
+    var exp = s.expires_at ? s.expires_at * 1000 : 0;
+    if (exp && exp - Date.now() < 90000) {
+      try {
+        var rr = await sb.auth.refreshSession();
+        if (rr && rr.data && rr.data.session) SESSION = rr.data.session;
+      } catch (e) { }
+    }
+    try {
+      var g = await sb.auth.getUser();
+      if (g && g.data && g.data.user) return g.data.user;
+      var err = g && g.error;
+      var code = err ? (err.status || err.code) : 0;
+      if (code === 401 || code === '401' || (err && /jwt|token|expired/i.test(String(err.message || '')))) {
+        try {
+          var r2 = await sb.auth.refreshSession();
+          if (r2 && r2.data && r2.data.session && r2.data.session.user) { SESSION = r2.data.session; return r2.data.session.user; }
+        } catch (e) { }
+        SESSION = null;
+        return null;
+      }
+    } catch (e) {
+      /* 네트워크 순단 — 저장된 세션의 사용자를 그대로 신뢰한다 */
+    }
+    return (SESSION && SESSION.user) ? SESSION.user : null;
+  }
+
+  async function currentUser() {
+    return await resolveUser();
   }
 
   function onAuthChange(cb) {
@@ -74,7 +106,7 @@
 
   async function save(payload) {
     need();
-    const u = await currentUser();
+    const u = await resolveUser();
     if (!u) throw new Error("로그인이 필요합니다.");
     const row = {
       user_id: u.id,
@@ -123,7 +155,7 @@
 
   async function load() {
     need();
-    const u = await currentUser();
+    const u = await resolveUser();
     if (!u) return null;
     const { data, error } = await sb.from("player_saves").select("*").eq("user_id", u.id).maybeSingle();
     if (error) throw error;

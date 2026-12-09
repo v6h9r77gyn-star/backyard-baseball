@@ -253,7 +253,8 @@
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
-  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '' };
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
+    points: 0, retrain: 0, rtPaid: null, train: {} };
 
   /* ---------- 카드팩 3종 ----------
      브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
@@ -334,6 +335,7 @@
   /* ---------- 카드 평균 능력치(OVR) ---------- */
   function ovrOf(c) {
     if (!c) return 0;
+    c = effCard(c);
     return c.kind === 'pit'
       ? Math.round(((+c.velo || 0) + (+c.stuff || 0) + (+c.brk || 0)) / 3)
       : Math.round(((+c.pow || 0) + (+c.acc || 0) + (+c.spd || 0)) / 3);
@@ -423,6 +425,29 @@
     var bull = idList(raw.bull, 4, 'pit');
     return { order: out, bench: bench, start: start, bull: bull };
   }
+  function sanitizeTrain(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) {
+      var c = byId(k);
+      var rec = raw[k];
+      if (!c || !rec || typeof rec !== 'object') return;
+      var lv = Math.max(0, Math.min(15, Math.round(+rec.lv || 0)));
+      if (!lv) return;
+      var add = {}, sum = 0;
+      trainPool(c).forEach(function (p) {
+        var v = Math.max(0, Math.round(+(rec.add && rec.add[p]) || 0));
+        if (v) { add[p] = v; sum += v; }
+      });
+      /* 저장된 배분 합이 훈수×3 과 다르면(옛 저장·변조) 버린다 */
+      if (sum !== lv * 3) {
+        var re = rollAdd(c, lv * 3);
+        add = re;
+      }
+      out[k] = { lv: lv, add: add };
+    });
+    return out;
+  }
   function saveLocal() {
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { }
   }
@@ -448,6 +473,11 @@
       state.packsBy.silver = Math.max(0, Math.round(+raw.packs || 0));
     }
     if (raw.lastCheckin) state.lastCheckin = String(raw.lastCheckin).slice(0, 10);
+    /* 포인트 · 재훈련권 · 훈련 배분 */
+    state.points = Math.max(0, Math.round(+raw.points || 0));
+    state.retrain = Math.max(0, Math.round(+raw.retrain || 0));
+    state.rtPaid = (raw.rtPaid === undefined || raw.rtPaid === null) ? null : Math.max(0, Math.round(+raw.rtPaid || 0));
+    state.train = sanitizeTrain(raw.train);
     syncPacks();
     if (raw.packSel && PACKS[raw.packSel]) state.packSel = raw.packSel;
     var lu = sanitizeLineup(raw.lineup);
@@ -465,6 +495,125 @@
   }
 
   /* ============================================================
+     3.5 포인트 · 훈련(최대 15훈) · 재훈련권
+     · 승리 400P + (점수 차 × 200P), 패배 0P
+     · 1훈 = (현재 훈수+1)×100P, 한 훈마다 총합 +3을 능력치에 무작위 배분
+     · 5승마다 재훈련권 1장 — 훈수는 그대로, 배분만 새로 굴린다
+     ============================================================ */
+  var TRAIN_MAX = 15;
+  var TRAIN_UNIT = 3;
+  var PT_WIN = 400;
+  var PT_DIFF = 200;
+
+  function trainPool(c) { return (c && c.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
+  function statNm(k) { return ({ pow: '파워', acc: '정확', spd: '주루', velo: '구속', stuff: '구위', brk: '변화' })[k] || k; }
+  function trainRec(id) { return (state.train && state.train[id]) || null; }
+  function trainLv(id) { var t = trainRec(id); return t && t.lv > 0 ? Math.min(TRAIN_MAX, t.lv | 0) : 0; }
+  function trainAdd(id) {
+    var t = trainRec(id), o = {};
+    if (t && t.add) Object.keys(t.add).forEach(function (k) { var v = Math.round(+t.add[k] || 0); if (v > 0) o[k] = v; });
+    return o;
+  }
+  function trainNextCost(id) { var lv = trainLv(id); return lv >= TRAIN_MAX ? 0 : (lv + 1) * 100; }
+  /* n점을 풀 안의 능력치에 무작위로 나눠 붙인다 (+3 몰뿙 · +2/+1 · +1/+1/+1 모두 가능) */
+  function rollAdd(c, n) {
+    var pool = trainPool(c), add = {};
+    for (var i = 0; i < n; i++) {
+      var k = pool[Math.floor(Math.random() * pool.length)];
+      add[k] = (add[k] || 0) + 1;
+    }
+    return add;
+  }
+  function setTrain(id, lv, add) {
+    if (!state.train) state.train = {};
+    if (lv <= 0) delete state.train[id];
+    else state.train[id] = { lv: lv, add: add };
+    saveLocal();
+  }
+  /* 훈련 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
+  function effCard(c) {
+    if (!c || c._trained) return c;
+    var a = trainAdd(c.id);
+    if (!Object.keys(a).length) return c;
+    var o = {};
+    Object.keys(c).forEach(function (k) { o[k] = c[k]; });
+    ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
+      if (a[k]) o[k] = Math.min(99, Math.round((+c[k] || 0) + a[k]));
+    });
+    o.fld = (c.kind === 'pit') ? Math.min(99, Math.round(o.stuff)) : fieldRating(c.g, c.pos, o.spd);
+    o._trained = true;
+    return o;
+  }
+  function effOf(id) { var c = byId(id); return c ? effCard(c) : null; }
+
+  function lsNum(k) { try { var v = +(localStorage.getItem(k) || 0); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } }
+  function totalWins() { return Math.max(0, lsNum('byb.wins')) + Math.max(0, lsNum('byb.mw')); }
+
+  function pointsOf() { return Math.max(0, Math.round(state.points || 0)); }
+  function retrainOf() { return Math.max(0, Math.round(state.retrain || 0)); }
+  function addPoints(n) {
+    var v = Math.round(+n || 0);
+    if (!v) return 0;
+    state.points = Math.max(0, pointsOf() + v);
+    saveLocal(); emit(); updateCounters();
+    return v;
+  }
+  function addRetrain(n) {
+    var v = Math.round(+n || 0);
+    if (!v) return 0;
+    state.retrain = Math.max(0, retrainOf() + v);
+    saveLocal(); emit(); updateCounters();
+    return v;
+  }
+  /* 경기 종료 — 로그인 회원만 포인트·재훈련권이 쌓인다 */
+  function awardMatch(win, diff) {
+    var res = { ok: false, points: 0, tickets: 0, total: pointsOf(), retrain: retrainOf() };
+    if (!state.signedIn) return res;
+    res.ok = true;
+    if (win) {
+      res.points = addPoints(PT_WIN + Math.abs(Math.round(+diff || 0)) * PT_DIFF);
+      var wins = totalWins();
+      var ms = Math.floor(wins / 5);
+      if (state.rtPaid === undefined || state.rtPaid === null) state.rtPaid = ms;
+      if (ms > state.rtPaid) {
+        res.tickets = addRetrain(ms - state.rtPaid);
+        state.rtPaid = ms;
+        saveLocal();
+      }
+    }
+    res.total = pointsOf(); res.retrain = retrainOf();
+    res.toNext = 5 - (totalWins() % 5);
+    return res;
+  }
+  function train(id) {
+    var c = byId(id);
+    if (!c || !owned(id)) return { ok: false, why: '보유한 카드만 훈련할 수 있어요' };
+    var lv = trainLv(id);
+    if (lv >= TRAIN_MAX) return { ok: false, why: '이미 15훈 풀강이에요' };
+    var cost = (lv + 1) * 100;
+    if (pointsOf() < cost) return { ok: false, why: '포인트가 부족해요 · ' + (cost - pointsOf()) + 'P 더 필요', short: true };
+    state.points = pointsOf() - cost;
+    var add = trainAdd(id);
+    var gain = rollAdd(c, TRAIN_UNIT);
+    Object.keys(gain).forEach(function (k) { add[k] = (add[k] || 0) + gain[k]; });
+    setTrain(id, lv + 1, add);
+    emit(); updateCounters();
+    return { ok: true, lv: lv + 1, cost: cost, gain: gain, add: add, total: pointsOf() };
+  }
+  function retrain(id) {
+    var c = byId(id);
+    if (!c || !owned(id)) return { ok: false, why: '보유한 카드만 재훈련할 수 있어요' };
+    var lv = trainLv(id);
+    if (lv <= 0) return { ok: false, why: '아직 훈련하지 않은 카드예요' };
+    if (retrainOf() <= 0) return { ok: false, why: '재훈련권이 없어요 (5승마다 1장)' };
+    state.retrain = retrainOf() - 1;
+    var add = rollAdd(c, lv * TRAIN_UNIT);
+    setTrain(id, lv, add);
+    emit(); updateCounters();
+    return { ok: true, lv: lv, add: add, retrain: retrainOf() };
+  }
+
+  /* ============================================================
      4. 카드 → 게임 엔진 매핑
      40~99 카드 스탯을 엔진의 1~5 등급으로 옮긴다.
      40 → 1.90, 60 → 2.95, 80 → 4.00, 99 → 5.00
@@ -476,7 +625,8 @@
     return Math.round((1.9 + (n - 40) * 0.0525) * 100) / 100;
   }
 
-  function playerOf(card, pos) {
+  function playerOf(card0, pos) {
+    var card = effCard(card0);          /* 훈련 보너스가 실제 경기 능력치에 들어간다 */
     var v = visualFor(card);
     var p = {
       n: card.short, full: card.nm, cardId: card.id, grade: card.g, kind: card.kind,
@@ -703,7 +853,8 @@
   }
   function gradeName(g) { return GRADE[g].nm; }
   function posLabel(c) { return c.kind === 'pit' ? ('투수 · ' + FORM_FULL[c.form]) : (c.pos + ' · ' + BAT_NAME[c.bat]); }
-  function statsOf(c) {
+  function statsOf(c0) {
+    var c = effCard(c0);
     return c.kind === 'pit'
       ? [['구속', c.velo], ['구위', c.stuff], ['변화', c.brk], ['수비', c.fld]]
       : [['파워', c.pow], ['정확', c.acc], ['주루', c.spd], ['수비', c.fld]];
@@ -726,13 +877,31 @@
     /* 종류가 6가지라 머리말을 다 쓰면 제목이 밀려 줄바꿔 된다 — 앞 3개만 */
     return parts.slice(0, 3).join(' · ') + (parts.length > 3 ? ' 외 ' + (parts.length - 3) : '');
   }
+  /* 보관함·팩·포인트·훈수·라인업을 완전히 비운다 (계정 전환·로그아웃) */
+  function wipeLocalState() {
+    state.owned = {};
+    BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
+    state.packsBy = zeroPacks();
+    syncPacks();
+    state.lineup = autoLineup();
+    state.signedIn = false; state.admin = false;
+    state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {};
+    state.lastCheckin = ''; state.packSel = '';
+    saveLocal(); refreshTeam(); updateCounters();
+    if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    if (el('cardSheet') && el('cardSheet').classList.contains('show')) closeCard();
+  }
+
   function updateCounters() {
     var c = el('collCnt'); if (c) c.textContent = ownedCount();
+    var pt = el('ptChip');
+    if (pt) pt.innerHTML = '<b>' + pointsOf().toLocaleString('ko-KR') + '</b>P' + (retrainOf() ? ' <i>🎟' + retrainOf() + '</i>' : '');
     var p = el('packCnt'); if (p) p.textContent = state.packs;
     var pb = el('packCnt');
     if (pb && pb.parentNode) pb.parentNode.classList.toggle('hot', state.packs > 0);
     var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs + (state.packs ? ' · ' + packSummary() : '');
-    var cs = el('collSum'); if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + TOTAL;
+    var cs = el('collSum');
+    if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + TOTAL;
   }
 
   /* ---------- 보관함 ---------- */
@@ -764,8 +933,10 @@
     }
     grid.innerHTML = list.map(function (c) {
       var o = owned(c.id);
+      var tlv = trainLv(c.id);
       return '<button type="button" class="ctile g-' + c.g + (o ? '' : ' lock') + '" data-id="' + c.id + '">' +
         '<span class="ovr">' + ovrOf(c) + '</span>' +
+        (tlv ? '<span class="trlv">+' + tlv + '훈</span>' : '') +
         '<span class="cf">' + faceSVG(visOf(c)) + '</span>' +
         '<b>' + esc(c.short) + '</b>' +
         '<i>' + esc(posLabel(c)) + '</i>' +
@@ -790,9 +961,32 @@
     if (!c) return;
     openCardId = id;
     var o = owned(id);
-    var st = statsOf(c).map(function (r) {
-      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round((r[1] - 40) / 59 * 100) + '%"></s></i><u>' + r[1] + '</u></div>';
+    var eff = effCard(c), tadd = trainAdd(id), tlv = trainLv(id);
+    var keys = c.kind === 'pit'
+      ? [['구속', 'velo'], ['구위', 'stuff'], ['변화', 'brk'], ['수비', 'fld']]
+      : [['파워', 'pow'], ['정확', 'acc'], ['주루', 'spd'], ['수비', 'fld']];
+    var st = keys.map(function (r) {
+      var v = Math.round(eff[r[1]] || 0), b = tadd[r[1]] || 0;
+      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round((Math.max(40, v) - 40) / 59 * 100) + '%"></s></i><u>' + v + (b ? '<em class="trb">+' + b + '</em>' : '') + '</u></div>';
     }).join('');
+    var gainTxt = Object.keys(tadd).map(function (k) { return statNm(k) + ' +' + tadd[k]; }).join(' · ');
+    var nextCost = trainNextCost(id) || 0;
+    var trBox = '';
+    if (o) {
+      trBox =
+        '<div class="trbox">' +
+          '<div class="trhd"><span>훈련 <b>+' + tlv + '훈</b></span>' +
+            '<em>' + (tlv ? '능력치 +' + (tlv * 3) : '아직 훈련 전') + '</em></div>' +
+          (tlv ? '<div class="trgain">' + gainTxt + '</div>' : '') +
+          '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b> · 재훈련권 <b>' + retrainOf() + '장</b></div>' +
+          '<div class="btnrow trbtns">' +
+            (tlv < TRAIN_MAX
+              ? '<button type="button" id="trGo">훈련하기 · ' + nextCost.toLocaleString('ko-KR') + 'P</button>'
+              : '<button type="button" id="trGo" disabled>15훈 풀강</button>') +
+            '<button type="button" class="ghost" id="trRe"' + (tlv && retrainOf() ? '' : ' disabled') + '>재훈련권' + (retrainOf() ? ' ' + retrainOf() + '장' : ' 없음') + '</button>' +
+          '</div>' +
+        '</div>';
+    }
     var body = el('cardBody');
     body.innerHTML =
       '<div class="cdet">' +
@@ -805,6 +999,7 @@
           (c.kind === 'pit' ? '<span class="tag">' + FORM_NAME[c.form] + ' · ' + HAND_NAME[c.hand] + '</span>' : '') +
         '</div>' +
         '<div class="bars">' + st + '</div>' +
+        trBox +
         '<div class="own">' + (o ? ('보유 중 · 보관함 ' + (o > 1 ? '×' + o : '1장')) : '아직 획득하지 못한 카드') + '</div>' +
         '<div class="btnrow">' +
           (o ? '<button type="button" id="cardToLu">라인업에 넣기</button>'
@@ -819,6 +1014,24 @@
     if (gp) gp.addEventListener('click', function () { closeCard(); closeColl(); openPacks(); });
     var cl2 = el('cardClose2');
     if (cl2) cl2.addEventListener('click', closeCard);
+    var trGo = el('trGo');
+    if (trGo) trGo.addEventListener('click', function () {
+      var res = train(c.id);
+      if (!res.ok) { ctoast(res.why); return; }
+      var g = Object.keys(res.gain).map(function (k) { return statNm(k) + ' +' + res.gain[k]; }).join(' · ');
+      ctoast((res.lv) + '훈 완료! ' + g + ' (−' + res.cost + 'P)');
+      openCard(c.id);
+      if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    });
+    var trRe = el('trRe');
+    if (trRe) trRe.addEventListener('click', function () {
+      var res = retrain(c.id);
+      if (!res.ok) { ctoast(res.why); return; }
+      var g = Object.keys(res.add).map(function (k) { return statNm(k) + ' +' + res.add[k]; }).join(' · ');
+      ctoast('재훈련 완료 · ' + res.lv + '훈 유지 · ' + g);
+      openCard(c.id);
+      if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    });
     el('cardSheet').classList.add('show');
   }
   function closeCard() { el('cardSheet').classList.remove('show'); }
@@ -1582,7 +1795,7 @@
     if (!roster) return null;
     var ignoreOwn = !!(opts && opts.ignoreOwn);      /* 다른 사람의 덱은 내 보관함과 무관하게 읽는다 */
     var ids = roster.own || [];
-    function pick(id) { var c = byId(id); if (!c) return null; return (ignoreOwn || owned(c.id) > 0) ? c : null; }
+    function pick(id) { var c = byId(id); if (!c) return null; return (ignoreOwn || owned(c.id) > 0) ? effCard(c) : null; }
     var order = (roster.order || []).map(function (x) {
       var id = String(x).split(':')[0];
       return pick(id);
@@ -1751,6 +1964,19 @@
     state.lineup = (line && !bad) ? line : autoLineup();
     /* 출석 기록은 서버가 정본 — 더 최근(문자열 비교) 쪽을 남긴다 */
     if (c.lastCheckin && String(c.lastCheckin) > String(state.lastCheckin || '')) state.lastCheckin = String(c.lastCheckin).slice(0, 10);
+    /* 포인트·재훈련권·훈련 배분은 서버와 큰 쪽을 남긴다 */
+    state.points = Math.max(pointsOf(), Math.max(0, Math.round(+c.points || 0)));
+    state.retrain = Math.max(retrainOf(), Math.max(0, Math.round(+c.retrain || 0)));
+    var paid = (c.rtPaid === undefined || c.rtPaid === null) ? null : Math.max(0, Math.round(+c.rtPaid || 0));
+    if (paid !== null) state.rtPaid = Math.max(state.rtPaid === null || state.rtPaid === undefined ? 0 : state.rtPaid, paid);
+    var ct = sanitizeTrain(c.train);
+    Object.keys(ct).forEach(function (k) {
+      var cur = state.train && state.train[k];
+      if (!cur || (cur.lv | 0) < (ct[k].lv | 0)) {
+        if (!state.train) state.train = {};
+        state.train[k] = ct[k];
+      }
+    });
     saveLocal();
     refreshTeam();
     if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
@@ -1844,7 +2070,17 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train }; },
+    points: pointsOf,
+    retrain: retrainOf,
+    addPoints: addPoints,
+    addRetrain: addRetrain,
+    awardMatch: awardMatch,
+    train: train,
+    retrainCard: retrain,
+    trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: TRAIN_MAX }; },
+    trainLv: trainLv,
+    hasTraining: function (id) { return trainLv(id) > 0; },
     ovr: ovrOf,
     ovrById: ovrById,
     packs: PACKS,
@@ -1911,14 +2147,10 @@
     deckOf: deckOf,
     cardName: function (id) { var c = byId(id); return c ? c.short : ''; },
     resetGuest: function () {
-      state.owned = {};
-      BASE_CARDS.forEach(function (c) { state.owned[c.id] = 1; });
-      state.packsBy = { bronze: 0, silver: 0, gold: 0 };
-      syncPacks();
-      state.lineup = autoLineup();
-      state.signedIn = false; state.admin = false;
-      saveLocal(); refreshTeam(); updateCounters();
+      wipeLocalState();
     },
+    /* 계정 전환·로그아웃 — 이 브라우저의 보관함을 완전히 비운다 (서버 값은 그대로) */
+    wipeAll: function () { wipeLocalState(); },
     setOnChange: function (fn) { onChange = fn; }
   };
 

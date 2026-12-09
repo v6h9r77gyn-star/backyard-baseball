@@ -1254,8 +1254,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   box-shadow:0 10px 0 rgba(0,0,0,.28),0 18px 40px rgba(0,0,0,.45);
   font-family:var(--ui);color:#2a1c06;
 }
-.sh-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px}
-.sh-hd b{flex:1 1 auto;font-family:var(--disp);font-weight:400;font-size:19px;color:#3b2405;letter-spacing:.01em}
+.sh-hd{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:nowrap;min-width:0}
+.sh-hd .sh-sub{flex:0 1 auto;min-width:0;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+.sh-hd b{flex:0 0 auto;white-space:nowrap;font-family:var(--disp);font-weight:400;font-size:19px;color:#3b2405;letter-spacing:.01em}
 .sh-x{
   width:26px;height:26px;border-radius:50%;font-size:12px;line-height:1;color:#4a3413;
   background:rgba(0,0,0,.07);border:1.5px solid rgba(74,52,19,.35);
@@ -1445,6 +1446,22 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ctile .cs{display:block;margin-top:1px;font-size:6.4px;line-height:1.15;color:#6a4a1a;letter-spacing:-.02em;white-space:nowrap}
 .ctile .cs u{text-decoration:none;opacity:.75}
 .ctile .cs b{display:inline;font-size:6.8px;font-weight:700;color:#2a1c06}
+.ctile .trlv{position:absolute;left:2px;bottom:2px;padding:0 3px;border-radius:5px;background:rgba(52,110,26,.92);color:#f2ffe2;font-size:6.2px;font-weight:800;line-height:1.35;letter-spacing:-.02em}
+.pt-chip{display:inline-flex;align-items:center;gap:2px;margin-left:6px;padding:2px 7px;border-radius:9px;background:linear-gradient(#fff8dc,#efd489);border:1.4px solid #b8891f;color:#3a2404;font-size:9px;font-weight:700;white-space:nowrap}
+.pt-chip b{font-size:10px;color:#8a3a0c}
+.pt-chip i{font-style:normal;font-size:8px;color:#6d5318}
+.cdet .trbox{margin:7px 2px 0;padding:7px 8px 6px;border-radius:10px;background:rgba(60,126,40,.07);border:1.4px solid rgba(74,110,32,.30)}
+.cdet .trhd{display:flex;align-items:baseline;gap:6px;font-size:10.5px;color:#2f2405;font-weight:700}
+.cdet .trhd b{color:#2f7a20;font-size:12px}
+.cdet .trhd em{margin-left:auto;font-style:normal;font-size:8.5px;color:#5c6b3a}
+.cdet .trgain{margin-top:2px;font-size:9px;color:#3f5a22}
+.cdet .trwallet{margin-top:3px;font-size:8.8px;color:#6a4a1a}
+.cdet .trwallet b{color:#8a3a0c}
+.cdet .trbtns{margin-top:6px}
+.cdet .trbtns button{flex:1;white-space:nowrap;font-size:9.5px;padding:0 3px}
+.cdet .trbtns button[disabled]{opacity:.45;filter:grayscale(.5)}
+.cbar u .trb{display:inline-block;margin-left:3px;padding:0 2px;border-radius:4px;background:#e8f6da;color:#2f7a20;font-style:normal;font-size:8px;font-weight:800}
+.ctile{position:relative}
 .ctile.g-G{background:linear-gradient(#fff7d2,#f0cb6c);border-color:#b8860b;box-shadow:inset 0 0 0 1px rgba(255,255,255,.55)}
 .ctile.g-S{background:linear-gradient(#fdfefe,#dde6ee);border-color:#8d9aa6}
 .ctile.g-B{background:linear-gradient(#fbeee0,#e6c7a1);border-color:#a5713f}
@@ -1479,6 +1496,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .cdet .btnrow{display:flex;gap:6px;width:100%;margin-top:7px}
 .cdet .btnrow button{flex:1 1 0;height:36px;border-radius:9px;font-family:var(--ui);font-size:10.5px;color:#3f2400;background:linear-gradient(#ffeaa4,#ffc42e);border:2px solid #5e3d00;box-shadow:0 3px 0 #4a3000}
 .cdet .btnrow button.ghost{background:rgba(74,52,19,.08);border:1.5px dashed rgba(74,52,19,.35);color:#4a3413;box-shadow:none}
+.cdet .trbox .btnrow{display:flex;gap:5px}
+.cdet .trbox .btnrow button{flex:1 1 0;white-space:nowrap;font-size:9px;letter-spacing:-.02em;padding:0 3px;min-width:0}
+.cdet .trbox .btnrow button.ghost{font-size:8.6px}
 
 /* 뽑기 */
 .pack-stage{position:relative;height:168px;display:flex;align-items:center;justify-content:center;margin:2px 0 4px}
@@ -1714,7 +1734,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
 .choice-tabs button.on{background:linear-gradient(#fffdf6,#f5dfa6);border-color:#8a6a22;font-weight:700}
 .choice-list{max-height:230px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;padding-right:2px}
-.choice-row{display:grid;grid-template-columns:40px minmax(0,1fr) 34px 44px 50px;gap:4px;align-items:center;
+.choice-row{display:grid;grid-template-columns:38px minmax(0,1fr) 46px 42px 46px;gap:4px;align-items:center;white-space:nowrap;
   padding:4px 6px;border-radius:8px;font-family:var(--ui);font-size:9.5px;color:#2a1c06;text-align:left;
   background:rgba(74,52,19,.06);border:1.5px solid rgba(74,52,19,.18)}
 .choice-row i{font-style:normal;font-size:7.5px;font-weight:700;text-align:center;border-radius:5px;padding:1px 0}
@@ -1722,9 +1742,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .choice-row i.g-S{background:#dfe7ee;color:#39506a}
 .choice-row i.g-G{background:#ffe9a0;color:#6b4a00}
 .choice-row b{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.choice-row em{font-style:normal;font-size:8px;color:#6d5320}
-.choice-row u{text-decoration:none;font-size:8.5px;font-weight:700;color:#1f4f8a}
-.choice-row s{text-decoration:none;font-size:7.5px;color:#7a5a24;text-align:right}
+.choice-row em{font-style:normal;font-size:8px;color:#6d5320;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.choice-row u{text-decoration:none;font-size:8.5px;font-weight:700;color:#1f4f8a;white-space:nowrap}
+.choice-row s{text-decoration:none;font-size:7.5px;color:#7a5a24;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .choice-row:active{transform:translateY(1px)}
 
 /* ---- 채팅 (전체 · 1:1) ---- */
@@ -1930,8 +1950,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js"></script>
-<script src="byb-cloud.js?v=2026-12-09a"></script>
+<script src="config.js?v=2026-12-09c"></script>
+<script src="byb-cloud.js?v=2026-12-09c"></script>
 </head>
 <body>
 <div id="stage">
@@ -2272,6 +2292,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <div class="sh-hd">
         <b id="collTitle">선수 보관함</b>
         <span class="sh-sub" id="collSum">보유 13 / 213</span>
+        <span class="pt-chip" id="ptChip"><b>0</b>P</span>
         <button class="sh-x" id="collX" type="button" aria-label="닫기">✕</button>
       </div>
       <div class="cflt" id="collFilters">
@@ -2399,6 +2420,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
           <option value="choice_bronze">브론즈 선수 선택팩 · 원하는 브론즈</option>
           <option value="choice_silver">실버 선수 선택팩 · 원하는 실버</option>
           <option value="choice_gold">골드 선수 선택팩 · 원하는 골드</option>
+          <option value="points">포인트 · 1개 = 400P</option>
+          <option value="retrain">재훈련권 · 1개 = 1장</option>
         </select>
         <input id="giftMsg" type="text" maxlength="60" placeholder="함께 보낼 메시지 (선택)">
         <button id="giftGo" type="button">🎁 선물 보내기</button>
@@ -5054,36 +5077,20 @@ function renderField(now, dim) {
     const rebound = !!P.wallFx;                     // 담장 맞고 리바운드된 타구
     const L = P.pred.land;
     const sp = pf(L.x, L.z, 0);
-    const rr = 15 * (0.65 + 0.5 * sp.sc);
-    const pulse = 0.55 + 0.25 * Math.sin(G.clock * (rebound ? 9 : 6));
+    const rr = 13 * (0.65 + 0.5 * sp.sc);
+    /* 원작은 착지점에 화려한 고리를 띄우지 않는다 — 공 그림자가 내려앉을 자리에
+       옅게 짙어지는 정도만 둔다(담장 맞고 튕긴 공만 주황 빛을 준다) */
     g.save();
-    // 바닥 그림자
-    g.fillStyle = rebound ? 'rgba(60,28,4,.34)' : 'rgba(9,22,6,.34)';
-    g.beginPath(); g.ellipse(sp.sx, sp.sy, rr, rr * 0.40, 0, 0, TAU); g.fill();
-    // 점선 고리 (뜬공=크림색, 담장 맞고 튕긴 공=주황색)
-    g.strokeStyle = rebound
-      ? 'rgba(255,157,59,' + (0.80 * pulse + 0.20).toFixed(2) + ')'
-      : 'rgba(255,244,190,' + (0.85 * pulse + 0.15).toFixed(2) + ')';
-    g.lineWidth = rebound ? 2.8 : 2.2;
-    g.setLineDash(rebound ? [9, 4] : [6, 5]);
-    g.beginPath(); g.ellipse(sp.sx, sp.sy, rr * 1.45, rr * 0.58, 0, 0, TAU); g.stroke();
-    g.setLineDash([]);
-    // 십자 표시
-    g.strokeStyle = rebound ? 'rgba(255,190,110,.95)' : 'rgba(255,250,225,.85)'; g.lineWidth = 1.6;
-    g.beginPath();
-    g.moveTo(sp.sx - rr * 0.42, sp.sy); g.lineTo(sp.sx + rr * 0.42, sp.sy);
-    g.moveTo(sp.sx, sp.sy - rr * 0.20); g.lineTo(sp.sx, sp.sy + rr * 0.20);
-    g.stroke();
-    // 담장 맞은 타구는 링 위에 '튕김' 꼬리표
+    const lg2 = g.createRadialGradient(sp.sx, sp.sy, 1, sp.sx, sp.sy, rr * 1.5);
     if (rebound) {
-      g.font = '700 10px "Black Han Sans", sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      const tw = g.measureText('담장 맞고 튕김').width + 10;
-      g.fillStyle = 'rgba(255,140,36,.92)';
-      roundRect(g, sp.sx - tw / 2, sp.sy - rr * 1.0 - 13, tw, 13, 6); g.fill();
-      g.fillStyle = '#3a1c00';
-      g.fillText('담장 맞고 튕김', sp.sx, sp.sy - rr * 1.0 - 6);
+      lg2.addColorStop(0, 'rgba(255,150,50,.34)');
+      lg2.addColorStop(1, 'rgba(255,150,50,0)');
+    } else {
+      lg2.addColorStop(0, 'rgba(9,22,6,.30)');
+      lg2.addColorStop(1, 'rgba(9,22,6,0)');
     }
+    g.fillStyle = lg2;
+    g.beginPath(); g.ellipse(sp.sx, sp.sy, rr * 1.5, rr * 0.62, 0, 0, TAU); g.fill();
     g.restore();
   }
 
@@ -5098,33 +5105,23 @@ function renderField(now, dim) {
     const walled = !!(P.wallFx && P.t - P.wallFx < 2.2);
     const air = b.h > 2.4;
 
-    /* ---- 1) 바닥 그림자: 빛은 오른쪽 위 → 그림자는 왼쪽 아래로 길게 떨어진다 ---- */
-    const shW = (rolling ? 5.2 : 6.0 + b.h * 0.20) * ps;
-    const shH = (rolling ? 2.1 : 2.3 + b.h * 0.055) * ps;
-    const ox = (rolling ? 0.8 : 1.2 + b.h * 0.10) * ps;
-    const oy = (rolling ? 0.8 : 1.5 + b.h * 0.05) * ps;
-    g.fillStyle = walled ? 'rgba(120,52,8,.16)' : 'rgba(10,24,7,' + (rolling ? 0.17 : 0.13) + ')';
-    g.beginPath(); g.ellipse(gp.sx - ox * 1.2, gp.sy + oy * 1.3, shW * 1.45, shH * 1.6, 0, 0, TAU); g.fill();
-    g.fillStyle = walled ? 'rgba(150,58,6,.42)' : 'rgba(8,20,6,' + (rolling ? 0.62 : (0.30 + 0.22 * (1 - up))).toFixed(2) + ')';
+    /* ---- 1) 바닥 그림자 — 원작처럼 공 바로 아래에 작고 진한 타원 하나만 둔다.
+       공이 높이 뜰수록 그림자가 밝아지고 둥글어져서 "높이"가 읽힌다.
+       (예전에는 큰 번짐·세로 안내선·높이 눈금까지 그려 UI처럼 보였다) ---- */
+    const shW = (rolling ? 4.6 : 4.9 + b.h * 0.075) * ps;
+    const shH = (rolling ? 1.9 : 2.0 + b.h * 0.020) * ps;
+    const ox = (rolling ? 0.6 : 0.9 + b.h * 0.030) * ps;
+    const oy = (rolling ? 0.5 : 0.8 + b.h * 0.012) * ps;
+    g.fillStyle = walled ? 'rgba(150,58,6,.40)' : 'rgba(8,20,6,' + (rolling ? 0.55 : (0.34 + 0.16 * (1 - up))).toFixed(2) + ')';
     g.beginPath(); g.ellipse(gp.sx - ox, gp.sy + oy, shW, shH, 0, 0, TAU); g.fill();
 
-    /* ---- 2) 뜬공: 그림자와의 수직 거리 · 높이 안내선 · 높이 눈금 ---- */
+    /* ---- 2) 높이 표시는 그림자와의 간격만으로 — 별도 안내선·눈금은 그리지 않는다 ---- */
     if (air) {
       g.save();
-      g.lineWidth = 2.6; g.strokeStyle = 'rgba(12,26,8,.30)';
-      g.beginPath(); g.moveTo(gp.sx - ox, gp.sy + oy); g.lineTo(bp.sx, bp.sy); g.stroke();
-      g.lineWidth = 1.2; g.setLineDash([4, 4]);
-      g.strokeStyle = 'rgba(255,250,220,' + (0.34 + 0.30 * up).toFixed(2) + ')';
+      g.strokeStyle = 'rgba(255,250,226,' + (0.10 + 0.10 * up).toFixed(2) + ')';
+      g.lineWidth = 1; g.setLineDash([2, 5]);
       g.beginPath(); g.moveTo(gp.sx - ox, gp.sy + oy); g.lineTo(bp.sx, bp.sy); g.stroke();
       g.setLineDash([]);
-      g.strokeStyle = 'rgba(255,248,205,.55)'; g.lineWidth = 1.2;
-      g.beginPath(); g.ellipse(gp.sx - ox, gp.sy + oy, shW * 1.5, shH * 1.5, 0, 0, TAU); g.stroke();
-      for (let i = 1; i <= 3; i++) {
-        const t2 = i / 3.2;
-        const px = lerp(gp.sx - ox, bp.sx, t2), py = lerp(gp.sy + oy, bp.sy, t2);
-        g.fillStyle = 'rgba(255,250,225,.45)';
-        g.fillRect(px - 2.4, py - 0.7, 4.8, 1.4);
-      }
       g.restore();
     }
 
@@ -5139,11 +5136,11 @@ function renderField(now, dim) {
           g.strokeStyle = 'rgba(255,150,40,' + (0.72 * k * k + 0.10).toFixed(2) + ')';
           g.lineWidth = Math.max(1.4, 11 * k * k);
         } else if (rolling) {
-          g.strokeStyle = 'rgba(228,246,196,' + (0.22 * k).toFixed(2) + ')';
-          g.lineWidth = Math.max(0.7, 5 * k);
+          g.strokeStyle = 'rgba(228,246,196,' + (0.16 * k).toFixed(2) + ')';
+          g.lineWidth = Math.max(0.7, 4 * k);
         } else {
-          g.strokeStyle = 'rgba(255,255,255,' + (0.40 * k * k) + ')';
-          g.lineWidth = Math.max(0.8, 8 * k * k);
+          g.strokeStyle = 'rgba(255,255,255,' + (0.22 * k * k) + ')';
+          g.lineWidth = Math.max(0.8, 4.5 * k * k);
         }
         g.beginPath(); g.moveTo(a1.sx, a1.sy); g.lineTo(a2.sx, a2.sy); g.stroke();
       }
@@ -5177,8 +5174,8 @@ function renderField(now, dim) {
         g.restore();
       } else if (age > 1.6) P.wallHit = null;
     }
-    /* ---- 4) 공: 높이 뜰수록 커지고(원근), 땅볼은 지면에 붙어 작게 ---- */
-    const r = clamp((rolling ? 7.0 : 8.2) * (0.70 + 0.44 * gp.sc) * (1 + Math.pow(Math.max(0, b.h), 1.18) / 125), 6, 21);
+    /* ---- 4) 공: 원작처럼 크기가 크게 변하지 않는다 (땅볼은 살짝 작게, 뜬공은 조금만 크게) ---- */
+    const r = clamp((rolling ? 6.4 : 7.4) * (0.72 + 0.40 * gp.sc) * (1 + Math.pow(Math.max(0, b.h), 1.15) / 210), 5.5, 13.5);
     if (G.night) {
       const ng = g.createRadialGradient(bp.sx, bp.sy, 1, bp.sx, bp.sy, r * 3.4);
       ng.addColorStop(0, 'rgba(255,250,215,.55)');
@@ -5188,23 +5185,7 @@ function renderField(now, dim) {
     }
     drawBall(g, bp.sx, bp.sy, r, rolling ? (P.t * 9) : 0);
 
-    /* ---- 5) 타구 종류 꼬리표: 뜬공 / 땅볼 / 박맞공 ---- */
-    if (P.active && P.hit && (P.t < 1.5 || walled)) {
-      const tag = walled ? '박맞공!' : rolling ? '땅볼' : (P.type === 'hr' ? '홈런!' : '뜬공');
-      const col = walled ? 'rgba(255,138,28,.95)' : rolling ? 'rgba(74,166,60,.92)' : 'rgba(255,248,214,.94)';
-      const fg = (walled || rolling) ? '#fff8e6' : '#3a2a08';
-      /* 담장을 맞은 순간은 공·펜스·수비수가 한곳에 몰린다 — 꼬리표를 옆으로 비켜 세워
-         맞은 자리를 가리지 않게 한다(지면·공 위가 아니라 오른쪽 옆). */
-      const tagDx = walled ? 46 : 0, tagLift = walled ? 18 : 17;
-      g.save();
-      g.font = '700 10px "Black Han Sans", sans-serif';
-      g.textAlign = 'center'; g.textBaseline = 'middle';
-      const tw = g.measureText(tag).width + 12;
-      g.fillStyle = col;
-      roundRect(g, bp.sx + tagDx - tw / 2, bp.sy - r - tagLift, tw, 14, 7); g.fill();
-      g.fillStyle = fg; g.fillText(tag, bp.sx + tagDx, bp.sy - r - tagLift + 7);
-      g.restore();
-    }
+    /* ---- 5) 타구 종류는 궤적·그림자·공 높이로 읽힌다 — 공 위에 글자 꼬리표는 붙이지 않는다(원작) ---- */
   }
   drawSparks(g);
 
@@ -7193,7 +7174,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.2';
+const BUILD = '2026-12-09.3';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -9129,22 +9110,21 @@ function settlePitcher(limit) {
   const d = Math.hypot(p.x - p.hx, p.z - p.hz);
   if (d > (limit === undefined ? 9 : limit)) return false;
   if (d > 0.15) spawnDust(p.x, p.z, 3);
+  /* 1루 커버 등에서 돌아올 때 남아 있는 추격·커버 플래그를 반드시 끈다
+     (cv=1 이 남으면 updateFieldersIdle 이 투수를 건너뛰어 마운드가 비었다 — bug 16) */
+  p.chase = false; p.cover = false; p.role = ''; p.tx = p.hx; p.tz = p.hz;
   p.x = p.hx; p.z = p.hz; p.spd = 0; p.pose = 'pitch2'; p.run = 0;
   return true;
 }
 function beginWindup() {
   if (G.phase !== 'ready' || G.off !== 'A') return;
   if (G.paused) { G.wantWindup = true; return; }   // TIME OUT 중이면 멈춰 두었다가 재개 뒤에
-  /* 투수가 마운드에 도착하기 전에 투구하던 현상 — 자리에 닿을 때까지 잠깐 미룬다 */
+  /* 투수가 마운드에 도착하기 전에 투구하던 현상 — 자리에 닿을 때까지 잠깐 미룬다.
+     타석 전환 직전 1루 커버에 나가 있던 투수는 플래그를 끄고 곷바로 마운드로 돌린다. */
   if (pitcherHomeDist() > 1.2) {
-    settlePitcher(3.2);
-    if (pitcherHomeDist() > 1.2) {
-      clearTimeout(G.windWaitT);
-      G.windWaitT = setTimeout(() => {
-        if (G.phase === 'ready' && G.off === 'A') beginWindup();   // 일시정지 중이면 beginWindup이 예약만 해 둔다
-      }, 80);
-      return;
-    }
+    const pf0 = pitcherFig();
+    if (pf0) { pf0.chase = false; pf0.cover = false; pf0.role = ''; }
+    settlePitcher(9999);
   }
   settlePitcher(1.2);
   maybeCpuSwap(false);                        // 위기 + 지친 투수 → CPU 불펜
@@ -11078,13 +11058,15 @@ function coverFirstBase() {
   if (!b1) return;
   if (P.chaser === b1 || b1 === P.holder) return;            // 공을 쫓거나 쥐고 있으면 제자리
   if (b1.role === 'cut' || b1.role === 'backup' || b1.role === 'backupP') return;
+  /* 다른 역할(shift 등)로 빠져 있어도 1루수가 할 일은 1루를 밟는 것이다 */
   const br = batterRunner();
   if (br && (br.out || br.done)) return;                     // 타자가 이미 아웃·세이프
   const bag = baseTarget(1);
   const d = Math.hypot(b1.x - bag.x, b1.z - bag.z);
   b1.cover = true; b1.chase = true; b1.role = 'cover1';
-  b1.tx = bag.x; b1.tz = bag.z;                              // 베이스를 밟는다
+  b1.tx = bag.x - 0.6; b1.tz = bag.z - 0.4;                  // 베이스를 밟는다
   b1.moveAt = (d < 1.2) ? b1.moveAt : Math.min(b1.moveAt || P.t, P.t + 0.04);
+
 }
 
 function baseTarget(b) { return b >= 4 ? { x: 0, z: 0.3 } : BASES[b]; }
@@ -11123,18 +11105,25 @@ function assignDefence(o) {
   leadBase = Math.min(4, Math.max(2, leadBase));
 
   if (infield) {
+    /* 내야 땅볼: 타구 반대쪽 미들 야수가 2루 **베이스를 밟는다** (베이스에서 5ft 떨어진
+       자리에 서 있으면 송구가 와도 포스 아웃이 화면에서 안 잡힌다) */
     const cover2 = sideRight ? ss : b2;
     if (cover2 && cover2 !== best && !cover2.chase) {
       cover2.chase = true; cover2.cover = true; cover2.role = 'cover2';
-      cover2.tx = BASES[2].x - (sideRight ? 5.2 : -5.2);
-      cover2.tz = BASES[2].z - 3.4;
+      cover2.tx = BASES[2].x - (sideRight ? 2.0 : -2.0);
+      cover2.tz = BASES[2].z - 0.9;
       P.coverers.push(cover2);
     }
   } else {
-    /* 외야: 타구 쪽 미들 야수가 중계로, 반대쪽은 2루로 들어간다 */
-    const cut = sideRight ? b2 : ss;
-    const cover2 = sideRight ? ss : b2;
-    if (cut && cut !== best && !cut.chase) {
+    /* 외야 타구: **2루수(2B)가 2루 베이스를 우선 커버**하고, 유격수(SS)가 중계를 선다.
+       2루수가 공을 쫓거나 이미 중계를 서야 하는 경우에만 유격수가 2루로 들어간다.
+       (예전에는 타구 방향에 따라 외야수·중계 야수가 2루 커버로 잡히고 2루에 아무도 없었다) */
+    const avail = f => f && f !== best && !f.chase;
+    let cut = null, cover2 = null;
+    if (avail(ss) && avail(b2)) { cut = ss; cover2 = b2; }
+    else if (avail(b2)) { cover2 = b2; }
+    else if (avail(ss)) { cut = ss; }
+    if (cut) {
       const bt = baseTarget(leadBase);
       const dx = bt.x - tgt.x, dz = bt.z - tgt.z, L = Math.hypot(dx, dz) || 1;
       const back = clamp(L * 0.55, 18, 74);
@@ -11143,9 +11132,10 @@ function assignDefence(o) {
       cut.tz = bt.z - (dz / L) * back;
       P.cutF = cut; P.cutBase = leadBase;
     }
-    if (cover2 && cover2 !== best && !cover2.chase) {
+    if (cover2) {
       cover2.chase = true; cover2.cover = true; cover2.role = 'cover2';
-      cover2.tx = BASES[2].x + 4.6; cover2.tz = BASES[2].z - 3.4;
+      cover2.tx = BASES[2].x - (sideRight ? 1.4 : -1.4);
+      cover2.tz = BASES[2].z - 0.8;
       P.coverers.push(cover2);
     }
     /* 백업: 쫓는 야수 뒤로 가장 가까운 다른 외야수가 붙는다 */
@@ -11165,12 +11155,18 @@ function assignDefence(o) {
   /* 1루: 1루수가 공을 쫓으면 투수가 커버, 아니면 1루수가 베이스를 지킨다 */
   if (b1) {
     if (b1 === best && pit && pit !== best) {
+      /* 1루수가 직접 공을 잡으면 투수가 1루 베이스로 전력 베이스 커버 */
       pit.chase = true; pit.cover = true; pit.role = 'cover1';
-      pit.tx = BASES[1].x - 4.8; pit.tz = BASES[1].z - 2.8;
+      pit.tx = BASES[1].x - 1.2; pit.tz = BASES[1].z - 0.6;
       P.coverers.push(pit);
-    } else if (b1 !== best && !b1.chase) {
-      b1.role = 'hold1';
-      b1.tx = BASES[1].x - 4.6; b1.tz = BASES[1].z - 2.9;
+    } else if (b1 !== best) {
+      /* 1루수는 베이스를 밟고 송구를 기다린다 (지시: "1루수 좀 1루에 들어가게") —
+         역할을 hold1 로 남기지 않고 바로 cover1 으로 달리게 해서
+         중간에 멈칫하거나 shift 로 빠지는 일이 없게 한다 */
+      b1.chase = true; b1.cover = true; b1.role = 'cover1';
+      b1.tx = BASES[1].x - 1.2; b1.tz = BASES[1].z - 0.6;
+      b1.moveAt = Math.min(b1.moveAt || P.t, P.t + 0.04);
+      P.coverers.push(b1);
     }
   }
   /* 3루: 주자가 3루로 달리면 3루수가 베이스를 지키거나 커버로 들어간다 */
@@ -11637,6 +11633,8 @@ function updateFieldersIdle(dt) {
   const hurry = (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch');
   for (const f of G.fielders) {
     if (!f) continue;
+    /* 투수는 플레이가 끝났으면 무조건 마운드로 — 커버 플래그가 남아 있어도 돌려보낸다 */
+    if (f.p && f.p.pos === 'P' && (f.chase || f.cover)) { f.chase = false; f.cover = false; f.role = ''; }
     if (f.chase || f.cover) continue;
     const dx = f.hx - f.x, dz = f.hz - f.z;
     const d = Math.hypot(dx, dz);
@@ -11746,7 +11744,7 @@ function updatePlay(dt) {  if (!P.active) return;
         ? clamp(0.15 - fld * 0.016 + (f.reactJit || 0) * 0.7 - errFree() * 0.02 + dDef.react, 0.02, 0.30)
         : 0);
     }
-    const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? 0.86 : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
+    const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
     /* 가감속: 먼 거리는 전력으로 달리고, 공 근처에서만 줄여 들어간다 */
     let want = 0;
     if (P.t >= f.moveAt && d > 0) {
@@ -12315,14 +12313,17 @@ function updatePlay(dt) {  if (!P.active) return;
     /* 공을 쥔 야수가 그 베이스에 서서 기다리는 경우(태그 대기)는 방치가 아니다.
        야수가 그 베이스에 없는데 주자가 달리는 중이면 진짜 송구 누락이다. */
     const realAdv = adv.filter(r => {
-      const bt = baseTarget(r.target);
+      if (r.tagPending) return false;                   // 태그를 기다리는 중 — 방치가 아니다
       if (!P.holder) return true;
-      return Math.hypot(P.holder.x - bt.x, P.holder.z - bt.z) > 12;
+      /* 잡을 수 없는 진루(이미 세이프가 확정된 주자)는 기다리는 게 정상 — 잡을 수 있을 때만 신고 */
+      try { if (!throwCanOut(r, r.target)) return false; } catch (e) { }
+      const bt = baseTarget(r.target);
+      return Math.hypot(P.holder.x - bt.x, P.holder.z - bt.z) > 20;
     });
     if (realAdv.length && !P.throw && P.holder && !P.holdDone) {
       P.holdSince = P.holdSince || P.t;
-      const settled = P.t - (P.catchAt || 0) < 0.9;      // 포구 직후 자세를 잡는 시간은 제외
-      if (!settled && P.t - P.holdSince > 1.8) {
+      const settled = P.t - (P.catchAt || 0) < 1.1;      // 포구 직후 자세를 잡는 시간은 제외
+      if (!settled && P.t - P.holdSince > 2.2) {
         diagAnomaly('hold', { holder: P.holder.p.pos, n: realAdv.length, to: realAdv[0] ? realAdv[0].target : 0, cutDone: !!P.cutDone });
         P.holdSince = P.t;                      // 한 번 찍고 1.8초 뒤 다시 본다
       }
@@ -12560,32 +12561,65 @@ function pickLiveThrowTarget() {
 function assignCoverForThrow(base, thrower) {
   if (!base) return null;
   const tgt = baseTarget(base);
-  const side = base === 1 ? -1 : 1;
   const roleWanted = base === 1 ? 'cover1' : base === 2 ? 'cover2' : base === 3 ? 'cover3' : null;
   /* 이미 그 베이스를 지키러 가고 있는 야수(커버)가 있으면 그대로 쓴다 */
   const existing = roleWanted ? G.fielders.find(f => f !== thrower && f.role === roleWanted) : null;
-  if (existing) { P.coverTag = { f: existing, base: base, still: true }; return existing; }
-  if (base === 1) {
-    const b1m = G.fielders.find(f => f !== thrower && f.p.pos === '1B');
-    if (b1m) { P.coverTag = { f: b1m, base: base, still: true }; return b1m; }
+  if (existing) {
+    if (Math.hypot(existing.x - tgt.x, existing.z - tgt.z) > 2.5) {
+      existing.chase = true; existing.cover = true; existing.tx = tgt.x; existing.tz = tgt.z;
+    }
+    P.coverTag = { f: existing, base: base, still: true };
+    return existing;
   }
-  let best = null, bd = 1e9;
-  for (const f of G.fielders) {
-    if (f === thrower) continue;
-    if (f.p.pos === 'C' && base !== 4) continue;
-    if (f.role === 'cut' || f.role === 'backup' || f.role === 'backupP') continue;
-    const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
-    if (d < bd) { bd = d; best = f; }
+  /* 베이스마다 그 자리를 원래 맡는 내야수를 먼저 본다.
+     2루는 2루수 → 유격수, 3루는 3루수 → 유격수, 1루는 1루수 → 투수.
+     외야수는 내야수가 아무도 없을 때만 나온다 (예전에는 중견수가 2루 커버로 38ft를 달렸다). */
+  const PREF = {
+    1: ['1B', 'P', '3B', '2B', 'SS'],
+    2: ['2B', 'SS', '3B', '1B', 'P'],
+    3: ['3B', 'SS', '2B', '1B', 'P'],
+    4: ['C', '1B', '3B', 'P', '2B', 'SS']
+  };
+  const ORDER = PREF[base] || ['SS', '2B', '3B', '1B', 'P'];
+  const usable = f => f && f !== thrower && f !== P.holder && f !== P.chaser &&
+    !(f.p.pos === 'C' && base !== 4) && f.role !== 'backup' && f.role !== 'backupP';
+  let pick = null;
+  for (const pos of ORDER) {
+    pick = G.fielders.find(f => f.p.pos === pos && usable(f));
+    if (pick) break;
   }
-  if (!best) return null;
-  if (bd < 4.2) { P.coverTag = { f: best, base: base, still: true }; return best; }
-  best.chase = true; best.cover = true; best.role = 'coverT';
-  diag('cover', { base: base, f: best.p.n + '/' + best.p.pos, d: r1(bd) });
-  best.tx = tgt.x + (base === 4 ? 2.4 : 3.2) * side;
-  best.tz = tgt.z - 2.6;
-  best.moveAt = Math.min(best.moveAt || P.t, P.t + 0.06);
-  P.coverTag = { f: best, base: base, still: false };
-  return best;
+  if (!pick) {
+    /* 내야수가 모두 묶였을 때만 가까운 야수 (포수·외야수 포함) */
+    let bd = 1e9;
+    for (const f of G.fielders) {
+      if (!usable(f)) continue;
+      const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
+      if (d < bd) { bd = d; pick = f; }
+    }
+  }
+  if (!pick) return null;
+  /* 중계를 서던 야수가 베이스로 가야 하면 중계 역할은 다른 내야수에게 넘긴다 */
+  if (pick.role === 'cut') {
+    if (P.cutF === pick) {
+      const alt = G.fielders.find(f => f !== pick && usable(f) && (f.p.pos === 'SS' || f.p.pos === '2B' || f.p.pos === '3B' || f.p.pos === '1B'));
+      if (alt) {
+        const bb = P.lastLand || P.ball;
+        alt.chase = true; alt.role = 'cut';
+        alt.tx = (bb.x + tgt.x) / 2; alt.tz = (bb.z + tgt.z) / 2;
+        P.cutF = alt; P.cutBase = base;
+      }
+    }
+  }
+  const d = Math.hypot(pick.x - tgt.x, pick.z - tgt.z);
+  if (d < 2.0) { P.coverTag = { f: pick, base: base, still: true }; return pick; }
+  pick.chase = true; pick.cover = true; pick.role = roleWanted || 'coverT';
+  pick.tx = tgt.x - (base === 4 ? 0 : 0.6);
+  pick.tz = tgt.z - (base === 4 ? 0 : 0.4);
+  pick.moveAt = Math.min(pick.moveAt || P.t, P.t + 0.06);
+  if (P.coverers) P.coverers.push(pick);
+  diag('cover', { base: base, f: pick.p.n + '/' + pick.p.pos, d: r1(d) });
+  P.coverTag = { f: pick, base: base, still: false };
+  return pick;
 }
 
 function pickThrower() {
@@ -12854,8 +12888,10 @@ function endPlay() {
   P.afterCatch = false;
   P.backup = null; P.loose = null;
   for (const f of G.fielders) {
-    if (f.chase) { f.chase = false; f.cover = false; f.tx = f.hx; f.tz = f.hz; }
-    f.pose = 'idle'; f.run = 0; f.spd = 0; f.throwT = 0;
+    /* 추격·커버 플래그를 조건 없이 모두 끈다 (cover 만 켜진 채 남으면 야수가 굳는다) */
+    f.chase = false; f.cover = false; f.role = '';
+    f.tx = f.hx; f.tz = f.hz;
+    f.pose = 'idle'; f.run = 0; f.spd = 0; f.throwT = 0; f.glove = false;
   }
   showThrowPad(false);
   /* 원작 97의 INSTANT REPLAY: 근접 승부가 있었던 플레이를 전광판에 다시 보여 준다 */
@@ -14118,7 +14154,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js"></script>
+<script src="cards.js?v=2026-12-09c"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -14155,11 +14191,26 @@ window.__test = {
     masterX: q('masterX'), masterClose: q('masterClose')
   };
 
-  var st = { user: null, nick: '', mode: 'in', busy: false, saving: false, timer: 0, admin: false, qa: false, dirty: false, rankTab: 'normal' };
+  var st = { user: null, nick: '', mode: 'in', busy: false, saving: false, timer: 0, admin: false, qa: false, dirty: false, rankTab: 'normal', saveFail: 0, retryT: 0 };
 
   /* ---------- localStorage helpers ---------- */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { } }
+  /* 이 브라우저의 게임 데이터(전적·라인업·카드·팩·포인트·훈수·주간 미션)를 전부 비운다.
+     서버 player_saves 는 그대로 두고, 다음 hydrate 가 그 계정 것만 다시 내려받는다. */
+  function wipeLocalData(keepNick) {
+    var nick = keepNick ? (lsGet(NICK_KEY) || '') : '';
+    try {
+      var keys = [];
+      for (var i = 0; i < localStorage.length; i++) {
+        var k = localStorage.key(i);
+        if (k && k.indexOf('byb.') === 0) keys.push(k);
+      }
+      keys.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
+    } catch (e) { }
+    try { if (window.BYBWeekly && window.BYBWeekly.reset) window.BYBWeekly.reset(); } catch (e) { }
+    if (nick) { try { localStorage.setItem(NICK_KEY, nick); } catch (e) { } }
+  }
 
   function readStats() {
     var act = currentActivity();
@@ -14187,6 +14238,18 @@ window.__test = {
       master: readMaster(),
       activity: { s: act[0], d: act[1], at: new Date().toISOString() }
     };
+    /* 포인트·재훈련권·훈련 배분도 계정(player_saves.stats)에 같이 남긴다 */
+    try {
+      if (window.CardGame && window.CardGame.points) {
+        s.points = window.CardGame.points();
+        s.retrain = window.CardGame.retrain();
+        if (window.CardGame.cloudState) {
+          var cs2 = window.CardGame.cloudState();
+          s.train = cs2.train || {};
+          s.rtPaid = cs2.rtPaid;
+        }
+      }
+    } catch (e) { }
     if (st.admin) s.admin = 1;
     if (st.qa) s.qa = 1;
     /* 순위표에서 다른 사람의 카드·라인업을 볼 수 있게 요약본을 stats(공개 뷰)에 함께 싣는다 */
@@ -14541,13 +14604,24 @@ window.__test = {
   }
 
   /* ---------- 화면 상태 ---------- */
+  /* 관리자 판별 — 계정 이메일이 admin@baseball.com 일 때만 true */
+  function isAdminUser(u) {
+    if (!u) return false;
+    return String(u.email || '').trim().toLowerCase() === 'admin@baseball.com';
+  }
   function renderAuth() {
     var on = !!st.user;
+    /* 로그인 계정이 관리자가 아니면 무조건 내려놓는다 (계정 전환·세션 만료·게스트 공통) */
+    if (!isAdminUser(st.user)) st.admin = false;
     if (ui.chip) { ui.chip.hidden = !on; ui.chip.textContent = on ? (st.nick || '플레이어') : ''; }
     if (ui.login) ui.login.hidden = on;
     if (ui.logout) ui.logout.hidden = !on;
     if (ui.note) ui.note.hidden = on;
-    if (ui.admin) ui.admin.hidden = !st.admin;
+    if (ui.admin) {
+      ui.admin.hidden = !st.admin;
+      ui.admin.style.display = st.admin ? '' : 'none';
+      ui.admin.setAttribute('aria-hidden', st.admin ? 'false' : 'true');
+    }
     /* QA 계정(qabot)은 경기를 자동으로 돌려 화면을 검증한다 */
     var isQA = !!st.qa;
     if (isQA !== AUTO.on) setAutoPlay(isQA);
@@ -14577,10 +14651,32 @@ window.__test = {
     st.saving = true;
     try {
       await BYBCloud.save({ nickname: st.nick || '플레이어', stats: readStats(), lineup: readLineup() });
+      st.saveFail = 0;
       if (reason !== 'silent' && reason !== 'boot' && reason !== 'auto') say('저장됨 · 전적을 계정에 남겼어요');
       return true;
     } catch (e) {
-      say('저장 실패 · ' + shortErr(e));
+      /* 순단(네트워크·토큰 갱신)으로 저장이 한 번 실패하면 조용히 다시 시도한다.
+         백그라운드 저장 자동 실패는 화면에 띄우지 않는다 (4차 테스트: 재로그인 직후 문구 노출) */
+      st.saveFail = (st.saveFail || 0) + 1;
+      var msg = shortErr(e);
+      var authGone = /로그인이 필요/.test(String(msg));
+      if (!authGone && st.saveFail < 3) {
+        clearTimeout(st.retryT);
+        st.retryT = setTimeout(function () { push('auto'); }, 1200 * st.saveFail);
+        return false;
+      }
+      if (authGone && st.saveFail < 2) {
+        clearTimeout(st.retryT);
+        st.retryT = setTimeout(function () { push('auto'); }, 1500);
+        return false;
+      }
+      if (authGone) {
+        st.user = null; st.nick = ''; st.admin = false; st.qa = false;
+        renderAuth();
+        say('세션이 만료됐어요 · 다시 로그인해 주세요');
+      } else {
+        say('저장 실패 · ' + msg);
+      }
       return false;
     } finally {
       st.saving = false;
@@ -14689,6 +14785,16 @@ window.__test = {
     try { row = await BYBCloud.load(); }
     catch (e) { if (!quiet) say('계정 기록을 불러오지 못했어요 · ' + shortErr(e)); return; }
     if (row) {
+      /* 계정 전환: 직전 로그인(byb.lastUid)과 다른 계정이면 이 브라우저에 남은
+         이전 계정의 전적·카드·팩·포인트·훈수를 먼저 지우고 이 계정 것만 불러온다. */
+      var uidNow = st.user ? String(st.user.id || '') : '';
+      var lastUid = lsGet('byb.lastUid') || '';
+      if (uidNow && lastUid && uidNow !== lastUid) {
+        wipeLocalData(true);
+        try { if (window.CardGame && window.CardGame.wipeAll) window.CardGame.wipeAll(); } catch (e) { }
+        readRecord();
+      }
+      if (uidNow) lsSet('byb.lastUid', uidNow);
       if (row.nickname) st.nick = String(row.nickname).trim() || st.nick;
       var sv = row.stats || {};
       /* 이 브라우저에서 게스트로 플레이한 기록을 계정 통계에 먼저 합친다 (지시 28·29) */
@@ -14696,8 +14802,8 @@ window.__test = {
       var hasGames = (+sv.games > 0) || (+sv.wins > 0) || (+sv.best > 0);
       var cards = (row.lineup && row.lineup.cards) || null;
       var hasCards = !!(window.CardGame && cards && cards.ownedCards && Object.keys(cards.ownedCards).length);
-      if (sv.admin) st.admin = true;
-      if (String(row.nickname || '').trim() === '관리자') st.admin = true;
+      /* 관리자는 오직 admin@baseball.com 계정 하나뿐 — 닉네임·저장값으로는 절대 열리지 않는다 */
+      st.admin = isAdminUser(st.user);
       if (sv.qa) st.qa = true;
       if (String(row.nickname || '').trim() === 'QA봇') st.qa = true;
       /* 🎯 주간 미션 진행도 합치기(같은 주끼리 큰 값, 수령은 한 번이라도) */
@@ -14777,9 +14883,19 @@ window.__test = {
           if ((es >= 400 && es < 500) || ec === '23505') giftSkip[r.id] = 1;
           continue;
         }
-        var info = window.CardGame.addPack(r.pack_type, r.amount);
-        var nm = (info && info.nm) || '카드팩';
-        say('🎁 관리자로부터 ' + nm + ' ' + r.amount + '개를 선물받았습니다!' + (r.message ? ' · ' + String(r.message).slice(0, 40) : ''));
+        var nm = '카드팩', amtTxt = r.amount + '개';
+        if (r.pack_type === 'points') {
+          var pv = Math.max(0, Math.round(+r.amount || 0)) * 400;
+          if (window.CardGame.addPoints) window.CardGame.addPoints(pv);
+          nm = '포인트 ' + pv.toLocaleString('ko-KR') + 'P'; amtTxt = '';
+        } else if (r.pack_type === 'retrain') {
+          if (window.CardGame.addRetrain) window.CardGame.addRetrain(Math.max(1, Math.round(+r.amount || 1)));
+          nm = '재훈련권 ' + Math.max(1, Math.round(+r.amount || 1)) + '장'; amtTxt = '';
+        } else {
+          var info = window.CardGame.addPack(r.pack_type, r.amount);
+          nm = (info && info.nm) || '카드팩';
+        }
+        say('🎁 관리자로부터 ' + nm + ' ' + amtTxt + ' 선물받았습니다!' + (r.message ? ' · ' + String(r.message).slice(0, 40) : ''));
         try { beep('safe'); } catch (e) { }
       }
       pushSoon();
@@ -14869,7 +14985,12 @@ window.__test = {
     try { await push('silent'); } catch (e) { }
     try { await BYBCloud.signOut(); } catch (e) { }
     st.user = null; st.nick = ''; st.admin = false; st.qa = false;
-    if (window.CardGame && window.CardGame.resetGuest) window.CardGame.resetGuest();
+    /* 이 브라우저에 남은 이 계정 데이터를 모두 지운다 — 다음 로그인 계정과 섞이지 않게 */
+    wipeLocalData();
+    if (window.CardGame && window.CardGame.wipeAll) window.CardGame.wipeAll();
+    try { if (typeof setAutoPlay === 'function') setAutoPlay(false); } catch (e) { }
+    try { document.dispatchEvent(new CustomEvent('byb:auth')); } catch (e) { }
+    try { readRecord(); } catch (e) { }
     renderAuth();
     say('로그아웃했어요 · 기록은 계정에 남아 있어요');
   }
@@ -15387,6 +15508,29 @@ window.__test = {
     });
   }
 
+  /* ---------- 포인트 지급 (일반 경기 · 랭킹 마스터 공통) ---------- */
+  function awardPoints(win, diff) {
+    if (!st.user || !window.CardGame || !window.CardGame.awardMatch) return null;
+    var res = window.CardGame.awardMatch(!!win, diff | 0);
+    if (!res || !res.ok) return res;
+    if (res.points) {
+      var dd = Math.abs(diff | 0);
+      say('💰 승리 포인트 +' + res.points.toLocaleString('ko-KR') + 'P (' + 400 + (dd ? ' + ' + dd + '×200' : '') + ') · 보유 ' + res.total.toLocaleString('ko-KR') + 'P');
+      try { beep('safe'); } catch (e) { }
+    }
+    if (res.tickets) {
+      setTimeout(function () {
+        say('🎟️ ' + (5 * Math.floor((totalWinsSafe() / 5))) + '승 달성 · 재훈련권 ' + res.tickets + '장을 받았어요!');
+        try { beep('hr'); } catch (e) { }
+      }, 1600);
+    }
+    return res;
+  }
+  function totalWinsSafe() {
+    var w = +(lsGet('byb.wins') || 0), m = +(lsGet('byb.mw') || 0);
+    return Math.max(0, w) + Math.max(0, m);
+  }
+
   /* ---------- 랭킹 마스터 대결 ---------- */
   function runMaster(row) {
     if (!st.user) { closeSheet(ui.playerSheet); openAuth('in'); say('자동 대결 기록은 로그인 계정에 남습니다'); return; }
@@ -15412,6 +15556,8 @@ window.__test = {
         a: res.me.runs, b: res.op.runs, op: row.nick
       });
     } catch (e) { }
+    /* 랭킹 마스터 승리도 같은 포인트를 준다 */
+    try { awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0)); } catch (e) { }
     pushSoon();
     showMaster(row, res, delta, m);
   }
@@ -15902,8 +16048,11 @@ window.__test = {
       };
       var res = await BYBCloud.client.from('gifts').insert(row).select('id').maybeSingle();
       if (res.error) throw res.error;
-      var nm = pack.value === 'gold' ? '브론즈·실버·골드 팩' : pack.value === 'bronze' ? '브론즈 팩' : '브론즈·실버 팩';
-      out.textContent = (target ? (nick || '회원') + ' 님께' : '전체 회원에게') + ' ' + nm + ' ' + amount + '개를 보냈어요.';
+      var nm = pack.value === 'gold' ? '브론즈·실버·골드 팩' : pack.value === 'bronze' ? '브론즈 팩'
+        : pack.value === 'points' ? '포인트 ' + (amount * 400).toLocaleString('ko-KR') + 'P'
+          : pack.value === 'retrain' ? '재훈련권'
+            : pack.value === 'choice_bronze' ? '브론즈 선택팩' : pack.value === 'choice_silver' ? '실버 선택팩' : pack.value === 'choice_gold' ? '골드 선택팩' : '브론즈·실버 팩';
+      out.textContent = (target ? (nick || '회원') + ' 님께' : '전체 회원에게') + ' ' + nm + (pack.value === 'points' || pack.value === 'retrain' ? '를' : ' ' + amount + '개를') + ' 보냈어요.';
       if (msgEl) msgEl.value = '';
       renderAdminGifts();
     } catch (e) {
@@ -16025,12 +16174,15 @@ window.__test = {
   var baseSaveRecord = window.saveRecord;
   if (typeof baseSaveRecord === 'function') {
     window.saveRecord = function () {
+      var win = !!arguments[0], tie = !!arguments[1];
       var r = baseSaveRecord.apply(this, arguments);
       try {
-        recordGameSession(!!arguments[0], !!arguments[1], {
+        recordGameSession(win, tie, {
           op: (typeof teamOf === 'function' ? teamOf('B').name : '')
         });
       } catch (e) { }
+      /* 승리 포인트: 400P + (점수 차 × 200P) — 로그인 회원만 */
+      try { awardPoints(win, (typeof G !== 'undefined' ? (G.sc.A - G.sc.B) : 0)); } catch (e) { }
       if (st.user) pushSoon();
       else {
         /* 로그인 없이 플레이한 판도 상세히 남긴다 (지시 28·29) */
@@ -16157,13 +16309,13 @@ window.__test = {
     BYBCloud.onAuthChange(function (user) {
       if (user) return;                    /* 로그인/가입은 위 흐름에서 직접 처리 */
       if (!st.user) return;
-      st.user = null; st.nick = '';
+      st.user = null; st.nick = ''; st.admin = false; st.qa = false;
       renderAuth();
     });
   })();
 })();
 </script>
-<script src="chat.js"></script>
+<script src="chat.js?v=2026-12-09c"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
@@ -16338,6 +16490,7 @@ window.__test = {
   window.BYBWeekly = {
     weekKey: weekKey,
     goal: GOAL,
+    reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } paint(); },
     state: function () { return load(); },
     addInnings: addInnings,
     merge: merge,
