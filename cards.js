@@ -301,7 +301,7 @@
     for (var i = 0; i < PACK_ORDER.length; i++) if ((state.packsBy[PACK_ORDER[i]] | 0) > 0) return PACK_ORDER[i];
     return state.packSel && PACKS[state.packSel] ? state.packSel : 'silver';
   }
-  function difficultyPack(diff) { return diff === 0 ? 'bronze' : 'silver'; }
+  function difficultyPack(diff) { return diff >= 3 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {
@@ -783,10 +783,18 @@
               ['H030', '3B'], ['H006', 'LF'], ['H011', 'RF'], ['H014', 'DH']],
       bench: ['H010', 'H013', 'H016'],
       start: ['P001'], bull: ['P017', 'P014']
+    },
+    3: {
+      /* 매우 어려움 — 골드 올스타. 카드 18장 중 골드 타자 전원 + 골드 선발·불펜 */
+      nm: '옆집 전설', tier: '골드', tag: '매우 어려움',
+      order: [['H001', 'SS'], ['H010', '2B'], ['H002', 'DH'], ['H003', 'RF'], ['H004', '3B'],
+              ['H015', '1B'], ['H006', 'LF'], ['H007', 'CF'], ['H018', 'C']],
+      bench: ['H011', 'H013', 'H016'],
+      start: ['P003'], bull: ['P001', 'P002']
     }
   };
 
-  function opponentOf(diff) { return OPP_ROSTERS[cl(diff | 0, 0, 2)]; }
+  function opponentOf(diff) { return OPP_ROSTERS[cl(diff | 0, 0, 3)] || OPP_ROSTERS[1]; }
 
   /* 보유 여부와 상관없이 카드로 상대 선수를 만든다 */
   function oppPlayer(id, pos) {
@@ -813,7 +821,7 @@
     OP_TEAM.name = spec.nm;
     OP_TEAM.full = spec.nm;
     OP_TEAM.tier = spec.tier;
-    OP_TEAM.diff = cl(diff | 0, 0, 2);
+    OP_TEAM.diff = cl(diff | 0, 0, 3);
     /* 로스터 원본·이름표를 이 로스터로 바꿔 둔다 (restoreRoster('B') 가 카드 선수를 되돌려 쓴다) */
     players.concat(OP_TEAM.bench).forEach(function (p) {
       ALL_PLAYERS[p.n] = p;
@@ -862,7 +870,7 @@
     var sum = 0;
     all.forEach(function (r) { sum += r.ovr; });
     return {
-      nm: spec.nm, tier: spec.tier, tag: spec.tag, diff: cl(diff | 0, 0, 2),
+      nm: spec.nm, tier: spec.tier, tag: spec.tag, diff: cl(diff | 0, 0, 3),
       batters: batters, starters: starters, bull: bull,
       avg: all.length ? Math.round(sum / all.length) : 0
     };

@@ -9586,8 +9586,8 @@ function updateSteal(dt) {
    갈렸다. 그래서 시간 차(m)를 확률로 옮겨(0.66 + 0.24×m) 승부가 실제로 갈리게 하고,
    화면의 송구는 그 판정에 맞춰 도착 시각을 조금 늘리거나 줄여 아슬아슬한 승부로 보여 준다. */
 const STEAL_TAG = 0.14;                 // 포구 뒤 태그까지 걸리는 시간
-const STEAL_WIN = 0.24;                 // 1초 차이가 성공률을 몇 %p 옮기는가
-const STEAL_BASE_P = 0.66;              // 기준(평균 주자 · 평균 포수) 성공률
+const STEAL_WIN = 0.25;                 // 1초 차이가 성공률을 몇 %p 옮기는가
+const STEAL_BASE_P = 0.63;              // 기준(평균 주자 · 평균 포수) 성공률
 function stealFldOf(cf) {
   const fld = (cf && cf.p ? cf.p.fld : 3) || 3;
   return { fld: fld, fm: clamp((fld - 1.9) / 3.1, 0, 1) };    // 카드 40~99 눈금 → 0~1
@@ -9638,7 +9638,7 @@ function startCatcherThrow() {
     const want = plan[lead.id]
       ? (eta - STEAL_TAG - gap) - startAt      // 아웃: 태그가 먼저
       : (eta - STEAL_TAG + gap) - startAt;     // 세이프: 주자가 먼저
-    dur = clamp(want, 0.45, 2.4);
+    dur = clamp(want, 0.55, 2.4);
   }
   S.throw = {
     startAt: startAt, dur: dur,
