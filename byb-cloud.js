@@ -286,14 +286,14 @@
     need();
     let res = await sb
       .from("bug_reports")
-      .select("id, kind, title, body, context, nickname, email, created_at, diag")
+      .select("id, kind, title, body, context, nickname, email, user_id, created_at, diag")
       .order("created_at", { ascending: false })
       .limit(limit || 50);
     /* diag 컬럼이 없는 예전 스키마면 컬럼 없이 다시 읽는다 */
     if (res.error && /diag/i.test(res.error.message || "")) {
       res = await sb
         .from("bug_reports")
-        .select("id, kind, title, body, context, nickname, email, created_at")
+        .select("id, kind, title, body, context, nickname, email, user_id, created_at")
         .order("created_at", { ascending: false })
         .limit(limit || 50);
     }

@@ -1464,6 +1464,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .cdet .trhd b{color:#2f7a20;font-size:12px}
 .cdet .trhd em{margin-left:auto;font-style:normal;font-size:8.5px;color:#5c6b3a}
 .cdet .trgain{margin-top:2px;font-size:9px;color:#3f5a22}
+.cdet .trnote{margin-top:2px;font-size:8.2px;color:#8a6a2a}
 .cdet .trwallet{margin-top:3px;font-size:8.8px;color:#6a4a1a}
 .cdet .trwallet b{color:#8a3a0c}
 .cdet .trbtns{margin-top:6px}
@@ -1668,6 +1669,17 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ps-line.g-S .gmark{background:#cfdbe6;color:#233240}
 .ps-line.g-B .gmark{background:#d99b5c;color:#3a2110}
 .ps-line .ovrn{font-weight:700;color:#2a1c06}
+.ps-line .trn{color:#2f7a20;font-weight:700}
+/* ---- 관리자 상세: 보유 카드 칩 ---- */
+.ownlist{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
+.ownchip{display:flex;align-items:center;gap:3px;padding:2px 5px;border-radius:7px;border:1px solid rgba(95,50,16,.3);
+  background:linear-gradient(90deg,rgba(184,112,47,.18),rgba(184,112,47,.04));font-size:8.5px;color:#2a1c06}
+.ownchip.g-S{background:linear-gradient(90deg,rgba(140,165,190,.26),rgba(140,165,190,.05));border-color:rgba(78,101,122,.32)}
+.ownchip.g-G{background:linear-gradient(90deg,rgba(230,170,20,.3),rgba(230,170,20,.06));border-color:rgba(125,85,0,.36)}
+.ownchip b{font-weight:700}
+.ownchip em{font-style:normal;color:#5c4a20;font-size:7.8px}
+.ownchip .gmark{display:inline-block;font-style:normal;font-size:7px;font-weight:700;padding:0 3px;border-radius:4px;background:rgba(74,52,19,.16);color:#2a1c06}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:8.5px}
 
 /* ---- 타이틀: PLAY BALL 옆 랭킹 마스터 버튼 ---- */
 .title .ctarow{margin-top:20px;display:flex;gap:8px;align-items:stretch;justify-content:center;width:min(320px,94%)}
@@ -1959,8 +1971,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-09c"></script>
-<script src="byb-cloud.js?v=2026-12-09c"></script>
+<script src="config.js?v=2026-12-10a"></script>
+<script src="byb-cloud.js?v=2026-12-10a"></script>
 </head>
 <body>
 <div id="stage">
@@ -2346,7 +2358,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%)<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통 <b>브론즈·실버 팩</b>(실버 28%)<br>어려움·매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
     </div>
   </div>
 
@@ -7093,28 +7105,28 @@ const DIFFS = [
     vel: -0.9, cmd: 1.10, zoneP: 0.10, center: 0.45, breakB: -0.16,
     fldSpd: 0.94, react: 0.055, arm: 0.96, over: 1.35, tw: 1.18
   },
-  { /* 보통 — 수비도 실전처럼: 첫 발이 빠르고 송구가 정확하다 */
-    batMul: 1, batQ: 0, timing: 0, chase: 0, pow: 1, ang: 0,
-    vel: 0, cmd: 1, zoneP: 0, center: 0, breakB: 0,
-    fldSpd: 1.07, react: -0.035, arm: 1.03, over: 1, tw: 1
-  },
-  { /* 어려움 — 보통보다 한 단계 위지만 정상 야구 스코어가 나오는 폭 */
+  { /* 보통 — 예전 '어려움'을 한 칸 당겼다 */
     batMul: 1.05, batQ: 0.025, timing: -0.02, chase: -0.035, pow: 1.04, ang: 0.8,
     vel: 1.0, cmd: 0.86, zoneP: -0.10, center: 0, breakB: 0.16,
     fldSpd: 1.14, react: -0.075, arm: 1.08, over: 0.70, tw: 0.90
   },
-  { /* 매우 어려움 — 골드 올스타. 규칙은 그대로 두고 CPU의 판단·구위·수비만 끝까지 올린다 */
+  { /* 어려움 — 예전 '매우 어려움'(골드 올스타)을 그대로 당겨 왔다 */
     batMul: 1.10, batQ: 0.055, timing: -0.035, chase: -0.055, pow: 1.09, ang: 1.5,
     vel: 1.7, cmd: 0.74, zoneP: -0.18, center: -0.06, breakB: 0.30,
     fldSpd: 1.22, react: -0.095, arm: 1.14, over: 0.46, tw: 0.80
+  },
+  { /* 매우 어려움 — 새 최상단. 구속·제구·변화구·수비 반응·송구를 끝까지 올린 전설 카드 */
+    batMul: 1.20, batQ: 0.095, timing: -0.055, chase: -0.085, pow: 1.16, ang: 2.4,
+    vel: 2.6, cmd: 0.60, zoneP: -0.28, center: -0.12, breakB: 0.44,
+    fldSpd: 1.34, react: -0.135, arm: 1.24, over: 0.30, tw: 0.66
   }
 ];
 const DIFF_NAMES = ['쉬움', '보통', '어려움', '매우 어려움'];
 const DIFF_HINT = [
   '옆집 꼬마들이 조금 느슨해진다',
-  '원작 기본 밸런스 그대로',
-  '옆집 꼬마들이 진심이다 · 존과 코너를 노린다',
-  '골드 올스타 · 이기면 브론즈·실버·골드 팩 · 반발력 100% 고정'
+  '옆집 라이벌 · 이기면 브론즈·실버 팩',
+  '옆집 올스타 · 스윙 스팟·피치 로케이터 잠금 · 이기면 골드 팩',
+  '옆집 전설 · 반발력 100% 고정 · 이기면 골드 팩'
 ];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
@@ -7204,7 +7216,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-09.6';
+const BUILD = '2026-12-10.1';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -11139,6 +11151,20 @@ function tagChaseSet() {
     if (h.role === 'tagchase' || h.role === 'force') { h.role = ''; h.chase = false; h.tx = h.x; h.tz = h.z; }
   };
   if (P.throw || P.holdDone || (P.phase !== 'caught' && P.phase !== 'thrown')) { idle(); return; }
+  /* 태그 판정을 기다리는 베이스에서 공을 쥐고 있으면 그 주자만 본다 —
+     다른 베이스로 달려가 베이스를 비우는 일이 없다 (신고 20~24) */
+  const pb = holderAtTagBase();
+  if (pb) {
+    const pr = P.runners.find(r => !r.out && !r.scored && r.tagPending && r.tagPending.base === pb);
+    if (pr) {
+      const rp0 = runnerPos(pr);
+      const d0 = Math.hypot(h.x - rp0.x, h.z - rp0.z);
+      const bt0 = baseTarget(pb);
+      if (d0 <= 10) { h.chase = true; h.role = 'tagchase'; h.tx = rp0.x; h.tz = rp0.z; h.moveAt = Math.min(h.moveAt || P.t, P.t + 0.02); }
+      else { h.role = ''; h.chase = false; h.tx = bt0.x; h.tz = bt0.z; }
+      return;
+    }
+  }
   /* ① 포스 아웃이 살아 있는 주자: 태그 추격 대신 베이스로 — 가까우면 직접 밟는다 (지시) */
   for (const r of P.runners) {
     if (r.out || r.scored || r.done || r.dir < 0) continue;
@@ -12490,7 +12516,9 @@ function updatePlay(dt) {  if (!P.active) return;
         if (P.coverTag && P.coverTag.f && P.coverTag.base === P.throw.base) {
           const cf = P.coverTag.f;
           const bt2 = baseTarget(P.throw.base);
-          if (Math.hypot(cf.x - bt2.x, cf.z - bt2.z) < 7) {
+          if (Math.hypot(cf.x - bt2.x, cf.z - bt2.z) < 13) {
+            /* 베이스 근처에서 받았으면 베이스를 밟은 자리로 맞춘다 — 태그 대기(nearBase 3.5ft)가 풀리지 않게 */
+            cf.x = bt2.x; cf.z = bt2.z;
             cf.pose = 'catch'; cf.spd = 0; cf.chase = false; cf.cover = false; cf.tx = cf.x; cf.tz = cf.z;
           }
           P.holder = cf;                 // 베이스에서 받은 야수가 공을 쥔다 (태그 접촉 판정)
@@ -12564,7 +12592,8 @@ function updatePlay(dt) {  if (!P.active) return;
       ((r.dir > 0 && r.target > r.from) || (r.dir < 0 && r.from >= 1)));
     const liveFwd = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.05);
     const tagWait = P.runners.some(r => r.tagPending && !r.out);
-    if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
+    if (holderAtTagBase()) { P.defReactAt = P.t + 0.30; }   // 태그 판정이 끝날 때까지 공을 쥐고 기다린다
+    else if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
     else if (live) {
       const lb = pickLiveThrowTarget();
       if (lb) { P.holdEnd = false; startThrow(lb, true); }
@@ -12656,6 +12685,7 @@ function updatePlay(dt) {  if (!P.active) return;
 /* CPU 수비가 공을 쥐고 있는데 주자가 더 달리면(추가 진루) 그 베이스로 송구할 곳을 찾는다.
    아웃이 시간상 되는 곳만 — 안 되는 곳에 던지며 플레이를 늘리지 않는다. */
 function pickLiveThrowTarget() {
+  if (holderAtTagBase()) return 0;      // 태그 판정 전에는 던지지 않는다 (신고 20~24)
   let best = 0, bm = 1e9;
   for (const r of P.runners) {
     if (r.out || r.done) continue;
@@ -12685,6 +12715,12 @@ function pickLiveThrowTarget() {
 function assignCoverForThrow(base, thrower) {
   if (!base) return null;
   const tgt = baseTarget(base);
+  /* 이미 그 베이스에서 공을 쥐고 있으면 다른 야수를 부르지 않는다.
+     (포수가 홈에서 88.9ft 떨어진 1루수를 홈 커버로 부르던 장면 — 신고 20·23) */
+  if (P.holder && P.holder !== thrower && Math.hypot(P.holder.x - tgt.x, P.holder.z - tgt.z) < 8) {
+    P.coverTag = { f: P.holder, base: base, still: true };
+    return P.holder;
+  }
   const roleWanted = base === 1 ? 'cover1' : base === 2 ? 'cover2' : base === 3 ? 'cover3' : null;
   /* 이미 그 베이스를 지키러 가고 있는 야수(커버)가 있으면 그대로 쓴다 */
   const existing = roleWanted ? G.fielders.find(f => f !== thrower && f.role === roleWanted) : null;
@@ -12711,6 +12747,18 @@ function assignCoverForThrow(base, thrower) {
   for (const pos of ORDER) {
     pick = G.fielders.find(f => f.p.pos === pos && usable(f));
     if (pick) break;
+  }
+  /* 역할 야수가 너무 멀면(45ft 초과) 가까운 야수로 바꾼다 — 외야수가 80ft를 달려와
+     베이스 커버를 하는 헛장면과 '주인이 없어 공이 흐르는' 장면을 둘 다 막는다 */
+  if (pick && Math.hypot(pick.x - tgt.x, pick.z - tgt.z) > 45) {
+    let near = null, nd = 1e9;
+    for (const f of G.fielders) {
+      if (!usable(f)) continue;
+      const d0 = Math.hypot(f.x - tgt.x, f.z - tgt.z);
+      if (d0 < nd) { nd = d0; near = f; }
+    }
+    if (near && nd < Math.hypot(pick.x - tgt.x, pick.z - tgt.z)) pick = near;
+    if (nd > 55) return null;                 // 아무도 커버할 수 없다 — 이 송구는 커버 없이 간다
   }
   if (!pick) {
     /* 내야수가 모두 묶였을 때만 가까운 야수 (포수·외야수 포함) */
@@ -12790,10 +12838,36 @@ function fielderPosAt(f, t) {
   return { x: f.x + (dx / L) * step, z: f.z + (dz / L) * step };
 }
 
+/* 태그 판정이 진행 중인 베이스 — 공을 쥔 야수가 그 베이스에 있으면 태그가 끝날 때까지
+   어떤 송구도 하지 않는다. (신고 id 20~24: 태그 대기 중 다른 베이스로 공을 던져
+   베이스가 비고 주자가 세이프·득점하던 문제) */
+function pendingTagBase() {
+  const r = P.runners.find(x => x.tagPending && !x.out && !x.scored);
+  return r ? r.tagPending.base : 0;
+}
+function holderAtTagBase() {
+  const b = pendingTagBase();
+  if (!b || !P.holder) return 0;
+  const t = baseTarget(b);
+  return Math.hypot(P.holder.x - t.x, P.holder.z - t.z) <= 9 ? b : 0;
+}
+
 function startThrow(base, forced) {
-  if (P.throw) return;
+  if (P.throw) return false;
+  /* ① 태그 판정(아웃 선언 또는 귀루·세이프 확정) 전에는 절대 던지지 않는다.
+     공을 쥔 야수는 그 베이스에서(또는 주자 쪽으로 다가가) 태그한다. (지시 31 · 신고 20~24) */
+  const pend = P.runners.filter(r => r.tagPending && !r.out && !r.scored);
+  if (pend.length) {
+    if (holderAtTagBase()) {
+      P.holdEnd = false; P.autoThrowAt = 0; P.autoThrowBase = null;
+      P.defReactAt = P.t + 0.25;              // 태그 판정을 기다린다
+      return false;
+    }
+    /* 공이 그 베이스에 없다 — 태그 기회는 이미 끝난 것으로 본다 */
+    pend.forEach(r => { r.tagPending = null; });
+  }
   /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
-  if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return; }
+  if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return false; }
   /* 같은 플레이에서 이미 던졌던 베이스로 또 던지지 않는다(자동 플레이 포함).
      전에는 실책 뒤 자동 송구가 같은 베이스로 계속 던지며 플레이가 늘어졌다. */
   if (base && recentThrowTo(base) && !P.quickThrow) {
@@ -12812,7 +12886,17 @@ function startThrow(base, forced) {
     if (t.cut && P.cutF) cutTo = P.cutF;
   }
   const ch = pickThrower();
-  if (!ch) { P.endAt = P.t + 0.8; return; }
+  if (!ch) { P.endAt = P.t + 0.8; return false; }
+  /* ② 이미 그 베이스에서 공을 쥐고 있으면 같은 베이스로 던지지 않는다.
+     (포수가 홈에서 88.9ft 떨어진 1루수를 커버로 부르며 홈으로 다시 던지던 장면 — 신고 20·23) */
+  if (base) {
+    const tbSame = baseTarget(base);
+    if (Math.hypot(ch.x - tbSame.x, ch.z - tbSame.z) < 12) {
+      P.autoThrowAt = 0; P.autoThrowBase = null;
+      if (P.holder) P.coverTag = { f: P.holder, base: base, still: true };
+      return false;
+    }
+  }
   /* 외야 깊은 곳(110ft 초과)에서 3루·홈으로 한 번에 던지지 않는다 — 중계수를 거친다.
      사용자가 직접 고른 송구·자동 송구(플라이 태그업 포함) 모두 같은 규칙 (3차 테스트 M1) */
   if (!cutTo && (base === 4 || base === 3) && P.cutF && !P.cutDone && (!P.cutBase || P.cutBase === base)) {
@@ -12892,7 +12976,17 @@ function startThrow(base, forced) {
   // a ball that fell in for a hit: the batter already beat the throw to his base,
   // and a runner taking one base on a clean hit is safe as well
   /* 허락된 진루(안타 1루·클린 히트)는 '먼저 닿은 것'으로 보고, 그 밖에는 시간으로 판정한다 */
-  const skip = !!(c && !throwCanOut(c.runner, base));
+  /* 허락된 진루라도, 송구가 주자보다 확실히 빠르면 실제 태그 승부로 본다.
+     (타자의 1루 도달만 항상 세이프) — 2루→3루·3루→홈 진루를 수비가 잡아낼 수 있게. */
+  let skip = false;
+  if (c) {
+    const hitType = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
+    if (c.runner.isBatter && base === 1 && hitType) skip = true;   // 안타에서 타자의 1루 도달은 세이프
+    else if (!throwCanOut(c.runner, base)) {
+      const margin0 = c.eta - (dur + (c.forced ? 0.02 : 0.11));
+      skip = margin0 < 0.12;                 // 아슬아슬하면 세이프, 확실히 앞서면 승부
+    }
+  }
   // forced outs need only the base; tag outs need the ball a beat earlier
   const margin = c ? c.eta - dur : 0;
   P.verdict = (c && !skip && !over && !cutTo) ? {
@@ -12913,6 +13007,7 @@ function startThrow(base, forced) {
     u: c ? +c.runner.u.toFixed(2) : null, from: c ? c.runner.from : null,
     over: over, fld: (ch.p && ch.p.fld)
   });
+  return true;
 }
 
 function resolveVerdict() {
@@ -12933,7 +13028,12 @@ function resolveVerdict() {
        전에는 여기서 tagPending 을 걸어 1루→2루 진루 중 '귀루'를 눌러도 2루에 묶여 아웃됐다 (신고 id 17 · 귀루 불가).
        이제는 실제 접촉(tagContactOut)과 베이스 도착 판정에만 맡긴다. */
     if (!v.forced) {
-      if (left > 3.2) return;                   // 아직 베이스에서 멀다 — 주자를 놓아 두고 지켜본다
+      if (left > 3.2) {
+        /* 공이 먼저 닿았다 — 야수는 그 베이스에서 주자를 기다리며 태그한다.
+           이 표시가 있는 동안 startThrow 는 다른 베이스로 던지지 않는다 (신고 20~24). */
+        r.tagPending = { base: v.base, at: P.t };
+        return;
+      }
     }
     /* 포스 아웃(forced)은 야수가 베이스에 서서 공을 받는 순간 끝이다 — 주자가 닿을 때까지 기다리지 않는다.
        (예전에는 포스인데도 tagPending 으로 기다려, 1루수가 공을 잡고 서 있는데 주자가 계속 뛰었다 · 신고 id 18) */
@@ -13836,9 +13936,14 @@ function bindUI() {
       if (!P.active) return;
       const base = parseInt(b.dataset.base, 10);
       showThrowPad(false);
+      /* 태그 대기·같은 베이스 재송구는 startThrow 가 거절한다 — 배너도 뜨지 않게 */
+      if (!startThrow(base, true)) {
+        banner(pendingTagBase() ? '태그 대기' : '송구 없음',
+          pendingTagBase() ? '공을 쥔 야수가 태그 판정을 기다립니다' : '이미 그 베이스에서 공을 쥐고 있어요');
+        return;
+      }
       P.holdDone = true;
       banner(baseName(base) + ' 송구!', '선택한 베이스로');
-      startThrow(base, true);
     });
   });
   $$('#runPad button').forEach(b => {
@@ -13932,7 +14037,8 @@ function boot() {
   let diffPref = 1, popPref = 100;              // 배트 반발력은 새로 들어오면 항상 100%로 시작한다
   try {
     const ds = localStorage.getItem('byb.diff');
-    if (ds === '0' || ds === '1' || ds === '2') diffPref = +ds;
+    /* '3'(매우 어려움)도 복원한다 — 예전에는 0~2 만 받아 새로고침하면 보통으로 풀렸다 (N7-1) */
+    if (/^[0-3]$/.test(String(ds))) diffPref = +ds;
     /* 전에 맞춰 둔 byb.batPop 은 복원하지 않는다 — 세션 안에서 바꾼 값만 유지 */
   } catch (e) { }
   applyDiff(diffPref, false);
@@ -14287,7 +14393,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-09c"></script>
+<script src="cards.js?v=2026-12-10a"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15253,7 +15359,7 @@ window.__test = {
     h += '<div class="ps-sec">타순 9명</div>' + p.batters.map(oppRow).join('');
     h += '<div class="ps-sec">선발 투수</div>' + p.starters.map(oppRow).join('');
     if (p.bull.length) h += '<div class="ps-sec">불펜</div>' + p.bull.map(oppRow).join('');
-    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>쉬움 브론즈 · 보통 브론즈+실버 · 어려움 실버+골드 · 매우 어려움 골드</p>';
+    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>쉬움 브론즈 · 보통·어려움·매우 어려움은 <b>CPU 전용 카드</b>(평균 70 · 77 · 93)로 나옵니다</p>';
     ui.oppBody.innerHTML = h;
     ui.oppSheet.classList.add('show');
   }
@@ -15389,6 +15495,10 @@ window.__test = {
         nick: String(r.nickname || '플레이어').slice(0, 14),
         games: +(s.games || 0), wins: +(s.wins || 0), losses: +(s.losses || 0), ties: +(s.ties || 0),
         hrs: +(s.hrs || 0), best: +(s.best || 0), runs: +(s.runs || 0), innings: +(s.innings || 0),
+        hits: +(s.hits || 0), ra: +(s.ra || 0), ks: +(s.ks || 0), errs: +(s.errs || 0), psec: +(s.psec || 0),
+        points: +(s.points || 0), retrain: +(s.retrain || 0), train: s.train || {},
+        byDiff: s.byDiff || {}, masterPtsToday: +(s.masterPtsToday || 0), masterPtsDay: s.masterPtsDay || '',
+        streak: +(s.streak || 0), bstreak: +(s.bstreak || 0), activity: s.activity || null,
         admin: !!s.admin, qa: !!s.qa, roster: s.roster || null, recent: s.recent || [],
         sessions: Array.isArray(s.sessions) ? s.sessions : [],
         master: { g: +(m.g || 0), w: +(m.w || 0), l: +(m.l || 0), rating: +(m.rating || 1000) },
@@ -15528,6 +15638,23 @@ window.__test = {
 
   /* ---------- 다른 플레이어 카드·라인업 + 자동 대결 ---------- */
   var CUR_PLAYER = null;
+  var VIEW_TRAIN = {};                 /* 보고 있는 플레이어의 훈련 배분(stats.train) */
+  function viewLv(id) {
+    var rec = VIEW_TRAIN[id];
+    var c = cardMap()[id];
+    if (!rec || !rec.lv) return 0;
+    var mx = (c && c.g === 'G') ? 15 : 10;
+    return Math.min(mx, rec.lv | 0);
+  }
+  /* 그 플레이어의 훈련까지 반영한 OVR (관리자 자신의 훈련값을 쓰지 않는다) */
+  function viewOvr(c, id) {
+    if (!c) return 0;
+    var rec = VIEW_TRAIN[id || c.id];
+    var add = (rec && rec.add) ? rec.add : {};
+    var g = function (k) { return Math.min(99, Math.round((+c[k] || 0) + (+add[k] || 0))); };
+    if (c.kind === 'pit') return Math.round((g('velo') + g('stuff') + g('brk')) / 3);
+    return Math.round((g('pow') + g('acc') + g('spd')) / 3);
+  }
   function lineupRows(ids, posOf) {
     if (!ids || !ids.length) return '<div class="ps-line"><i>–</i><b>비어 있음</b><em></em></div>';
     return ids.map(function (x, i) {
@@ -15535,14 +15662,96 @@ window.__test = {
       var pos = String(x).split(':')[1] || (posOf ? posOf(id) : '');
       var c = cardMap()[id];
       var g = c ? c.g : 'B';
-      var ovr = (window.CardGame && window.CardGame.ovr) ? window.CardGame.ovr(c) : 0;
+      var ovr = viewOvr(c, id);
+      var tlv = viewLv(id);
       var gname = g === 'G' ? '골드' : g === 'S' ? '실버' : '브론즈';
       return '<div class="ps-line g-' + g + '"><i>' + esc(pos || String(i + 1) + '번') + '</i><b>' + esc(cname(id) || id) + '</b>' +
-        '<em><i class="gmark">' + gname + '</i>평균 <span class="ovrn">' + ovr + '</span></em></div>';
+        '<em><i class="gmark">' + gname + '</i>평균 <span class="ovrn">' + ovr + '</span>' + (tlv ? ' · <span class="trn">' + tlv + '훈</span>' : '') + '</em></div>';
     }).join('');
+  }
+  /* 관리자 상세 — 라벨 한 줄 */
+  function infoRow(label, value) {
+    return '<div class="sess-row"><b>' + esc(label) + '</b><em>' + value + '</em><u></u></div>';
+  }
+  /* 관리자 상세 — 보유 카드 전체(등급·OVR·훈련) */
+  function ownCardChips(ids, quantities) {
+    if (!ids || !ids.length) return '<div class="rv-empty">보유 카드가 아직 없어요.</div>';
+    var list = ids.slice();
+    list.sort(function (a, b) {
+      var ca = cardMap()[a], cb = cardMap()[b];
+      var ga = ca ? ({ G: 3, S: 2, B: 1 })[ca.g] || 0 : 0, gb = cb ? ({ G: 3, S: 2, B: 1 })[cb.g] || 0 : 0;
+      if (ga !== gb) return gb - ga;
+      return viewOvr(cb, b) - viewOvr(ca, a);
+    });
+    return '<div class="ownlist">' + list.map(function (id) {
+      var c = cardMap()[id];
+      if (!c) return '';
+      var gname = c.g === 'G' ? '골드' : c.g === 'S' ? '실버' : '브론즈';
+      var ovr = viewOvr(c, id);
+      var tlv = viewLv(id);
+      var q = quantities && quantities[id] > 1 ? ' ×' + quantities[id] : '';
+      return '<span class="ownchip g-' + c.g + '"><i class="gmark">' + gname + '</i><b>' + esc(c.short) + '</b>' +
+        '<em>OVR ' + ovr + (tlv ? ' · ' + tlv + '훈' : '') + q + '</em></span>';
+    }).join('') + '</div>';
+  }
+  /* 관리자 — 플레이어 아주 상세 정보 (지시 31·32)
+     기본 정보 · 전적 상세 · 보유 카드 전체 · 팩 · 접속/플레이 시간대 · 보낸 신고까지 한 화면에 */
+  var UIDMAP = {}, ADMIN_BUGS = [];
+  function detailBlocks(row) {
+    var rx = row.roster || {};
+    var uid = UIDMAP[row.nick] || '';
+    var bugs = (ADMIN_BUGS || []).filter(function (b) {
+      if (uid && b.user_id === uid) return true;
+      return !!(b.nickname && b.nickname === row.nick);
+    });
+    var email = '';
+    bugs.forEach(function (b) { if (!email && b.email) email = b.email; });
+    var packNames = { bronze: '브론즈', silver: '브론즈·실버', gold: '브론즈·실버·골드', choice_bronze: '브론즈 선택', choice_silver: '실버 선택', choice_gold: '골드 선택' };
+    var pb = rx.packsBy || {};
+    var packTxt = Object.keys(packNames).filter(function (k) { return (pb[k] | 0) > 0; })
+      .map(function (k) { return packNames[k] + ' ' + (pb[k] | 0) + '개'; }).join(' · ') || '없음';
+    var own = rx.own || [];
+    var sessions = row.sessions || [];
+    var first = '';
+    sessions.forEach(function (x) { if (x && x.s && (!first || x.s < first)) first = x.s; });
+    var byDiff = row.byDiff || {};
+    var diffTxt = [0, 1, 2, 3].map(function (d) {
+      var x = byDiff[d] || byDiff[String(d)];
+      if (!x || !(x.g | 0)) return '';
+      return (DIFF_NAMES[d] || d) + ' ' + (x.g | 0) + '경기 ' + (x.w | 0) + '승 ' + (x.l | 0) + '패' + ((x.t | 0) ? ' ' + (x.t | 0) + '무' : '');
+    }).filter(Boolean).join(' · ') || '기록 없음';
+    var mp = row.masterPtsToday | 0;
+    var h = '';
+    h += '<div class="ps-sec">기본 정보</div>';
+    h += infoRow('닉네임', esc(row.nick) + (row.admin ? ' · 관리자 👑' : '') + (row.qa ? ' · QA봇' : ''));
+    h += infoRow('UID', uid ? '<span class="mono">' + esc(uid) + '</span>' : '—');
+    h += infoRow('이메일', email ? esc(email) : '—');
+    h += infoRow('첫 기록', first ? fmtDT(first) : '—');
+    h += infoRow('최근 접속', row.updated ? fmtDT(row.updated) + (row.activity && row.activity.d ? ' · ' + esc(row.activity.d) : '') : '—');
+    h += infoRow('보유 포인트', (row.points | 0).toLocaleString('ko-KR') + 'P');
+    h += infoRow('재훈련권', (row.retrain | 0) + '장');
+    h += infoRow('보유 팩', esc(packTxt));
+    h += infoRow('플레이 시간', Math.round((row.psec | 0) / 60) + '분');
+    h += '<div class="ps-sec">전적 상세</div>';
+    h += infoRow('일반 전적', row.games + '경기 ' + row.wins + '승 ' + row.losses + '패 ' + row.ties + '무 · 승률 ' + (row.games ? Math.round(row.wins / row.games * 100) : 0) + '%');
+    h += infoRow('누적', '최고 ' + row.best + '점 · ' + row.innings + '이닝 · 홈런 ' + row.hrs + ' · 득점 ' + row.runs + ' · 실점 ' + row.ra + ' · 안타 ' + row.hits + ' · 탈삼진 ' + row.ks + ' · 실책 ' + row.errs);
+    h += infoRow('난이도별', esc(diffTxt));
+    h += infoRow('연속', '현재 ' + row.streak + '연승 · 최다 ' + row.bstreak + '연승');
+    h += infoRow('랭킹 마스터', row.master.g + '경기 ' + row.master.w + '승 ' + row.master.l + '패 · ELO ' + row.master.rating +
+      ' · 오늘 마스터 포인트 ' + mp.toLocaleString('ko-KR') + 'P');
+    h += '<div class="ps-sec">보유 선수 카드 ' + own.length + '종</div>';
+    h += ownCardChips(own, rx.ownq);
+    h += '<div class="ps-sec">보낸 오류 신고·민원 (' + bugs.length + '건)</div>';
+    if (!bugs.length) h += '<div class="rv-empty">보낸 신고가 없어요.</div>';
+    else bugs.slice(0, 8).forEach(function (b) {
+      h += '<div class="sess-row"><b>' + (b.kind === 'suggest' ? '[민원]' : '[오류]') + ' ' + esc(String(b.title || '').slice(0, 40)) + '</b>' +
+        '<em>' + fmtDT(b.created_at) + '</em><u>' + esc(String(b.body || '').slice(0, 60)) + '</u></div>';
+    });
+    return h;
   }
   function openPlayer(row) {
     CUR_PLAYER = row;
+    VIEW_TRAIN = (row && row.train) || {};
     if (!ui.playerSheet) return;
     ui.playerTitle.textContent = row.nick + (row.admin ? ' 👑' : '') + (row.guest ? ' · 익명' : '');
     var r = row.roster;
@@ -15552,7 +15761,7 @@ window.__test = {
       var ids = (r.order || []).map(function (x) { return String(x).split(':')[0]; })
         .concat((r.start || []).slice(0, 1));
       var sum = 0, n = 0;
-      ids.forEach(function (id) { var c = cardMap()[id]; if (c) { sum += window.CardGame.ovr(c); n += 1; } });
+      ids.forEach(function (id) { var c = cardMap()[id]; if (c) { sum += viewOvr(c, id); n += 1; } });
       teamAvg = n ? Math.round(sum / n) : 0;
     }
     var html = '<div class="ps-sum">' +
@@ -15565,6 +15774,7 @@ window.__test = {
         '<span>플레이 <b>' + Math.round((+row.psec || 0) / 60) + '</b>분</span>' : '') +
       (row.master.g ? '<span>마스터 <b>' + row.master.w + '승 ' + row.master.l + '패 · ' + row.master.rating + '</b></span>' : '') +
       '</div>';
+    if (!row.guest && st.admin) html += detailBlocks(row);
     if (row.guest) {
       html += '<div class="ps-sec">현재 활동</div><div class="sess-row"><b>' + esc(activityLabel(row.activity)) + '</b>' +
         '<em>' + (row.updated ? '최근 접속 ' + fmtDT(row.updated) : '접속 기록 없음') + '</em>' +
@@ -15595,7 +15805,7 @@ window.__test = {
         ? '<div class="rv-empty">로그인하지 않고 플레이 중인 게스트예요.<br>카드 선수단은 없고, 아래에 플레이 이닝과 최근 경기 결과가 나옵니다.</div>'
         : '<div class="rv-empty">아직 불러온 선수단 정보가 없어요.<br>본인이 로그인해 한 번 저장하면 여기에 보입니다.</div>';
     } else {
-      html += '<div class="ps-sec">보유 카드 ' + ((r.own || []).length) + '종</div>';
+      if (!st.admin) html += '<div class="ps-sec">보유 카드 ' + ((r.own || []).length) + '종</div>';
       html += '<div class="ps-sec">타순 9명</div>' + lineupRows(r.order, cpos);
       html += '<div class="ps-sec">후보 3명</div>' + lineupRows(r.bench, cpos);
       html += '<div class="ps-sec">선발 4명</div>' + lineupRows(r.start);
@@ -15901,6 +16111,13 @@ window.__test = {
     ui.adminSheet.classList.add('show');
     ui.adminBody.innerHTML = '<div class="rank-empty">불러오는 중…</div>';
     startAdminLive();
+    /* 상세 정보용 — 닉네임↔UID 매핑과 이 플레이어가 보낸 신고 (관리자만 읽힌다) */
+    try {
+      var mem = await BYBCloud.members(500);
+      UIDMAP = {};
+      (mem || []).forEach(function (m) { if (m && m.nickname) UIDMAP[m.nickname] = m.user_id; });
+    } catch (e) { }
+    try { ADMIN_BUGS = await BYBCloud.bugReports(300); } catch (e) { ADMIN_BUGS = []; }
     try {
       var rows = (await BYBCloud.leaderboard(500)) || [];
       var list = rankRowsFrom(rows).sort(function (a, b) {
@@ -16477,7 +16694,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-09c"></script>
+<script src="chat.js?v=2026-12-10a"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개

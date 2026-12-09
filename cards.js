@@ -187,7 +187,7 @@
   var POOL = { G: [], S: [], B: [] };
   CARDS.forEach(function (c) { POOL[c.g].push(c); });
 
-  function byId(id) { return BY_ID[id] || null; }
+  function byId(id) { return BY_ID[id] || (typeof CPU_BY_ID !== 'undefined' && CPU_BY_ID[id]) || null; }
   function owned(id) { return state.owned[id] || 0; }
   function ownedCount() { return Object.keys(state.owned).filter(function (k) { return state.owned[k] > 0; }).length; }
 
@@ -301,7 +301,7 @@
     for (var i = 0; i < PACK_ORDER.length; i++) if ((state.packsBy[PACK_ORDER[i]] | 0) > 0) return PACK_ORDER[i];
     return state.packSel && PACKS[state.packSel] ? state.packSel : 'silver';
   }
-  function difficultyPack(diff) { return diff >= 3 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
+  function difficultyPack(diff) { return diff >= 2 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {
@@ -434,7 +434,7 @@
       var c = byId(k);
       var rec = raw[k];
       if (!c || !rec || typeof rec !== 'object') return;
-      var lv = Math.max(0, Math.min(15, Math.round(+rec.lv || 0)));
+      var lv = Math.max(0, Math.min(trainMaxOf(c), Math.round(+rec.lv || 0)));
       if (!lv) return;
       var add = {}, sum = 0;
       trainPool(c).forEach(function (p) {
@@ -506,7 +506,13 @@
      · 1훈 = (현재 훈수+1)×100P, 한 훈마다 총합 +3을 능력치에 무작위 배분
      · 5승마다 재훈련권 1장 — 훈수는 그대로, 배분만 새로 굴린다
      ============================================================ */
-  var TRAIN_MAX = 15;
+  var TRAIN_MAX = 15;            // 골드 카드 훈련 상한
+  var TRAIN_MAX_SILVER = 10;     // 브론즈·실버 카드 상한 (10훈)
+  /* 카드 등급별 훈련 상한 — 골드만 15훈, 브론즈·실버는 10훈까지 */
+  function trainMaxOf(c) {
+    var card = (typeof c === 'string') ? byId(c) : c;
+    return (card && card.g === 'G') ? TRAIN_MAX : TRAIN_MAX_SILVER;
+  }
   var TRAIN_UNIT = 3;
   var PT_WIN = 400;
   var PT_DIFF = 200;          // 일반 경기: 점수 차 1점당 200P
@@ -516,13 +522,13 @@
   function trainPool(c) { return (c && c.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
   function statNm(k) { return ({ pow: '파워', acc: '정확', spd: '주루', velo: '구속', stuff: '구위', brk: '변화' })[k] || k; }
   function trainRec(id) { return (state.train && state.train[id]) || null; }
-  function trainLv(id) { var t = trainRec(id); return t && t.lv > 0 ? Math.min(TRAIN_MAX, t.lv | 0) : 0; }
+  function trainLv(id) { var t = trainRec(id); var mx = trainMaxOf(id); return t && t.lv > 0 ? Math.min(mx, t.lv | 0) : 0; }
   function trainAdd(id) {
     var t = trainRec(id), o = {};
     if (t && t.add) Object.keys(t.add).forEach(function (k) { var v = Math.round(+t.add[k] || 0); if (v > 0) o[k] = v; });
     return o;
   }
-  function trainNextCost(id) { var lv = trainLv(id); return lv >= TRAIN_MAX ? 0 : (lv + 1) * 100; }
+  function trainNextCost(id) { var lv = trainLv(id); return lv >= trainMaxOf(id) ? 0 : (lv + 1) * 100; }
   /* n점을 풀 안의 능력치에 무작위로 나눠 붙인다 (+3 몰뿙 · +2/+1 · +1/+1/+1 모두 가능) */
   function rollAdd(c, n) {
     var pool = trainPool(c), add = {};
@@ -623,8 +629,8 @@
   function train(id) {
     var c = byId(id);
     if (!c || !owned(id)) return { ok: false, why: '보유한 카드만 훈련할 수 있어요' };
-    var lv = trainLv(id);
-    if (lv >= TRAIN_MAX) return { ok: false, why: '이미 15훈 풀강이에요' };
+    var lv = trainLv(id), mx = trainMaxOf(c);
+    if (lv >= mx) return { ok: false, why: '이미 ' + mx + '훈 풀강이에요' + (mx < TRAIN_MAX ? ' (' + GRADE[c.g].nm + ' 카드는 ' + mx + '훈까지)' : '') };
     var cost = (lv + 1) * 100;
     if (pointsOf() < cost) return { ok: false, why: '포인트가 부족해요 · ' + (cost - pointsOf()) + 'P 더 필요', short: true };
     state.points = pointsOf() - cost;
@@ -759,9 +765,71 @@
   }
 
   /* ============================================================
-     4-b. 난이도별 상대 팀 로스터 — 카드로 짜인 실제 대전 상대
-     쉬움 = 브론즈 9 + 브론즈 선발 · 보통 = 브론즈+실버 · 어려움 = 실버+골드 에이스
+     4-b. 난이도별 상대 팀 로스터
+     · 쉬움 = 브론즈 카드 9 + 브론즈 선발
+     · 보통·어려움·매우 어려움 = **CPU 전용 선수 카드**(플레이어 카드풀과 별개 ID·높은 OVR)
+       난이도를 한 칸 당겼으므로 보통이 예전 어려움, 어려움이 예전 매우 어려움 수준이다.
      ============================================================ */
+  var CPU_BY_ID = {};
+  var CPU_ROSTER_CACHE = {};
+  function cpuBat(id, nm, pos, bat, pow, acc, spd, fld) {
+    var c = mkBatter([id, nm, 'G', pos, bat, pow, acc, spd], false);
+    c.cpu = true; c.fld = cl(fld, 40, 99);
+    CPU_BY_ID[id] = c;
+    return c;
+  }
+  function cpuPit(id, nm, hand, form, velo, stuff, brk) {
+    var c = mkPitcher([id, nm, 'G', hand, form, velo, stuff, brk], false);
+    c.cpu = true;
+    CPU_BY_ID[id] = c;
+    return c;
+  }
+  /* CPU 로스터 한 벌 — 타자 9(+벤치 3) · 투수 4(선발 1+불펜 3) */
+  function cpuRoster(tier, nm, tag, bats, bench, pits, bull) {
+    var p = 'X' + tier;
+    bats.forEach(function (r, i) { cpuBat(p + 'B' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5], r[6]); });
+    bench.forEach(function (r, i) { cpuBat(p + 'N' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5], r[6]); });
+    pits.forEach(function (r, i) { cpuPit(p + 'P' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5]); });
+    bull.forEach(function (r, i) { cpuPit(p + 'R' + (i + 1), r[0], r[1], r[2], r[3], r[4], r[5]); });
+    var order = bats.map(function (r, i) { return [p + 'B' + (i + 1), r[1]]; });
+    var benchIds = bench.map(function (r, i) { return p + 'N' + (i + 1); });
+    var start = [p + 'P1'];
+    var bullIds = pits.slice(1).map(function (r, i) { return p + 'P' + (i + 2); })
+      .concat(bull.map(function (r, i) { return p + 'R' + (i + 1); }));
+    CPU_ROSTER_CACHE[tier] = { nm: nm, tier: 'CPU 전용 카드', tag: tag, order: order, bench: benchIds, start: start, bull: bullIds };
+    return CPU_ROSTER_CACHE[tier];
+  }
+  /* 보통 — 예전 '어려움' 수준 (OVR 65~74) */
+  cpuRoster(1, '옆집 라이벌', '보통',
+    [['번개', 'CF', 'R', 72, 74, 76, 78], ['솔개', '2B', 'L', 68, 76, 70, 74],
+     ['무쇠', '1B', 'R', 80, 72, 56, 70], ['물결', 'SS', 'S', 66, 78, 74, 76],
+     ['곰', 'C', 'R', 78, 70, 50, 72], ['독수리', '3B', 'R', 74, 72, 58, 74],
+     ['느티', 'LF', 'R', 70, 74, 62, 72], ['참새', 'RF', 'L', 66, 76, 68, 74],
+     ['소나기', 'DH', 'L', 78, 70, 48, 66]],
+    [['잔디', '2B', 'R', 66, 72, 66, 72], ['들꽃', 'LF', 'L', 64, 74, 62, 70], ['먼지', '1B', 'R', 74, 68, 50, 68]],
+    [['강철', 'R', 'OV', 74, 72, 68], ['서리', 'L', 'TQ', 70, 74, 70], ['안개', 'R', 'SD', 68, 72, 76]],
+    [['고추', 'R', 'OV', 72, 70, 68], ['이슬', 'L', 'TQ', 66, 72, 74]]);
+  /* 어려움 — 예전 '매우 어려움'(골드 올스타) 수준 (OVR 72~84) */
+  cpuRoster(2, '옆집 올스타', '어려움',
+    [['폭풍', 'CF', 'R', 80, 82, 84, 88], ['천둥', '2B', 'S', 76, 84, 78, 86],
+     ['화강암', '1B', 'L', 88, 80, 62, 82], ['회오리', 'SS', 'R', 74, 84, 82, 88],
+     ['백호', 'C', 'R', 88, 78, 54, 84], ['매', '3B', 'R', 82, 80, 64, 86],
+     ['느릅', 'LF', 'L', 78, 82, 68, 82], ['물수리', 'RF', 'R', 74, 84, 74, 86],
+     ['불꽃', 'DH', 'L', 88, 78, 52, 74]],
+    [['한울', '2B', 'R', 78, 80, 72, 82], ['가람', 'CF', 'L', 74, 82, 76, 84], ['노을', 'RF', 'R', 82, 76, 58, 80]],
+    [['마그마', 'R', 'OV', 86, 82, 78], ['빙하', 'L', 'TQ', 80, 84, 82], ['유성', 'R', 'SD', 82, 80, 86]],
+    [['파도', 'R', 'OV', 82, 78, 78], ['서리', 'L', 'TQ', 78, 82, 84]]);
+  /* 매우 어려움 — 새 최상단. 전설 카드 (OVR 88~97) */
+  cpuRoster(3, '옆집 전설', '매우 어려움',
+    [['극광', 'CF', 'R', 92, 96, 96, 96], ['뢰신', '2B', 'S', 92, 97, 92, 96],
+     ['강철왕', '1B', 'L', 99, 96, 80, 94], ['질풍', 'SS', 'R', 88, 97, 96, 98],
+     ['흑호', 'C', 'R', 99, 94, 74, 95], ['용암', '3B', 'R', 97, 94, 84, 96],
+     ['심연', 'LF', 'L', 94, 96, 88, 95], ['백조', 'RF', 'R', 90, 97, 92, 96],
+     ['태양', 'DH', 'L', 99, 94, 72, 88]],
+    [['성운', '2B', 'R', 92, 94, 88, 94], ['혜성', 'CF', 'L', 90, 95, 92, 95], ['화신', '1B', 'R', 96, 92, 78, 92]],
+    [['천재', 'R', 'OV', 98, 96, 94], ['설왕', 'L', 'TQ', 96, 97, 95], ['그림자', 'R', 'SD', 94, 96, 98]],
+    [['화영', 'R', 'OV', 96, 94, 96], ['빙혼', 'L', 'UN', 92, 95, 97]]);
+
   var OPP_ROSTERS = {
     0: {
       nm: '옆집 꼬마들', tier: '브론즈', tag: '쉬움',
@@ -770,28 +838,9 @@
       bench: ['H079', 'H088', 'H106'],
       start: ['P075'], bull: ['P072', 'P060']
     },
-    1: {
-      nm: '옆집 라이벌', tier: '브론즈+실버', tag: '보통',
-      order: [['H074', 'CF'], ['H088', '2B'], ['H076', '1B'], ['H072', 'SS'], ['H097', 'C'],
-              ['H082', '3B'], ['H033', 'LF'], ['H047', 'RF'], ['H054', 'DH']],
-      bench: ['H065', 'H048', 'H051'],
-      start: ['P031'], bull: ['P028', 'P058']
-    },
-    2: {
-      nm: '옆집 올스타', tier: '실버+골드', tag: '어려움',
-      order: [['H019', 'CF'], ['H026', '2B'], ['H025', '1B'], ['H020', 'SS'], ['H042', 'C'],
-              ['H030', '3B'], ['H006', 'LF'], ['H011', 'RF'], ['H014', 'DH']],
-      bench: ['H010', 'H013', 'H016'],
-      start: ['P001'], bull: ['P017', 'P014']
-    },
-    3: {
-      /* 매우 어려움 — 골드 올스타. 카드 18장 중 골드 타자 전원 + 골드 선발·불펜 */
-      nm: '옆집 전설', tier: '골드', tag: '매우 어려움',
-      order: [['H001', 'SS'], ['H010', '2B'], ['H002', 'DH'], ['H003', 'RF'], ['H004', '3B'],
-              ['H015', '1B'], ['H006', 'LF'], ['H007', 'CF'], ['H018', 'C']],
-      bench: ['H011', 'H013', 'H016'],
-      start: ['P003'], bull: ['P001', 'P002']
-    }
+    1: CPU_ROSTER_CACHE[1],
+    2: CPU_ROSTER_CACHE[2],
+    3: CPU_ROSTER_CACHE[3]
   };
 
   function opponentOf(diff) { return OPP_ROSTERS[cl(diff | 0, 0, 3)] || OPP_ROSTERS[1]; }
@@ -1015,18 +1064,20 @@
     }).join('');
     var gainTxt = Object.keys(tadd).map(function (k) { return statNm(k) + ' +' + tadd[k]; }).join(' · ');
     var nextCost = trainNextCost(id) || 0;
+    var tmax = trainMaxOf(c);
     var trBox = '';
     if (o) {
       trBox =
         '<div class="trbox">' +
-          '<div class="trhd"><span>훈련 <b>+' + tlv + '훈</b></span>' +
+          '<div class="trhd"><span>훈련 <b>' + tlv + ' / ' + tmax + '훈</b></span>' +
             '<em>' + (tlv ? '능력치 +' + (tlv * 3) : '아직 훈련 전') + '</em></div>' +
           (tlv ? '<div class="trgain">' + gainTxt + '</div>' : '') +
+          '<div class="trnote">' + (tmax === TRAIN_MAX ? '골드 카드는 15훈까지' : '브론즈·실버 카드는 10훈까지 (골드만 15훈)') + '</div>' +
           '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b> · 재훈련권 <b>' + retrainOf() + '장</b></div>' +
           '<div class="btnrow trbtns">' +
-            (tlv < TRAIN_MAX
+            (tlv < tmax
               ? '<button type="button" id="trGo">훈련하기 · ' + nextCost.toLocaleString('ko-KR') + 'P</button>'
-              : '<button type="button" id="trGo" disabled>15훈 풀강</button>') +
+              : '<button type="button" id="trGo" disabled>' + tmax + '훈 풀강</button>') +
             '<button type="button" class="ghost" id="trRe"' + (tlv && retrainOf() ? '' : ' disabled') + '>재훈련권' + (retrainOf() ? ' ' + retrainOf() + '장' : ' 없음') + '</button>' +
           '</div>' +
         '</div>';
@@ -2166,7 +2217,7 @@
     masterPoints: masterPoints,
     train: train,
     retrainCard: retrain,
-    trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: TRAIN_MAX }; },
+    trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: trainMaxOf(id) }; },
     trainLv: trainLv,
     hasTraining: function (id) { return trainLv(id) > 0; },
     ovr: ovrOf,
@@ -2199,8 +2250,12 @@
     lineup: function () { return cloudLineup().cardLineup; },
     rosterSummary: function () {
       var lu = state.lineup || defaultLineup();
+      var oq = {};
+      Object.keys(state.owned).forEach(function (k) { if (state.owned[k] > 0) oq[k] = state.owned[k]; });
       return {
         own: Object.keys(state.owned),
+        ownq: oq,
+        packsBy: Object.assign({}, state.packsBy),
         order: lu.order.map(function (s) { return s.id + ':' + s.pos; }),
         bench: lu.bench.slice(),
         start: lu.start.slice(),
