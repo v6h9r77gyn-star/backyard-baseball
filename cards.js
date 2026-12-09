@@ -261,7 +261,7 @@
   /* ---------- 카드팩 3종 ----------
      브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
      브론즈·실버 팩   = 브론즈 + 실버 (실버 28%)     (보통·어려움 승리 보상 · 매일 출석 보상)
-     브론즈·실버·골드 = 브론즈 + 실버 + 골드 15%     (관리자 선물 전용 프리미엄 팩) */
+     브론즈·실버·골드 = 브론즈 + 실버 + 골드 15%     (매우 어려움 승리 보상 · 관리자 선물 프리미엄 팩) */
   var PACKS = {
     bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈만' },
     silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
@@ -301,7 +301,8 @@
     for (var i = 0; i < PACK_ORDER.length; i++) if ((state.packsBy[PACK_ORDER[i]] | 0) > 0) return PACK_ORDER[i];
     return state.packSel && PACKS[state.packSel] ? state.packSel : 'silver';
   }
-  function difficultyPack(diff) { return diff >= 2 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
+  /* 난이도별 승리 보상 — 쉬움 브론즈 / 보통·어려움 브론즈·실버 / 매우 어려움 브론즈·실버·골드 */
+  function difficultyPack(diff) { return diff >= 3 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {

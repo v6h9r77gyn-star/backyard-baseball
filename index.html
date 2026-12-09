@@ -1971,8 +1971,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10a"></script>
-<script src="byb-cloud.js?v=2026-12-10a"></script>
+<script src="config.js?v=2026-12-10b"></script>
+<script src="byb-cloud.js?v=2026-12-10b"></script>
 </head>
 <body>
 <div id="stage">
@@ -2358,7 +2358,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통 <b>브론즈·실버 팩</b>(실버 28%)<br>어려움·매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
     </div>
   </div>
 
@@ -7125,8 +7125,8 @@ const DIFF_NAMES = ['쉬움', '보통', '어려움', '매우 어려움'];
 const DIFF_HINT = [
   '옆집 꼬마들이 조금 느슨해진다',
   '옆집 라이벌 · 이기면 브론즈·실버 팩',
-  '옆집 올스타 · 스윙 스팟·피치 로케이터 잠금 · 이기면 골드 팩',
-  '옆집 전설 · 반발력 100% 고정 · 이기면 골드 팩'
+  '옆집 올스타 · 스윙 스팟·피치 로케이터 잠금 · 이기면 브론즈·실버 팩',
+  '옆집 전설 · 반발력 100% 고정 · 이기면 브론즈·실버·골드 팩'
 ];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
@@ -7216,7 +7216,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.1';
+const BUILD = '2026-12-10.2';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -14393,7 +14393,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10a"></script>
+<script src="cards.js?v=2026-12-10b"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16694,7 +16694,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10a"></script>
+<script src="chat.js?v=2026-12-10b"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
