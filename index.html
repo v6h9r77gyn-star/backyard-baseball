@@ -12639,7 +12639,7 @@ function startThrow(base, forced) {
     forced: c ? (c.forced ? 1 : 0) : null, over: over ? 1 : 0, n: P.throwCount || 0
   });
   if (DEBUG) (window.__throws = window.__throws || []).push({
-    t: +P.t.toFixed(2), type: P.type, base: base, dur: +dur.toFixed(2),
+    t: +P.t.toFixed(2), type: P.type, base: base, dur: +dur.toFixed(2), pos: (ch.p && ch.p.pos) || '',
     eta: c ? +c.eta.toFixed(2) : null, forced: c ? c.forced : null,
     out: P.verdict ? P.verdict.out : null, batter: c ? !!c.runner.isBatter : null,
     u: c ? +c.runner.u.toFixed(2) : null, from: c ? c.runner.from : null,
@@ -13894,6 +13894,24 @@ window.__test = {
   sqToggle: () => { toggleSqueeze(); return { on: !!G.squeezeOn }; },
   stat: (n) => { const p = MY_TEAM.players.concat(OP_TEAM.players).find(q => q.n === n); return p ? Object.assign({}, statOf(p)) : null; },
   tagInfo: () => (P.runners || []).map(r => ({ n: r.p.n, from: r.from, tgt: r.target, u: +r.u.toFixed(2), dir: r.dir, tag: !!r.tagging, wait: r.tagWait ? +r.tagWait.toFixed(2) : 0, leg: +r.legDur.toFixed(2), done: r.done })),
+  /* QA: 태그 접촉 판정 — 루 밖 주자 옆에 공을 쥔 야수를 세우고 즉시 아웃되는지 본다 */
+  tagTest: (opt) => {
+    opt = opt || {};
+    __test.setup(0, [2]);
+    const b = batterOf('A');
+    startPlay({ speed: 40, ang: 3, dir: 10, batter: b, who: 'A', swing: 'GROUND' });
+    const r = P.runners.find(x => !x.isBatter);
+    if (!r) return { ok: false, why: 'no runner' };
+    r.u = 0.5; r.dir = 1; r.done = false; r.out = false;
+    const f = G.fielders.find(x => x.p.pos === (opt.pos || 'SS')) || G.fielders[0];
+    const rp = runnerPos(r);
+    f.x = rp.x + 2.0; f.z = rp.z; f.chase = false; f.spd = 0; f.tx = f.x; f.tz = f.z;
+    P.phase = 'caught'; P.holder = f; P.throw = null; P.picked = true;
+    const before = G.outs;
+    tagContactOut();
+    return { pos: f.p.pos, outs: G.outs, delta: G.outs - before, out: !!r.out,
+      banner: (document.querySelector('#banner .big') || {}).textContent || '' };
+  },
   freezeInfo: () => (G.pitch ? { sp: G.pitch.special, cpuAt: +G.pitch.cpuSwingAt.toFixed(3), t: +G.pitch.t.toFixed(3), dur: +G.pitch.dur.toFixed(2), fz: +G.pitch.freezeT.toFixed(2) } : null),
   celInfo: () => ({ c: !!G.celebrate, bursts: G.celebrate ? G.celebrate.bursts.length : 0, t: G.celebrate ? +G.celebrate.t.toFixed(2) : 0, shown: $('#over').classList.contains('show'), tabs: $('#ovTabs') ? !$('#ovTabs').classList.contains('hide') : false }),
   hitTune: (o) => { if (o) Object.assign(HITTUNE, o); return HITTUNE; },
