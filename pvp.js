@@ -292,6 +292,21 @@
           track();
           clearInterval(retryT);
           retryT = setInterval(track, 25000);
+          /* 회선이 끊겼다 붙은 경우 — 경기 중이면 판을 살려서 이어 간다.
+             서로 hello·sync 를 주고받아 각자의 정본(공격=기록, 수비=카운트)을 다시 맞춘다.
+             여기서 아무것도 하지 않으면 16초 무응답 한도에 걸려 판이 중단됐다. */
+          if (M.active && !M.resumeT) {
+            M.lastRx = nowMs();
+            M.resumeT = setTimeout(function () {
+              M.resumeT = 0;
+              if (!M.active) return;
+              M.lastRx = nowMs();
+              send({ t: 'hello', mid: M.matchId });
+              send({ t: 'sync', to: M.oppId });
+              if (G.off === 'A' && !P.active) sendState(true);
+              else if (G.off === 'B') send(metaOut());
+            }, 500);
+          }
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
           setState('error');
           setTimeout(function () { if (chState !== 'on') openChannel(); }, 3500);
@@ -1464,23 +1479,33 @@
 
   /* ---------------- 기권/연결 끊김 ---------------- */
   function oppGone() {
-    /* Presence 'leave' 는 같은 키가 잠깐 재등록될 때도 뜰 수 있다.
-       바로 끊지 않고 6초 동안 실제 메시지(하트비트)가 오는지 확인한 뒤에 끝낸다. */
+    /* Presence 'leave' 는 상대 화면이 잠깐 멈추거나 회선이 끊겼다 붙을 때도 뜬다
+       (모바일 Wi-Fi↔LTE 전환, 앱 전환, 스크린샷·화면 녹화처럼 렌더러가 막히는 순간).
+       6초만 보고 끊으면 양쪽이 서로 '상대가 나갔다'며 판을 닫아 버렸다 —
+       실제로는 둘 다 살아 있는데 경기가 중단되는 가장 흔한 경로였다.
+       → 9초까지 기다리고, 그 사이 패킷이 한 건이라도 왔으면 살아 있는 것으로 본다.
+         플레이 장면이 방금까지 갱신됐거나 지금 내가 플레이 중이면 더 기다린다. */
     if (!M.active || M.goneT) return;
     M.goneT = setTimeout(function () {
       M.goneT = 0;
       if (!M.active) return;
-      if (nowMs() - M.lastRx < 3000) return;         /* 계속 살아 있음 */
-      abortMatch('상대가 경기를 나갔습니다');
-    }, 6000);
+      if (nowMs() - M.lastRx < 9000) return;              /* 그 사이 교신이 있었다 */
+      if (P.active && nowMs() - M.lastRx < 15000) {       /* 플레이 중 — 한 번 더 기다린다 */
+        oppGone(); return;
+      }
+      abortMatch('상대 연결이 끊겨 경기를 마칩니다', 'gone');
+    }, 9000);
   }
-  function abortMatch(reason) {
+  function abortMatch(reason, kind) {
     if (!M.active || M.aborting) return;
     M.aborting = true;
     M.abortReason = reason;
     try { if (window.console) console.log('[pvp] abort:', reason); } catch (e) { }
     clearInterval(M.hbT); clearInterval(M.watchT);
-    send({ t: 'resign', to: M.oppId, why: reason });
+    /* 회선 문제로 끝는 경우에는 'resign(기권)'을 보내지 않는다 —
+       상대는 아직 멀쩡한데 기권으로 보이거나, 서로 기권을 주고받아 판이 같이 죽었다.
+       연결이 끊긴 쪽은 bye 만 알리고, 상대는 자기 하트비트 한도로 조용히 정리한다. */
+    send({ t: kind === 'gone' ? 'bye' : 'resign', to: M.oppId, why: reason });
     M.active = false;
     paintChip();
     try {
