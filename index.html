@@ -15464,11 +15464,12 @@ window.__test = {
     if (!p || !ui.oppSheet) return;
     ui.oppSub.textContent = p.nm + ' · ' + p.tier;
     var h = '<div class="opp-sum"><span>난이도 <b>' + esc(p.tag) + '</b></span>' +
-      '<span>상대 <b>' + esc(p.nm) + '</b></span><span>9명+선발 평균 <b>' + p.avg + '</b></span></div>';
+      '<span>상대 <b>' + esc(p.nm) + '</b></span><span>로스터 평균 <b>' + p.avg + '</b></span></div>';
     h += '<div class="ps-sec">타순 9명</div>' + p.batters.map(oppRow).join('');
+    if (p.bench && p.bench.length) h += '<div class="ps-sec">후보 ' + p.bench.length + '명</div>' + p.bench.map(oppRow).join('');
     h += '<div class="ps-sec">선발 투수</div>' + p.starters.map(oppRow).join('');
     if (p.bull.length) h += '<div class="ps-sec">불펜</div>' + p.bull.map(oppRow).join('');
-    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>네 팀 모두 <b>CPU 전용 카드</b> — 쉬움 브론즈 · 보통·어려움·매우 어려움 골드 (평균 54 · 73 · 80 · 96)</p>';
+    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>네 팀 모두 <b>CPU 전용 카드</b> — 쉬움 브론즈 · 보통·어려움·매우 어려움 골드 (평균 55 · 72 · 81 · 96)</p>';
     ui.oppBody.innerHTML = h;
     ui.oppSheet.classList.add('show');
   }

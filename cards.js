@@ -950,7 +950,7 @@
        플레이어가 보유한 카드(브론즈 `H090` 등)의 스탯은 절대 건드리지 않는다.
      · BUILD 2026-12-10.4 — 네 팀 모두 각 능력치를 +3 상향했다.
        로스터 17명(타자 12+투수 5) 평균: 쉬움 52→55 · 보통 69→72 · 어려움 78→81 · 매우 어려움 93→96.
-       화면의 `9명+선발 평균`: 쉬움 51→54 · 보통 70→73 · 어려움 77→80 · 매우 어려움 93→96.
+       화면의 `로스터 평균`(타순 9+후보 3+투수 전원 = 쉬움 15명 · 나머지 17명): 쉬움 55 · 보통 72 · 어려움 81 · 매우 어려움 96.
      · 99가 넘는 스탯(100~102)은 OVR 표기를 위해 그대로 둔다 — `ovrOf()` 는 자르지 않는다.
        엔진 `rat()` 는 99에서 상한이라 100 이상은 경기력이 더 오르지 않는다.
      · 난이도를 한 칸 당겼으므로 보통이 예전 어려움, 어려움이 예전 매우 어려움 수준이다.
@@ -1103,14 +1103,16 @@
       }).filter(Boolean);
     }
     var batters = rows(spec.order.map(function (o) { return o[0] + ':' + o[1]; }), 'bat');
+    var bench = rows(spec.bench, 'bat');
     var starters = rows(spec.start, 'pit');
     var bull = rows(spec.bull, 'pit');
-    var all = batters.concat(starters);
+    /* 로스터 전체 평균 — 타순 9 + 후보 3 + 투수 전원 (쉬움 15명 · 나머지 17명) */
+    var all = batters.concat(bench, starters, bull);
     var sum = 0;
     all.forEach(function (r) { sum += r.ovr; });
     return {
       nm: spec.nm, tier: spec.tier, tag: spec.tag, diff: cl(diff | 0, 0, 3),
-      batters: batters, starters: starters, bull: bull,
+      batters: batters, bench: bench, starters: starters, bull: bull,
       avg: all.length ? Math.round(sum / all.length) : 0
     };
   }
