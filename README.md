@@ -9,6 +9,24 @@
 - 로그인·기록 저장: Supabase (Auth + Postgres)
 - DB 스키마: [`supabase/schema.sql`](supabase/schema.sql)
 
+## BUILD 2026-12-10.11 (2026-12-10) — 투수 내야 수비범위 제한 (신고 35)
+
+인게임 신고 `bug_reports id=35` — "투수 내야 수비범위가 넓어서 루수의 수비를 방해함" (`임예잡기`, 2026-12-10 14:09, BUILD 2026-12-10.9).
+
+**진단 로그(`diag`)**: 3루 쪽 땅볼(`land [-17.4, 27.5]`, `chaser Jung/3B`)에 대해 마운드(`[0, 60.5]`)의 투수 `Chapman/P`가 `[-40.8, 63]`까지 40ft 넘게 가로질러 포구 → 1루 송구 1.2초 → `margin -0.19`(세이프). 같은 로그의 앞선 타석에서도 유격수 앞 느린 땅볼(`chaser 회오리/SS`)을 다른 투수(`마그마/P`)가 `z 102.7`까지 40ft 쫓아가 잡았다.
+
+**원인**: 땅볼을 맡을 야수를 정할 때(`groundMeet`·`pickChaser`)의 `posFit('P')` 보정이 `|x|<14 ? 0 : 0.55` 로 약했고, 굴러가는 공의 추격자를 매 프레임 다시 고르는 루프(굴러가는 공 처리부의 `best`/`near`)에는 포지션 보정이 아예 없어 "공에 가장 가까운 야수"로 투수가 뽑혔다. 투수는 `takeOverChase` 로 쫓던 야수를 대신 넘겨받아 마운드를 크게 벗어났다.
+
+**수정**:
+- 투수 수비 구역 `PIT_ZONE`(마운드 뒤 14ft ~ 앞 26ft, 좌우 19ft 타원) + `pitcherCanField` / `pitcherMayField` 추가.
+- `posFit('P')`: 구역 밖이면 `2.4`(사실상 후보 제외). `groundMeet`·`pickChaser` 는 투수를 **구역 안에서 만나는 지점**으로만 후보에 넣는다.
+- 굴러가는 공 추격자 재선정 루프에서 구역 밖 공이면 투수를 건너뛴다(`best`, `near`). `takeOverChase` 도 구역 밖 공은 투수에게 넘기지 않는다(단, 이미 발밑 4.5ft 안에 온 공은 그대로 포구).
+- 추격 목표(`chaseIntercept`)가 구역을 벗어나면 구역 경계까지 줄여 마운드에서 멀리 달려가지 않게 했다.
+- 그대로 유지: 투수 정면 컴백커·마운드 앞 번트 포구, 1루 커버(`cover1`), 중계 뒤 백업(`backupP`), 플레이 후 마운드 복귀.
+
+**검증**(로컬 BUILD 2026-12-10.11): 같은 타구(53mph·ang-0.32·dir-33.91) 재현에서 투수는 마운드에서 6ft 이내, `3B`가 `[-32, 50]`에서 포구 후 1루 송구 `margin +1.30`(아웃). 유격수 앞 느린 땅볼은 `SS` 포구(투수 최대 z 62). 정면 컴백커·마운드 앞 번트는 투수 포구, 1루 쪽 땅볼은 1루수 포구 + 투수 `cover1`, 마운드 위 뜬공은 투수 포구. 3이닝 소크에서 투수가 **추격(`chase`)으로 마운드에서 벗어난 최대 거리 15.6ft**(수정 전 40ft+), `test_game_smoke.py`·`test_def_3233.py` 통과, 콘솔 오류 0.
+- `BUILD = '2026-12-10.11'`, 스크립트 쿼리 `?v=2026-12-10k`(config·byb-cloud·cards·chat·pvp), `main`·`gh-pages` 동시 푸시.
+
 ## 익명(게스트) 접속·기록 관리자 연동 (2026-12-09)
 
 - `guest_sessions` 테이블(아래 [9번 절](#supabase-프로젝트) / `supabase/schema.sql` 마지막 절) — `guest_id text pk`, `label`, `activity jsonb`, `stats jsonb`, `created_at`/`updated_at`.
