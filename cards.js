@@ -279,8 +279,9 @@
     return h >>> 0;
   }
   function cl(v, a, b) { return v < a ? a : (v > b ? b : v); }
-  var STAT_CAP = 110;            /* 카드 능력치 상한 — 훈련 15훈(레전드 97 + 15)과 CPU 카드(100~102)가 잘리지 않는 값.
-                                    엔진 매핑 rat() 도 이 상한까지 받는다 (BUILD 2026-12-10.5) */
+  var STAT_CAP = 120;            /* 카드 능력치 상한 — 훈련(최대 +15)과 강화(최대 +10)를 모두 더해도 잘리지 않는 값.
+                                    레전드 97 + 15훈 + 10강 = 122 → 120, 골드 70 + 15 + 10 = 95.
+                                    엔진 매핑 rat() 도 이 상한까지 받는다 (BUILD 2026-12-10.6) */
 
   /* 영문 풀네임 → 화면용 짧은 이름 (Ohtani, Witt Jr., De La Cruz …) */
   function shortName(full) {
@@ -423,6 +424,8 @@
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
   var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, diamond: 0, platinum: 0, legend: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0, choice_diamond: 0, choice_platinum: 0, choice_legend: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
     points: 0, retrain: 0, rtPaid: null, train: {},
+    /* 카드 강화 — enh[카드ID] = { lv: 0~5, add: { 파워/정확/주루 | 구속/구위/변화 } } */
+    enh: {},
     /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
     masterPtsDay: '', masterPtsToday: 0 };
 
@@ -642,6 +645,7 @@
     state.packsBy = zeroPacks();   // 게스트는 팩 없음 — 로그인 계정에만 웰컴팩을 준다
     syncPacks();
     state.lineup = autoLineup();
+    state.enh = {};               // 강화 단계는 보유 카드에만 붙는다
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
   }
@@ -661,6 +665,7 @@
     state.retrain = Math.max(0, Math.round(+raw.retrain || 0));
     state.rtPaid = (raw.rtPaid === undefined || raw.rtPaid === null) ? null : Math.max(0, Math.round(+raw.rtPaid || 0));
     state.train = sanitizeTrain(raw.train);
+    state.enh = sanitizeEnh(raw.enh);
     /* 랭킹 마스터 일일 포인트 — 저장된 날짜가 오늘이 아니면 0부터 */
     state.masterPtsDay = String(raw.masterPtsDay || '').slice(0, 10);
     state.masterPtsToday = Math.max(0, Math.round(+raw.masterPtsToday || 0));
@@ -725,15 +730,204 @@
     else state.train[id] = { lv: lv, add: add };
     saveLocal();
   }
-  /* 훈련 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
+
+  /* ============================================================
+     3.6 카드 강화 (+0 → +5강)
+     · 1회 100P, 0→1 90% · 1→2 70% · 2→3 50% · 3→4 40% · 4→5 20%
+     · 성공하면 사용자가 고른 능력치 1종 +2 (5강까지 = 총 +10)
+     · 실패하면 보유 카드 1장 삭제 (1장뿐이면 보유 목록·훈련·강화·라인업에서 정리)
+     · 시작 기본 13명(base) 카드는 게임 진행 보호를 위해 강화 대상에서 뺐다
+     ============================================================ */
+  var ENH_MAX = 5;
+  var ENH_COST = 100;
+  var ENH_PCT = [0.90, 0.70, 0.50, 0.40, 0.20];   /* ENH_PCT[현재 단계] = 다음 단계 성공 확률 */
+  var ENH_ADD = 2;                                  /* 성공 1회당 +2 */
+
+  function enhPoolOf(c) { var card = (typeof c === 'string') ? byId(c) : c; return (card && card.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
+  function enhRec(id) { return (state.enh && state.enh[id]) || null; }
+  function enhLv(id) { var r = enhRec(id); return r ? cl(Math.round(+r.lv || 0), 0, ENH_MAX) : 0; }
+  function enhAdd(id) {
+    var r = enhRec(id), o = {};
+    if (r && r.add) Object.keys(r.add).forEach(function (k) { var v = Math.round(+r.add[k] || 0); if (v > 0) o[k] = v; });
+    return o;
+  }
+  /* 다음 강화 성공 확률 (0~1) — 5강이면 0 */
+  function enhPct(id) { var lv = enhLv(id); return lv >= ENH_MAX ? 0 : ENH_PCT[lv]; }
+  /* 강화 가능한 카드인가 — 기본 13명은 제외 */
+  function enhOkCard(c) { return !!c && !c.base; }
+  function setEnh(id, lv, add) {
+    if (!state.enh) state.enh = {};
+    if (lv <= 0) delete state.enh[id];
+    else state.enh[id] = { lv: lv, add: add };
+    saveLocal();
+  }
+  function sanitizeEnh(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) {
+      var c = byId(k), rec = raw[k];
+      if (!c || c.base || !rec || typeof rec !== 'object') return;
+      if (!owned(k)) return;                        /* 보유하지 않은 카드의 강화값은 버린다 */
+      var lv = cl(Math.round(+rec.lv || 0), 0, ENH_MAX);
+      if (!lv) return;
+      var pool = enhPoolOf(c), add = {}, sum = 0, first = '';
+      pool.forEach(function (p) {
+        var v = Math.max(0, Math.round(+(rec.add && rec.add[p]) || 0));
+        if (!first && v) first = p;
+        if (v) { add[p] = v; sum += v; }
+      });
+      /* 저장된 배분 합이 단계×2 와 다르면(옛 저장·변조) 모자란 만큼/넘치는 만큼을 한 곳에서 맞춘다 */
+      var need = lv * ENH_ADD - sum;
+      if (!first) first = pool[0];
+      if (need > 0) add[first] = (add[first] || 0) + need;
+      else if (need < 0) {
+        for (var i = pool.length - 1; i >= 0 && need < 0; i--) {
+          var k = pool[i], have = add[k] || 0, cut = Math.min(have, -need);
+          if (cut > 0) { add[k] = have - cut; if (!add[k]) delete add[k]; need += cut; }
+        }
+      }
+      out[k] = { lv: lv, add: add };
+    });
+    return out;
+  }
+
+  /* 라인업에서 이 카드를 안전하게 빼고 다음 카드로 대체한다.
+     (타순·후보·선발·불펜 어디에 있었는지 모두 확인한다) */
+  function lineupIdsInUse(lu) {
+    var m = {};
+    (lu.order || []).forEach(function (s) { m[s.id] = 1; });
+    (lu.bench || []).concat(lu.start || [], lu.bull || []).forEach(function (x) { m[x] = 1; });
+    return m;
+  }
+  function bestBatterFor(pos, lu) {
+    var used = lineupIdsInUse(lu);
+    return pickFreeBatter(pos, used) || byId(BASE_BAT[0][0]);
+  }
+  /* 사용 중(used) 아닌 보유 타자 — 같은 포지션 우선, 그다음 품질 순.
+     남은 카드가 없으면(라인업 9명을 채울 만큼 없는 예외) null 을 돌려 준다 */
+  function pickFreeBatter(pos, used) {
+    var pool = CARDS.filter(function (c) { return c.kind === 'bat' && owned(c.id) > 0 && !used[c.id]; });
+    pool.sort(function (a, b) {
+      var ap = (pos && a.pos === pos ? 1 : 0), bp = (pos && b.pos === pos ? 1 : 0);
+      if (ap !== bp) return bp - ap;
+      return batQuality(effCard(b)) - batQuality(effCard(a));
+    });
+    if (pool[0]) return pool[0];
+    /* 보유 타자가 타순만큼 없으면 기본 13명에서 (항상 보유) 같은 포지션으로 */
+    var bases = BASE_BAT.filter(function (r) { return r[2] === pos; }).concat(BASE_BAT);
+    for (var i = 0; i < bases.length; i++) if (!used[bases[i][0]] && owned(bases[i][0])) return byId(bases[i][0]);
+    return null;
+  }
+  function bestPitcherFor(lu) { return pickFreePitcher(lineupIdsInUse(lu)) || byId(BASE_PIT[0][0]); }
+  function pickFreePitcher(used) {
+    var pool = CARDS.filter(function (c) { return c.kind === 'pit' && owned(c.id) > 0 && !used[c.id]; });
+    pool.sort(function (a, b) { return pitQuality(effCard(b)) - pitQuality(effCard(a)); });
+    if (pool[0]) return pool[0];
+    var all = BASE_PIT.map(function (r) { return byId(r[0]); }).filter(Boolean);
+    for (var i = 0; i < all.length; i++) if (!used[all[i].id]) return all[i];
+    return null;
+  }
+  /* 카드 1장 삭제 — 수량 -1, 0장이면 훈련·강화 데이터와 라인업 자리까지 정리 */
+  function loseCard(id) {
+    var c = byId(id);
+    var res = { id: id, name: c ? c.short : String(id), before: owned(id), left: owned(id), lineup: [] };
+    if (res.before <= 0) return res;
+    state.owned[id] = res.before - 1;
+    res.left = state.owned[id];
+    if (state.owned[id] <= 0) {
+      delete state.owned[id];
+      if (state.train) delete state.train[id];
+      if (state.enh) delete state.enh[id];
+      var lu = state.lineup;
+      if (lu) {
+        /* 빠진 카드가 앉아 있던 자리(홀)를 모으고, 나머지로 '사용 중' 목록을 먼저 만든다
+           — 이렇게 해야 대체 카드가 이미 라인업에 있는 선수를 다시 데려오지 않는다 */
+        var used = {}, holes = { order: [], bench: [], start: [], bull: [] };
+        (lu.order || []).forEach(function (s, i) { if (s.id === id) holes.order.push(i); else used[s.id] = 1; });
+        ['bench', 'start', 'bull'].forEach(function (k) {
+          (lu[k] || []).forEach(function (x, i) { if (x === id) holes[k].push(i); else used[x] = 1; });
+        });
+        holes.order.forEach(function (i) {
+          var pos = lu.order[i].pos;
+          var rep = pickFreeBatter(pos, used);
+          if (!rep) {               /* 보유 타자가 9명뿐인 예외 — 같은 자리 기본 카드로 (항상 보유) */
+            var bb = BASE_BAT.filter(function (r) { return r[2] === pos && !used[r[0]]; })[0] || BASE_BAT[0];
+            rep = byId(bb[0]);
+          }
+          lu.order[i] = { id: rep.id, pos: pos }; used[rep.id] = 1;
+          res.lineup.push((i + 1) + '번 ' + rep.short);
+        });
+        holes.bench.slice().reverse().forEach(function (i) {
+          var rep2 = pickFreeBatter('', used);
+          if (!rep2) { lu.bench.splice(i, 1); res.lineup.push('후보 자리 정리'); return; }
+          lu.bench[i] = rep2.id; used[rep2.id] = 1;
+          res.lineup.push('후보 ' + rep2.short);
+        });
+        holes.start.slice().reverse().forEach(function (i) {
+          var rp = pickFreePitcher(used);
+          if (!rp) { lu.start.splice(i, 1); res.lineup.push('선발 자리 정리'); return; }
+          lu.start[i] = rp.id; used[rp.id] = 1;
+          res.lineup.push('선발 ' + rp.short);
+        });
+        holes.bull.slice().reverse().forEach(function (i) {
+          var rpb = pickFreePitcher(used);
+          if (!rpb) { lu.bull.splice(i, 1); res.lineup.push('불펜 자리 정리'); return; }
+          lu.bull[i] = rpb.id; used[rpb.id] = 1;
+          res.lineup.push('불펜 ' + rpb.short);
+        });
+        state.lineup = {
+          order: (lu.order || []).map(function (s) { return { id: s.id, pos: s.pos }; }),
+          bench: (lu.bench || []).slice(), start: (lu.start || []).slice(), bull: (lu.bull || []).slice()
+        };
+      }
+    }
+    saveLocal();
+    emit();
+    updateCounters();
+    try { applyTeam(); } catch (e) { }
+    return res;
+  }
+
+  /* 강화 실행 — 성공하면 고른 능력치 +2·단계+1, 실패하면 카드 1장 삭제 */
+  function enhance(id, statKey) {
+    var c = byId(id);
+    if (!c) return { ok: false, why: '카드를 찾을 수 없어요' };
+    if (c.base) return { ok: false, why: '기본 13명 카드는 강화할 수 없어요 — 뽑기에서 얻은 카드부터' };
+    if (!owned(id)) return { ok: false, why: '보유한 카드만 강화할 수 있어요' };
+    var lv = enhLv(id);
+    if (lv >= ENH_MAX) return { ok: false, why: '이미 5강 풀강이에요 (최대 +5강)' };
+    var pool = enhPoolOf(c);
+    var key = String(statKey || '');
+    if (pool.indexOf(key) < 0) return { ok: false, why: '강화할 능력치를 골라 주세요', needPick: true };
+    if (pointsOf() < ENH_COST) return { ok: false, why: '포인트가 부족해요 · ' + (ENH_COST - pointsOf()) + 'P 더 필요', short: true };
+    state.points = pointsOf() - ENH_COST;
+    var pct = ENH_PCT[lv];
+    var win = Math.random() < pct;
+    if (win) {
+      var add = enhAdd(id);
+      add[key] = (add[key] || 0) + ENH_ADD;
+      setEnh(id, lv + 1, add);
+      try { if (typeof G === 'undefined' || !G.started || G.over) applyTeam(); } catch (e) { }
+      emit(); updateCounters();
+      return { ok: true, win: true, lv: lv + 1, pct: pct, stat: key, gain: ENH_ADD, add: add, cost: ENH_COST, total: pointsOf() };
+    }
+    /* 실패 — 보유 카드 1장 삭제 (수량 -1 / 1장뿐이면 보유·훈련·강화·라인업에서 제거) */
+    var lost = loseCard(id);
+    return {
+      ok: true, win: false, lv: lv, pct: pct, stat: key, cost: ENH_COST, total: pointsOf(),
+      deleted: lost.left <= 0, left: lost.left, name: lost.name, lineup: lost.lineup
+    };
+  }
+  /* 훈련 + 강화 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
   function effCard(c) {
     if (!c || c._trained) return c;
-    var a = trainAdd(c.id);
-    if (!Object.keys(a).length) return c;
+    var a = trainAdd(c.id), e = enhAdd(c.id);
+    if (!Object.keys(a).length && !Object.keys(e).length) return c;
     var o = {};
     Object.keys(c).forEach(function (k) { o[k] = c[k]; });
     ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
-      if (a[k]) o[k] = Math.min(STAT_CAP, Math.round((+c[k] || 0) + a[k]));
+      var add = (a[k] || 0) + (e[k] || 0);
+      if (add) o[k] = Math.min(STAT_CAP, Math.round((+c[k] || 0) + add));
     });
     o.fld = (c.kind === 'pit') ? Math.min(STAT_CAP, Math.round(o.stuff)) : fieldRating(c.g, c.pos, o.spd);
     o._trained = true;
@@ -1173,7 +1367,7 @@
     syncPacks();
     state.lineup = autoLineup();
     state.signedIn = false; state.admin = false;
-    state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {};
+    state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {};
     state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
     saveLocal(); refreshTeam(); updateCounters();
@@ -1224,8 +1418,10 @@
     grid.innerHTML = list.map(function (c) {
       var o = owned(c.id);
       var tlv = trainLv(c.id);
+      var elv = enhLv(c.id);
       return '<button type="button" class="ctile g-' + c.g + (o ? '' : ' lock') + '" data-id="' + c.id + '">' +
         '<span class="ovr">' + ovrOf(c) + '</span>' +
+        (elv ? '<span class="enlv">+' + elv + '강</span>' : '') +
         (tlv ? '<span class="trlv">+' + tlv + '훈</span>' : '') +
         '<span class="cf">' + faceSVG(visOf(c)) + '</span>' +
         '<b>' + esc(c.short) + '</b>' +
@@ -1245,19 +1441,62 @@
 
   /* ---------- 카드 상세 ---------- */
   var openCardId = null;
+  var enhPick = '';        /* 이번에 고른 강화 능력치 키(pow/acc/spd · velo/stuff/brk) */
+  var enhArmed = false;    /* 한 번 더 눌러 확인 — 실패 시 카드 삭제 경고 */
+
+  /* 강화 칸 — 단계·다음 확률·비용·능력치 선택·실패 시 삭제 경고 */
+  function enhBoxHTML(c, o, elv, eadd) {
+    if (!o) return '';
+    if (!enhOkCard(c)) {
+      return '<div class="enbox base">' +
+        '<div class="trhd"><span>강화 <b>+0강</b> / +5</span><em>기본 카드</em></div>' +
+        '<div class="trnote">기본 13명 카드는 게임 진행 보호를 위해 강화할 수 없어요 · 뽑기에서 얻은 카드부터 강화할 수 있습니다</div>' +
+        '</div>';
+    }
+    var pool = enhPoolOf(c);
+    if (pool.indexOf(enhPick) < 0) enhPick = pool[0];
+    var max = elv >= ENH_MAX;
+    var pct = enhPct(c.id);
+    var gainTxt = pool.filter(function (k) { return eadd[k]; }).map(function (k) { return statNm(k) + ' +' + eadd[k]; }).join(' · ');
+    var picks = pool.map(function (k) {
+      return '<button type="button" data-enh="' + k + '"' + (k === enhPick ? ' class="on"' : '') + '>' + statNm(k) + ' <b>+' + ENH_ADD + '</b></button>';
+    }).join('');
+    var act = '';
+    if (max) {
+      act = '<div class="trnote">5강 풀강 — 더 강화할 수 없습니다 (최대 +5강 · 능력치 +' + (ENH_MAX * ENH_ADD) + ')</div>';
+    } else if (enhArmed) {
+      act = '<div class="enconf">실패하면 <b>' + esc(c.short) + '</b> 카드가 삭제됩니다. 정말 강화할까요?' +
+        '<div class="btnrow"><button type="button" class="danger" id="enYes">강화 실행 · ' + ENH_COST + 'P</button>' +
+        '<button type="button" class="ghost" id="enNo">취소</button></div></div>';
+    } else {
+      act = '<div class="btnrow trbtns"><button type="button" id="enGo"' + (pointsOf() < ENH_COST ? ' class="short"' : '') + '>강화하기 · ' + ENH_COST + 'P</button></div>';
+    }
+    return '<div class="enbox">' +
+      '<div class="trhd"><span>강화 <b>+' + elv + '강</b> / +5</span><em>' + (elv ? '능력치 +' + (elv * ENH_ADD) : (max ? '' : '성공 ' + Math.round(pct * 100) + '%')) + '</em></div>' +
+      (gainTxt ? '<div class="trgain">' + gainTxt + '</div>' : '') +
+      (max ? '' : '<div class="enpick">' + picks + '</div>') +
+      (max ? '' : '<div class="enwarn">⚠ 실패하면 이 카드가 삭제됩니다 · 1회 ' + ENH_COST + 'P' +
+        ' · 다음 성공 확률 <b>' + Math.round(pct * 100) + '%</b></div>') +
+      '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b></div>' +
+      act +
+      '</div>';
+  }
 
   function openCard(id) {
     var c = byId(id);
     if (!c) return;
+    if (openCardId !== id) { enhPick = ''; enhArmed = false; }
     openCardId = id;
     var o = owned(id);
     var eff = effCard(c), tadd = trainAdd(id), tlv = trainLv(id);
+    var eadd = enhAdd(id), elv = enhLv(id);
     var keys = c.kind === 'pit'
       ? [['구속', 'velo'], ['구위', 'stuff'], ['변화', 'brk'], ['수비', 'fld']]
       : [['파워', 'pow'], ['정확', 'acc'], ['주루', 'spd'], ['수비', 'fld']];
     var st = keys.map(function (r) {
-      var v = Math.round(eff[r[1]] || 0), b = tadd[r[1]] || 0;
-      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round(cl((Math.max(40, v) - 40) / 59 * 100, 0, 100)) + '%"></s></i><u>' + v + (b ? '<em class="trb">+' + b + '</em>' : '') + '</u></div>';
+      var v = Math.round(eff[r[1]] || 0), b = tadd[r[1]] || 0, e2 = eadd[r[1]] || 0;
+      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round(cl((Math.max(40, v) - 40) / 59 * 100, 0, 100)) + '%"></s></i><u>' + v +
+        (b ? '<em class="trb">+' + b + '</em>' : '') + (e2 ? '<em class="enb">+' + e2 + '</em>' : '') + '</u></div>';
     }).join('');
     var gainTxt = Object.keys(tadd).map(function (k) { return statNm(k) + ' +' + tadd[k]; }).join(' · ');
     var nextCost = trainNextCost(id) || 0;
@@ -1280,6 +1519,7 @@
         '</div>';
     }
     var body = el('cardBody');
+    var enBox = enhBoxHTML(c, o, elv, eadd);
     body.innerHTML =
       '<div class="cdet">' +
         '<div class="big">' + faceSVG(visOf(c)) + '</div>' +
@@ -1287,11 +1527,13 @@
         (c.nm !== c.short ? '<div class="en">' + esc(c.nm) + '</div>' : '<div class="en">' + esc(posLabel(c)) + '</div>') +
         '<div class="tags"><span class="tag g-' + c.g + '">' + gradeName(c.g) + '</span>' +
           '<span class="tag ovr-tag">평균 <b>' + ovrOf(c) + '</b></span>' +
+          (elv ? '<span class="tag enh-tag">+' + elv + '강</span>' : '') +
           '<span class="tag">' + esc(posLabel(c)) + '</span>' +
           (c.kind === 'pit' ? '<span class="tag">' + FORM_NAME[c.form] + ' · ' + HAND_NAME[c.hand] + '</span>' : '') +
         '</div>' +
         '<div class="bars">' + st + '</div>' +
         trBox +
+        enBox +
         '<div class="own">' + (o ? ('보유 중 · 보관함 ' + (o > 1 ? '×' + o : '1장')) : '아직 획득하지 못한 카드') + '</div>' +
         '<div class="btnrow">' +
           (o ? '<button type="button" id="cardToLu">라인업에 넣기</button>'
@@ -1312,6 +1554,52 @@
       if (!res.ok) { ctoast(res.why); return; }
       var g = Object.keys(res.gain).map(function (k) { return statNm(k) + ' +' + res.gain[k]; }).join(' · ');
       ctoast((res.lv) + '훈 완료! ' + g + ' (−' + res.cost + 'P)');
+      openCard(c.id);
+      if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    });
+    /* 강화 — 능력치 선택 → 강화하기 → (한 번 더 확인) 실행 */
+    Array.prototype.forEach.call(body.querySelectorAll('[data-enh]'), function (b) {
+      b.addEventListener('click', function () {
+        enhPick = b.getAttribute('data-enh');
+        enhArmed = false;
+        openCard(c.id);
+        try { beep('catch'); } catch (e) { }
+      });
+    });
+    var enGo = el('enGo');
+    if (enGo) enGo.addEventListener('click', function () {
+      if (!enhPick) { ctoast('강화할 능력치를 먼저 골라 주세요'); return; }
+      if (pointsOf() < ENH_COST) { ctoast('포인트가 부족해요 · ' + (ENH_COST - pointsOf()) + 'P 더 필요'); return; }
+      enhArmed = true;                 /* 실패하면 카드가 삭제된다 — 한 번 더 확인 */
+      openCard(c.id);
+    });
+    var enNo = el('enNo');
+    if (enNo) enNo.addEventListener('click', function () { enhArmed = false; openCard(c.id); });
+    var enYes = el('enYes');
+    if (enYes) enYes.addEventListener('click', function () {
+      var res = enhance(c.id, enhPick);
+      enhArmed = false;
+      if (!res.ok) { ctoast(res.why); if (res.needPick) openCard(c.id); return; }
+      if (res.win) {
+        ctoast('강화 성공! +' + res.lv + '강 · ' + statNm(res.stat) + ' +' + res.gain + ' (−' + res.cost + 'P)');
+        try { banner('강화 성공', '+' + res.lv + '강 · ' + statNm(res.stat) + ' +' + res.gain + ' · 내 포인트 ' + res.total.toLocaleString('ko-KR') + 'P'); } catch (e) { }
+        try { beep('hr'); } catch (e) { }
+        openCard(c.id);
+        if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+        return;
+      }
+      /* 실패 — 카드 삭제 */
+      try { beep('out'); } catch (e) { }
+      try { banner('강화 실패 · 카드 삭제', res.name + (res.deleted ? ' 카드를 잃었습니다' : ' 1장 삭제 (×' + res.left + ' 남음)'), 'warn'); } catch (e) { }
+      if (res.deleted) {
+        var fix = res.lineup && res.lineup.length ? ' · 라인업 자동 교체: ' + res.lineup.join(', ') : '';
+        ctoast('강화 실패 · ' + res.name + ' 카드가 삭제됐어요' + fix);
+        closeCard();
+        if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+        updateCounters();
+        return;
+      }
+      ctoast('강화 실패 · ' + res.name + ' 1장 삭제 (×' + res.left + ' 남음)');
       openCard(c.id);
       if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
     });
@@ -2226,8 +2514,9 @@
         ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy,
         lastCheckin: state.lastCheckin || '',
         points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
+        enh: state.enh || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
-        v: 5
+        v: 6
       }
     };
   }
@@ -2310,6 +2599,15 @@
       if (!cur || (cur.lv | 0) < (ct[k].lv | 0)) {
         if (!state.train) state.train = {};
         state.train[k] = ct[k];
+      }
+    });
+    /* 강화 단계 — 서버와 큰 쪽을 남긴다 (기기에서 올린 강화가 되돌려지지 않게) */
+    var ce = sanitizeEnh(c.enh);
+    Object.keys(ce).forEach(function (k) {
+      var cur = state.enh && state.enh[k];
+      if (!cur || (cur.lv | 0) < (ce[k].lv | 0)) {
+        if (!state.enh) state.enh = {};
+        state.enh[k] = ce[k];
       }
     });
     saveLocal();
@@ -2414,7 +2712,7 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh }; },
     points: pointsOf,
     retrain: retrainOf,
     addPoints: addPoints,
@@ -2426,6 +2724,23 @@
     trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: trainMaxOf(id) }; },
     trainLv: trainLv,
     hasTraining: function (id) { return trainLv(id) > 0; },
+    /* 카드 강화 (+0~+5강 · 1회 100P · 실패 시 카드 삭제) */
+    enhance: enhance,
+    enhLv: enhLv,
+    enhAdd: enhAdd,
+    enhPct: enhPct,
+    enhCost: ENH_COST,
+    enhMax: ENH_MAX,
+    enhOk: function (id) { var c = byId(id); return !!c && enhOkCard(c) && owned(id) > 0; },
+    enhInfo: function (id) {
+      var c = byId(id);
+      return {
+        lv: enhLv(id), add: enhAdd(id), pct: enhPct(id), cost: ENH_COST, max: ENH_MAX,
+        ok: !!c && enhOkCard(c) && owned(id) > 0, base: !!(c && c.base), pool: c ? enhPoolOf(c) : []
+      };
+    },
+    loseCard: loseCard,
+    statName: statNm,
     ovr: ovrOf,
     ovrById: ovrById,
     packs: PACKS,
@@ -2501,7 +2816,8 @@
     },
     /* 계정 전환·로그아웃 — 이 브라우저의 보관함을 완전히 비운다 (서버 값은 그대로) */
     wipeAll: function () { wipeLocalState(); },
-    setOnChange: function (fn) { onChange = fn; }
+    setOnChange: function (fn) { onChange = fn; },
+    save: function () { saveLocal(); emit(); updateCounters(); }
   };
 
   if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', start);
