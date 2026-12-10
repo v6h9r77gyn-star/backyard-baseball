@@ -31,7 +31,7 @@
     active: false, matchId: '', oppId: '', oppNick: '', userTop: true, seq: 0,
     pending: null, asks: [], incoming: 0, over: false, lastTx: 0, lastRx: 0,
     waitT: 0, aborting: false, curSeq: 0, pi: 0, lastPi: 0, tx: {}, rx: {},
-    halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: []
+    halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: [], watchT: 0
   };
   var DEBUG = /(^|[?&])debug=1/.test(location.search);
   /* QA·현장 진단용 — 주고받은 패킷을 최근 60건만 남긴다 (?debug=1 에서만) */
@@ -438,6 +438,18 @@
   function startNet() {
     M.lastRx = nowMs();
     clearInterval(M.hbT);
+    /* 상태 변경 감시 — 수비(호스트)는 볼카운트·아웃·타순이 바뀌면 0.22초 안에 흘려보낸다.
+       2초 하트비트만 기다리면 상대 화면의 볼카운트가 최대 2초 늦게 보여 어긋난 것처럼 보였다
+       (2026-12-10.12 라이브 검증에서 1.5~2초 불일치 1건). 바뀐 때만 보내므로 통신량은 거의 늘지 않는다. */
+    clearInterval(M.watchT);
+    M.watchT = setInterval(function () {
+      if (!M.active || G.off !== 'B' || P.active) return;
+      var tg = stateFullTag();
+      if (tg !== M.lastStateTag) {
+        M.lastStateTag = tg; M.lastStateAt = nowMs();
+        send(stateOut());
+      }
+    }, 220);
     M.hbT = setInterval(function () {
       if (!M.active) return;
       send({ t: 'hb', st: stateTag() });
@@ -1113,7 +1125,7 @@
     /* 결과 판이 뜬 뒤 칩을 정리 */
     setTimeout(function () {
       M.active = false;
-      clearInterval(M.hbT);
+      clearInterval(M.hbT); clearInterval(M.watchT);
       paintChip();
     }, 1200);
   }
@@ -1136,7 +1148,7 @@
     M.aborting = true;
     M.abortReason = reason;
     try { if (window.console) console.log('[pvp] abort:', reason); } catch (e) { }
-    clearInterval(M.hbT);
+    clearInterval(M.hbT); clearInterval(M.watchT);
     send({ t: 'resign', to: M.oppId, why: reason });
     M.active = false;
     paintChip();
