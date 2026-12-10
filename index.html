@@ -523,6 +523,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   padding:3px 8px;border-radius:20px;
 }
 .banner.warn .big{color:#ffe9a8;-webkit-text-stroke-color:#5c2a00}
+/* 투구가 날아오는 동안에는 배너·해설이 공을 가리지 않도록 잠깐 숨긴다 (2026-12-10.13) */
+.banner.flighthide, .say.flighthide{opacity:0 !important; transition:opacity .06s}
 /* 수비 화면 배너는 담장 위로 올라가므로 높은 화면에서는 그대로,
    짧은 화면(660)에서는 상단 HUD 사이에 들어가게 한 단계 줄인다 */
 @media (max-height:720px){
@@ -3194,7 +3196,8 @@ const KITS = [
   { id: 'pink',   nm: '분홍', cap: '#d64a8a', tee: '#ffe4f0', sleeve: '#d64a8a', jean: '#573449' },
   { id: 'sky',    nm: '하늘', cap: '#3f9fd8', tee: '#eaf7ff', sleeve: '#3f9fd8', jean: '#31566b' }
 ];
-const KIT_MIN_D = 26;   // 이보다 가까운 색은 같은 유니폼으로 본다
+const KIT_MIN_D = 44;   // 이보다 가까운 색은 같은 유니폼으로 본다 (파랑↔하늘 33.9 는 제외)
+const PVP_KIT_MIN_D = 75;   // 실시간 대전 상대는 이만큼 확실히 다른 색만 (빨강·주황·노랑·초록)
 function _kLin(c) { c /= 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }
 function _kLab(hex) {
   const h = String(hex || '#000').replace('#', '');
@@ -3233,6 +3236,13 @@ function pickOpKit(seed) {
   if (!ok.length) return KITS.slice().sort((x, y) => kitDist(MY_KIT, y) - kitDist(MY_KIT, x))[0];
   return ok[hashStr(seed || '옆집') % ok.length];
 }
+/* 실시간 대전 상대 키트 — 양쪽 화면에서 늘 '내 팀 파랑 vs 상대 빨강/주황'처럼
+   멀리 떨어진 색만 쓴다. 상대 이름으로 고정해 같은 상대는 같은 색. */
+function pickOpKitStrong(seed) {
+  let ok = KITS.filter(k => k !== MY_KIT && kitDist(MY_KIT, k) >= PVP_KIT_MIN_D);
+  if (!ok.length) ok = KITS.filter(k => k !== MY_KIT).sort((x, y) => kitDist(MY_KIT, y) - kitDist(MY_KIT, x)).slice(0, 3);
+  return ok[hashStr(seed || '상대') % ok.length];
+}
 function dressPlayer(p, kit) {
   if (!p || !kit) return p;
   p.cap = kit.cap; p.sleeve = kit.sleeve; p.tee = kit.tee; p.jean = kit.jean; p.kit = kit.id;
@@ -3247,9 +3257,9 @@ function dressTeam(t, kit) {
   return kit;
 }
 /* 경기 전·라인업 변경·투수 교체 뒤에 항상 다시 입힌다. 상대 키트가 우리와 겹치면 새로 고른다. */
-function ensureKits(force) {
-  if (force || !OP_TEAM.kit || kitDist(OP_TEAM.kit, MY_KIT) < KIT_MIN_D) {
-    OP_KIT = pickOpKit(OP_TEAM.name || '옆집');
+function ensureKits(force, strong) {
+  if (force || !OP_TEAM.kit || kitDist(OP_TEAM.kit, MY_KIT) < (strong ? PVP_KIT_MIN_D : KIT_MIN_D)) {
+    OP_KIT = strong ? pickOpKitStrong(OP_TEAM.name || '상대') : pickOpKit(OP_TEAM.name || '옆집');
   } else {
     OP_KIT = OP_TEAM.kit;
   }
@@ -3263,6 +3273,7 @@ window.kitDist = kitDist;
 window.dressTeam = dressTeam;
 window.dressPlayer = dressPlayer;
 window.ensureKits = ensureKits;
+window.pickOpKitStrong = pickOpKitStrong;
 
 dressTeam(MY_TEAM, MY_KIT);
 dressTeam(OP_TEAM, pickOpKit(OP_TEAM.name));
@@ -7423,7 +7434,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.12';
+const BUILD = '2026-12-10.13';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8087,6 +8098,7 @@ function onPup(it) {
 
 /* ---------------- fielders ---------------- */
 function buildFielders() {
+  try { if (window.ensureKits) ensureKits(); } catch (e) { }   /* 교체·투수 변경 뒤에도 팀 유니폼 유지 */
   const t = teamOf(other(G.off));
   /* 경기 중(투수 교체 등) 다시 세울 때는 서 있던 자리를 기억해 두었다가 돌려놓는다 */
   const prevPos = {};
@@ -11268,6 +11280,7 @@ function startPlay(hit) {
        그 자리에서 이어 달린다(전에는 여기서 12m 넘게 순간이동하는 장면이 있었다) */
     f.chase = false; f.cover = false; f.pose = 'idle';
     f.spd = 0; f.vx = 0; f.vz = 0; f.moveAt = 0; f.role = ''; f.diveT = 0;
+    f.manualT = undefined;   /* 새 플레이: 지난 수동 지시 초기화 */
     f.confuse = null;
     // 수비력이 낮으면 첫 발과 루트가 흔들린다
     const fld = (f.p && f.p.fld) || 3;
@@ -13915,6 +13928,13 @@ function frame(ts) {
 
   /* 실시간 대전 공격 반이닝: 로컬 물리를 멈추고 수비(호스트)가 보내는 상태로만 그린다 */
   const pvpFrozen = !!(window.BYB_PVP && BYB_PVP.mirrorFreeze && BYB_PVP.mirrorFreeze());
+  /* 공이 날아오는 동안 큰 배너·해설이 공을 가리던 문제 — 투구 중에는 잠깐 숨긴다 */
+  try {
+    const flying = !!(G.pitch && G.phase === 'pitch' && !G.pitch.resolved);
+    const bnEl = $('#banner'), syEl = $('#say');
+    if (bnEl) bnEl.classList.toggle('flighthide', flying);
+    if (syEl) syEl.classList.toggle('flighthide', flying);
+  } catch (e) { }
   if (!G.paused && !pvpFrozen) {
     if (window.BYB_PVP) { try { BYB_PVP.snapTick(dt); } catch (e) { } }
     if (G.phase === 'pitch' && G.pitch) updatePitch(dt);
@@ -13934,7 +13954,20 @@ function frame(ts) {
       G.windT += dt;
       if (G.off === 'A' && G.windT >= G.windDur) throwNow();
     }
-    if (G.phase === 'play') { updatePlay(dt); if (!P.active) updateFieldersIdle(dt); }
+    if (G.phase === 'play') {
+      updatePlay(dt);
+      /* 수비 중 탭한 야수는 1.2초 동안 그 자리로 계속 달린다 (AI 역할이 덮어쓰지 않게).
+         공을 쫓거나 쥔 야수는 AI 판단을 우선한다 — 수비가 비지 않게. */
+      if (P.active) {
+        for (const f of G.fielders) {
+          if (f.manualT === undefined) continue;
+          if (P.t - f.manualT > 1.2) { f.manualT = undefined; continue; }
+          if (f === P.holder || f === P.chaser) continue;
+          f.chase = true; f.tx = f.manualX; f.tz = f.manualZ;
+        }
+      }
+      if (!P.active) updateFieldersIdle(dt);
+    }
     else updateFieldersIdle(dt);      /* 플레이가 끝나면 제자리로 돌아간다(순간이동 방지) */
     if (FSCENE.blimp) { FSCENE.blimp.t += dt; if (FSCENE.blimp.t > FSCENE.blimp.dur) FSCENE.blimp = null; }
     if (CROWD.t > 0) CROWD.t = Math.max(0, CROWD.t - dt);
@@ -14229,6 +14262,8 @@ function onCanvasTap(e) {
     }
     if (best) {
       best.chase = true; best.tx = clamp(w.x, -130, 130); best.tz = clamp(w.z, 2, fenceAt(w.x, w.z) - 3);
+      /* 수동 지시 표식 — 플레이 AI 가 곧바로 다른 역할(백업·커버)로 되돌리지 않게 1.2초 유지 */
+      best.manualT = P.t; best.manualX = best.tx; best.manualZ = best.tz;
       P.cmdT = P.t;
       spawnDust(w.x, w.z, 2);
     }
@@ -17574,6 +17609,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10l"></script>
+<script src="pvp.js?v=2026-12-10m"></script>
 </body>
 </html>
