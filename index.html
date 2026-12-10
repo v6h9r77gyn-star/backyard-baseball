@@ -10787,13 +10787,14 @@ function teamHR(k) {
   return n;
 }
 function pickMVP() {
-  let best = null, bs = -1;
+  let best = null, bs = -1, bn = '';
   for (const t of ['A', 'B']) {
     for (const p of teamOf(t).players) {
       const s = G.stats[p.n];
       if (!s || !s.ab) continue;
       const sc = s.h * 2.2 + s.hr * 3.0 + (s.rbi || 0) * 1.4;
-      if (sc > bs) { bs = sc; best = { p: p, s: s, team: t }; }
+      /* 동점이면 이름 순으로 — 양쪽 화면이 같은 선수를 뽑게 한다 (빌드 .15) */
+      if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && String(p.n) < bn)) { bs = sc; best = { p: p, s: s, team: t }; bn = String(p.n); }
     }
   }
   return best;
@@ -10848,7 +10849,7 @@ function boxScoreHTML() {
 /* 투수 축 MVP — 삼진·볼넷·이닝으로 점수를 매기고, 이긴 팀 투수에 보너스 */
 function pickTopPitcher() {
   const winTeam = G.sc.A > G.sc.B ? 'A' : G.sc.B > G.sc.A ? 'B' : null;
-  let best = null, bs = -1e9;
+  let best = null, bs = -1e9, bn = '';
   for (const k of ['A', 'B']) {
     for (const n of (G.pitOrder[k] || [])) {
       const p = ALL_PLAYERS[n];
@@ -10857,7 +10858,7 @@ function pickTopPitcher() {
       if (!q.pitches) continue;
       const sc = (q.outs | 0) * 0.30 - (q.r | 0) * 0.90 + (q.k | 0) * 0.25
         - (q.bb | 0) * 0.40 + (k === winTeam ? 1.2 : 0);
-      if (sc > bs) { bs = sc; best = { p: p, ps: q, team: k }; }
+      if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && String(p.n) < bn)) { bs = sc; best = { p: p, ps: q, team: k }; bn = String(p.n); }
     }
   }
   return best;
