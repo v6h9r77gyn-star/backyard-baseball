@@ -2133,8 +2133,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10j"></script>
-<script src="byb-cloud.js?v=2026-12-10j"></script>
+<script src="config.js?v=2026-12-10k"></script>
+<script src="byb-cloud.js?v=2026-12-10k"></script>
 </head>
 <body>
 <div id="stage">
@@ -7423,7 +7423,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.10';
+const BUILD = '2026-12-10.11';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -11140,9 +11140,32 @@ function ballRollPath(hit, maxT) {
   }
   return pts;
 }
+/* ---- 투수 수비 구역 (신고 35) ----
+   투수는 자기 구역(마운드 뒤 14ft ~ 앞 26ft, 좌우 19ft) 안의 타구만 직접 쫓는다.
+   그 밖의 내야 땅볼은 그 방면 내야수(1B/2B/SS/3B)가 맡는다.
+   (전에는 3루 쪽 땅볼을 마운드에서 40ft 가로질러 투수가 잡아채 1루 송구가 1.2초로
+    길어져 세이프가 됐다 — 루수 수비를 방해하고 송구 거리만 나빠졌다.)
+   1루 커버(cover1)·백업·발밑(4.5ft)에 굴러온 공은 이 제한과 별개로 그대로 둔다. */
+const PIT_ZONE = { lat: 19, back: 14, front: 26, rad: 26 };
+function pitcherZoneCenter() {
+  const p = pitcherFig();
+  return { x: p ? p.hx : 0, z: p ? p.hz : 60.5 };
+}
+function pitcherCanField(x, z) {
+  const c = pitcherZoneCenter();
+  const dx = Math.abs(x - c.x), dz = z - c.z;
+  if (dx > PIT_ZONE.lat || dz > PIT_ZONE.back || dz < -PIT_ZONE.front) return false;
+  return (dx * dx) / (PIT_ZONE.lat * PIT_ZONE.lat) + (dz * dz) / (PIT_ZONE.rad * PIT_ZONE.rad) <= 1;
+}
+/* 투수가 지금 이 공을 맡아도 되는가 — 자기 구역 안이거나, 이미 발밑에 온 공(4.5ft) */
+function pitcherMayField(f, x, z) {
+  if (!f || !f.p || f.p.pos !== 'P') return true;
+  if (pitcherCanField(x, z)) return true;
+  return Math.hypot(f.x - x, f.z - z) <= 4.5;
+}
 /* "제 포지션인가" 보정 — 투수가 코너 타구를 가로지어 잡아채면 어색하다 */
 function posFit(pos, x, z) {
-  if (pos === 'P') return Math.abs(x) < 14 ? 0 : 0.55;
+  if (pos === 'P') return pitcherCanField(x, z) ? 0 : 2.4;      // 마운드 구역 밖은 사실상 후보에서 뺀다 (신고 35)
   if (pos === '1B') return x > 8 && z < 95 ? 0 : 0.45;
   if (pos === '3B') return x < -8 && z < 95 ? 0 : 0.45;
   if (pos === 'SS') return (x <= 6 && z < 100) ? 0 : 0.30;
@@ -11168,6 +11191,8 @@ function groundMeet(hit) {
     if (f.p.pos === 'C' && !catcherCanField(end.z, hit.speed)) continue;
     let cand = null;
     for (const pt of pts) {
+      /* 투수는 자기 구역 안에서만 공을 만난다 — 구역 밖 땅볼은 내야수가 맡는다 (신고 35) */
+      if (f.p.pos === 'P' && !pitcherCanField(pt.x, pt.z)) continue;
       const d = Math.hypot(f.x - pt.x, f.z - pt.z);
       const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd * (f.p.pos === 'C' ? 0.86 : 1);
       const lag = clamp(0.26 - ((f.p.fld || 3)) * 0.035, 0.04, 0.32);
@@ -11254,6 +11279,7 @@ function startPlay(hit) {
   let best = null, bestT = 1e9;
   for (const f of G.fielders) {
     if (f.p.pos === 'C' && !(grounder && catcherCanField(tgt.z, hit.speed))) continue;
+    if (f.p.pos === 'P' && !pitcherCanField(tgt.x, tgt.z)) continue;      // 투수 수비 구역 밖 (신고 35)
     const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
     const sp = (13.4 + f.p.fld * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
     // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 낮을수록 늦다)
@@ -12195,6 +12221,8 @@ function isOutPos(f) { return !!(f && f.p && (f.p.pos === 'LF' || f.p.pos === 'C
 /* 공을 잡을 수 있는 야수로 갈아탄다 — 원래 쫓던 야수는 제자리로 돌아간다 */
 function takeOverChase(f) {
   if (!f || f === P.chaser) return false;
+  /* 투수는 자기 수비 구역 밖의 공을 가로채지 않는다 (신고 35 — 3루 땅볼을 40ft 쫓아가 잡았다) */
+  if (f.p && f.p.pos === 'P' && P.ball && !pitcherMayField(f, P.ball.x, P.ball.z)) return false;
   /* 깊은 외야(z>120) 공은 내야수가 가로채지 않는다 — 외야수가 이미 쫓고 있으면 그대로 둔다 */
   if (isInfPos(f) && P.ball && P.ball.z > DEEP_Z && P.chaser && !isInfPos(P.chaser)) return false;
   if (P.chaser) {
@@ -12546,6 +12574,7 @@ function updatePlay(dt) {  if (!P.active) return;
       let best = null, bt = 1e9;
       for (const f of G.fielders) {
         if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
+        if (f.p.pos === 'P' && !pitcherCanField(ball.x, ball.z)) continue;   // 투수 구역 밖 (신고 35)
         if (isInfPos(f) && ball.z > DEEP_Z) continue;      // 깊은 외야 공은 내야수가 받지 않는다 (신고 26)
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
         const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd;
@@ -12570,6 +12599,7 @@ function updatePlay(dt) {  if (!P.active) return;
       for (const f of G.fielders) {
         if (f === P.chaser) continue;
         if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
+        if (f.p.pos === 'P' && !pitcherMayField(f, ball.x, ball.z)) continue;   // 투수 구역 밖 (신고 35)
         if (isInfPos(f) && ball.z > DEEP_Z && !isInfPos(P.chaser)) continue;
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
         const lim = (f.role === 'cut') ? 12 : (f.cover ? 4.5 : 9);
@@ -12597,6 +12627,14 @@ function updatePlay(dt) {  if (!P.active) return;
       P.chaser.tx = clamp(ip.x, -170, 170);
       P.chaser.tz = clamp(ip.z, 2, fenceAt(ip.x, ip.z) - 3);
       if (isInfPos(P.chaser)) P.chaser.tz = Math.min(P.chaser.tz, DEEP_Z + 6);   // 내야수 추격 깊이 상한 (신고 26)
+      /* 투수는 마운드 구역 밖으로 추격 목표를 잡지 않는다 (신고 35).
+         공이 구역을 벗어나면 목표를 구역 경계까지 줄여 두고, 가까운 내야수가 이어받는다. */
+      if (P.chaser.p && P.chaser.p.pos === 'P' && !pitcherCanField(P.chaser.tx, P.chaser.tz)) {
+        const c0 = pitcherZoneCenter();
+        let vx2 = P.chaser.tx - c0.x, vz2 = P.chaser.tz - c0.z, k2 = 1;
+        for (let i = 0; i < 14 && !pitcherCanField(c0.x + vx2 * k2, c0.z + vz2 * k2); i++) k2 *= 0.82;
+        P.chaser.tx = c0.x + vx2 * k2; P.chaser.tz = c0.z + vz2 * k2;
+      }
       P.chaser.chase = true;
     }
     const damp = Math.pow(rollDamp(), dt);
@@ -14891,7 +14929,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10j"></script>
+<script src="cards.js?v=2026-12-10k"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -17338,7 +17376,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10j"></script>
+<script src="chat.js?v=2026-12-10k"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
@@ -17525,6 +17563,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10j"></script>
+<script src="pvp.js?v=2026-12-10k"></script>
 </body>
 </html>
