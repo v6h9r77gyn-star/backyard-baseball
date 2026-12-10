@@ -5,7 +5,7 @@ create table if not exists public.gifts (
   id             bigserial   primary key,
   recipient_id   uuid        references auth.users (id) on delete cascade,  -- null = 전체
   recipient_nick text,
-  pack_type      text        not null check (pack_type in ('bronze', 'silver', 'gold')),
+  pack_type      text        not null check (pack_type in ('bronze', 'silver', 'gold', 'diamond', 'platinum', 'legend', 'choice_bronze', 'choice_silver', 'choice_gold', 'choice_diamond', 'choice_platinum', 'choice_legend', 'points', 'retrain')),
   amount         integer     not null default 1 check (amount between 1 and 10),
   message        text        not null default '',
   created_by     uuid,
@@ -13,6 +13,12 @@ create table if not exists public.gifts (
 );
 
 comment on table public.gifts is '동네 뒷마당 야구 관리자 선물(카드팩)';
+
+/* 2026-12-10: 다이아·플래티넘·레전드 팩과 그 선택팩(choice_diamond·choice_platinum·choice_legend)까지 허용.
+   예전 제약이 남아 있으면 관리자 선물이 gifts_pack_type_check 에서 거부된다. */
+alter table public.gifts drop constraint if exists gifts_pack_type_check;
+alter table public.gifts add constraint gifts_pack_type_check
+  check (pack_type in ('bronze', 'silver', 'gold', 'diamond', 'platinum', 'legend', 'choice_bronze', 'choice_silver', 'choice_gold', 'choice_diamond', 'choice_platinum', 'choice_legend', 'points', 'retrain'));
 
 create table if not exists public.gift_claims (
   gift_id    bigint      not null references public.gifts (id) on delete cascade,

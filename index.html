@@ -1658,6 +1658,75 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .cardout.g-S .big{border-color:#4e657a;background:linear-gradient(#ffffff,#b3c3d1)}
 .cardout.g-G .big{border-color:#7d5500;background:linear-gradient(#fffbe0,#e0a207)}
 
+/* ============================================================
+   등급 6종 색 — 다이아(D) · 플래티넘(P) · 레전드(L) 추가 (BUILD 2026-12-10.3)
+   브론즈 < 실버 < 골드 < 다이아 < 플래티넘 < 레전드
+   ============================================================ */
+/* 보관함 카드 타일 */
+.ctile.g-D{background:linear-gradient(160deg,#f4feff 0%,#b6ecff 42%,#2a9fd6 100%);border-color:#0a5f8c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -2px 0 rgba(10,80,120,.22),0 0 0 2px rgba(120,220,255,.45),0 2px 0 rgba(8,60,90,.45)}
+.ctile.g-P{background:linear-gradient(160deg,#ffffff 0%,#d9fff5 40%,#4fb8a5 100%);border-color:#176a5c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 0 rgba(15,90,75,.22),0 0 0 2px rgba(130,245,220,.5),0 2px 0 rgba(10,70,60,.45)}
+.ctile.g-L{background:linear-gradient(160deg,#fff9dc 0%,#ffe27a 38%,#d9a6ff 72%,#a35ce0 100%);border-color:#5a1a9c;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 -2px 0 rgba(70,25,120,.25),0 0 0 2px rgba(255,205,70,.65),0 0 10px rgba(180,100,255,.45),0 2px 0 rgba(60,20,100,.5)}
+.ctile.g-D i,.ctile.g-D .cs{color:#08405c}
+.ctile.g-P i,.ctile.g-P .cs{color:#0f4a40}
+.ctile.g-L i,.ctile.g-L .cs{color:#3a1160}
+.ctile.lock.g-D{background:linear-gradient(160deg,#e8f4f9,#a9c6d4);border-color:#7d8fa0 !important}
+.ctile.lock.g-P{background:linear-gradient(160deg,#eefaf7,#a9cccc);border-color:#7d9a95 !important}
+.ctile.lock.g-L{background:linear-gradient(160deg,#f7f0e2,#cabce0);border-color:#8f7fa8 !important}
+.ctile.g-D .ovr{background:linear-gradient(#ffffff,#b6ecff);color:#08405c;border-color:#0a5f8c}
+.ctile.g-P .ovr{background:linear-gradient(#ffffff,#c9f7ea);color:#0f4a40;border-color:#176a5c}
+.ctile.g-L .ovr{background:linear-gradient(#fff3b0,#e0b6ff);color:#3a0d68;border-color:#5a1a9c}
+/* 뽑기 결과·카드 상세 */
+.ovrbadge.g-D{background:linear-gradient(#ffffff,#b6ecff);color:#08405c}
+.ovrbadge.g-P{background:linear-gradient(#ffffff,#c9f7ea);color:#0f4a40}
+.ovrbadge.g-L{background:linear-gradient(#fff3b0,#e0b6ff);color:#3a0d68}
+.cdet .tag.g-D{background:linear-gradient(#e8faff,#8fdcff);border-color:#0a5f8c;color:#06405c;font-weight:700}
+.cdet .tag.g-P{background:linear-gradient(#f4fffc,#a4e6d8);border-color:#176a5c;color:#0f4a40;font-weight:700}
+.cdet .tag.g-L{background:linear-gradient(#fff6c2,#e0b6ff);border-color:#5a1a9c;color:#3a0d68;font-weight:700}
+.cardout.g-D .big{border-color:#0a5f8c;box-shadow:0 0 0 3px rgba(120,220,255,.45),0 6px 0 rgba(0,0,0,.2);background:linear-gradient(#f4feff,#8fdcff)}
+.cardout.g-P .big{border-color:#176a5c;box-shadow:0 0 0 3px rgba(130,245,220,.45),0 6px 0 rgba(0,0,0,.2);background:linear-gradient(#ffffff,#a4e6d8)}
+.cardout.g-L .big{border-color:#5a1a9c;box-shadow:0 0 0 3px rgba(255,205,70,.6),0 0 16px rgba(180,100,255,.5),0 6px 0 rgba(0,0,0,.2);background:linear-gradient(#fff9dc,#d9a6ff)}
+/* 라인업 줄 */
+.lu-row.g-D{box-shadow:inset 4px 0 0 #2a9fd6,0 2px 0 #3a280e}
+.lu-row.g-P{box-shadow:inset 4px 0 0 #4fb8a5,0 2px 0 #3a280e}
+.lu-row.g-L{box-shadow:inset 4px 0 0 #a35ce0,0 2px 0 #3a280e}
+.lu-row.g-D .ovrmini{background:#b6ecff;color:#08405c}
+.lu-row.g-P .ovrmini{background:#c9f7ea;color:#0f4a40}
+.lu-row.g-L .ovrmini{background:#e0b6ff;color:#3a0d68}
+/* 선수 선택 줄 */
+.pick-row.g-D{background:linear-gradient(160deg,#f4feff 0%,#b6ecff 55%,#5cc0e6 100%);border-color:#0a5f8c}
+.pick-row.g-P{background:linear-gradient(160deg,#ffffff 0%,#d9fff5 55%,#7fcbbb 100%);border-color:#176a5c}
+.pick-row.g-L{background:linear-gradient(160deg,#fff9dc 0%,#ffe27a 45%,#d9a6ff 100%);border-color:#5a1a9c}
+.pick-row.g-D .st .ovr{background:#b6ecff;color:#08405c}
+.pick-row.g-P .st .ovr{background:#c9f7ea;color:#0f4a40}
+.pick-row.g-L .st .ovr{background:#e0b6ff;color:#3a0d68}
+/* 다른 플레이어 라인업 줄 */
+.ps-line.g-D{background:linear-gradient(90deg,rgba(42,159,214,.32),rgba(42,159,214,.07));border-color:rgba(10,95,140,.45)}
+.ps-line.g-P{background:linear-gradient(90deg,rgba(79,184,165,.32),rgba(79,184,165,.07));border-color:rgba(23,106,92,.45)}
+.ps-line.g-L{background:linear-gradient(90deg,rgba(163,92,224,.34),rgba(255,205,70,.10));border-color:rgba(90,26,156,.5)}
+.ps-line.g-D .gmark{background:#b6ecff;color:#08405c}
+.ps-line.g-P .gmark{background:#c9f7ea;color:#0f4a40}
+.ps-line.g-L .gmark{background:#e0b6ff;color:#3a0d68}
+/* 관리자 보유 카드 칩 */
+.ownchip.g-D{background:linear-gradient(90deg,rgba(42,159,214,.26),rgba(42,159,214,.05));border-color:rgba(10,95,140,.4)}
+.ownchip.g-P{background:linear-gradient(90deg,rgba(79,184,165,.26),rgba(79,184,165,.05));border-color:rgba(23,106,92,.4)}
+.ownchip.g-L{background:linear-gradient(90deg,rgba(163,92,224,.28),rgba(255,205,70,.07));border-color:rgba(90,26,156,.45)}
+.ownchip.g-D .gmark{background:#b6ecff;color:#08405c}
+.ownchip.g-P .gmark{background:#c9f7ea;color:#0f4a40}
+.ownchip.g-L .gmark{background:#e0b6ff;color:#3a0d68}
+/* 선택팩 등급 칩 */
+.choice-row i.g-D{background:#b6ecff;color:#06405c}
+.choice-row i.g-P{background:#c9f7ea;color:#0f4a40}
+.choice-row i.g-L{background:#e0b6ff;color:#3a0d68}
+/* 팩 종류 버튼 */
+.ptype.p-diamond.on{border-color:#0a5f8c;background:linear-gradient(#f4feff,#8fdcff)}
+.ptype.p-platinum.on{border-color:#176a5c;background:linear-gradient(#ffffff,#a4e6d8)}
+.ptype.p-legend.on{border-color:#5a1a9c;background:linear-gradient(#fff9dc,#d9a6ff)}
+.ptype.p-choice_diamond,.ptype.p-choice_platinum,.ptype.p-choice_legend{flex:1 1 31%}
+.ptype.p-choice_diamond.on,.ptype.p-choice_platinum.on,.ptype.p-choice_legend.on{background:linear-gradient(#e9f4ff,#9ecbf1);border-color:#2b5c8c}
+
 /* ---- 다른 플레이어 라인업 줄: 등급 색 + 평균 ---- */
 .ps-line{border:1px solid transparent}
 .ps-line.g-B{background:linear-gradient(90deg,rgba(184,112,47,.22),rgba(184,112,47,.05));border-color:rgba(95,50,16,.35)}
@@ -1971,8 +2040,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10b"></script>
-<script src="byb-cloud.js?v=2026-12-10b"></script>
+<script src="config.js?v=2026-12-10c"></script>
+<script src="byb-cloud.js?v=2026-12-10c"></script>
 </head>
 <body>
 <div id="stage">
@@ -2320,7 +2389,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <div class="cflt" id="collFilters">
         <div class="crow" data-grp="own"><button type="button" data-v="all" class="on">전체</button><button type="button" data-v="own">보유</button><button type="button" data-v="lock">미획득</button></div>
-        <div class="crow" data-grp="grade"><button type="button" data-v="all" class="on">등급 전체</button><button type="button" data-v="G">골드</button><button type="button" data-v="S">실버</button><button type="button" data-v="B">브론즈</button></div>
+        <div class="crow" data-grp="grade"><button type="button" data-v="all" class="on">등급 전체</button><button type="button" data-v="L">레전드</button><button type="button" data-v="P">플래티넘</button><button type="button" data-v="D">다이아</button><button type="button" data-v="G">골드</button><button type="button" data-v="S">실버</button><button type="button" data-v="B">브론즈</button></div>
         <div class="crow" data-grp="kind"><button type="button" data-v="all" class="on">포지션 전체</button><button type="button" data-v="bat">타자</button><button type="button" data-v="pit">투수</button></div>
       </div>
       <div class="cgrid" id="collGrid"></div>
@@ -2358,7 +2427,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드려요. <b>브론즈·실버·골드 팩</b>(골드 15%)은 관리자 선물로도 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">선수 카드 <b>610장</b> · 6등급(레전드·플래티넘·다이아·골드·실버·브론즈)<br>이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15% · 다이아 6% · 플래티넘 2% · 레전드 0.5%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드리고, 관리자 선물로는 <b>다이아·플래티넘·레전드 팩</b>과 <b>등급별 선수 선택팩</b> 6종을 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
     </div>
   </div>
 
@@ -2439,10 +2508,16 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <select id="giftPack" aria-label="팩 종류">
           <option value="bronze">브론즈 팩 · 브론즈만</option>
           <option value="silver" selected>브론즈·실버 팩 · 실버 28%</option>
-          <option value="gold">브론즈·실버·골드 팩 · 골드 15%</option>
+          <option value="gold">브론즈·실버·골드 팩 · 골드 15% · 다이아 6%</option>
+          <option value="diamond">다이아 팩 · 다이아 78% · 플래티넘 20%</option>
+          <option value="platinum">플래티넘 팩 · 플래티넘 88%</option>
+          <option value="legend">레전드 팩 · 레전드만</option>
           <option value="choice_bronze">브론즈 선수 선택팩 · 원하는 브론즈</option>
           <option value="choice_silver">실버 선수 선택팩 · 원하는 실버</option>
           <option value="choice_gold">골드 선수 선택팩 · 원하는 골드</option>
+          <option value="choice_diamond">다이아 선수 선택팩 · 원하는 다이아</option>
+          <option value="choice_platinum">플래티넘 선수 선택팩 · 원하는 플래티넘</option>
+          <option value="choice_legend">레전드 선수 선택팩 · 원하는 레전드</option>
           <option value="points">포인트 · 1개 = 400P</option>
           <option value="retrain">재훈련권 · 1개 = 1장</option>
         </select>
@@ -7216,7 +7291,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.2';
+const BUILD = '2026-12-10.3';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -11541,12 +11616,13 @@ function bestDefenceBase() {
   if (forceEta < 1e9) return forceBest;
   if (tagBest && cpuThrowBeats(tagBest)) return tagBest;
   if (liveBest === 4 && !throwerTooClose(4)) return 4;   // 홈으로 쇄도하는 주자 — 송구는 항상 나간다
-  /* ③ 아웃이 되지 않아도 빈 베이스로 공을 보내지 않는다 */
+  /* ③ 아웃이 되지 않아도 빈 베이스로 공을 보내지 않는다 (신고 25)
+     — 1루 주자 없는 1루·빈 3루로 던져 홈 쇄도를 놓치던 문제 → 주자가 실제로 달리는 베이스로만 */
   const bat = batterRunner();
   if (bat && bat.dir > 0 && !bat.done && bat.target >= 2) return bat.target;
-  if (liveBest) return liveBest;
+  if (liveBest && liveBest !== 1) return liveBest;
   if (tagBest) return tagBest;
-  return 1;
+  return 0;
 }
 /* 송구로 실제 아웃 판정이 날 수 있는 승부인가 — 클린 히트에서 타자 주자와 한 베이스 진루 주자는
    세이프로 판정되므로(startThrow 의 skip) 아웃 후보로 세지 않는다 */
@@ -12579,9 +12655,9 @@ function updatePlay(dt) {  if (!P.active) return;
     if (!allSettled()) {
       if (ab) {
         /* 아웃이 될 것 같지 않아도 일단 그 베이스로 던진다 (주자 견제·자연스러운 플레이) */
-        if (contestFor(ab)) startThrow(ab, true);
+        if (contestFor(ab)) startThrow(ab, true, true);
         else { P.quickThrow = false; P.holdEnd = true; }
-      } else startThrow(null, true);      // 새로 판단 (중계 포함)
+      } else startThrow(null, true, true);      // 새로 판단 (중계 포함)
     }
   }
 
@@ -12596,7 +12672,7 @@ function updatePlay(dt) {  if (!P.active) return;
     else if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
     else if (live) {
       const lb = pickLiveThrowTarget();
-      if (lb) { P.holdEnd = false; startThrow(lb, true); }
+      if (lb) { P.holdEnd = false; startThrow(lb, true, true); }
       else if (liveFwd) {
         /* 아웃은 어려워도 주자가 달리는 베이스로는 반드시 던진다 (지시: 주자가 뛰는데 송구를 안 하던 문제)
            — 빈 베이스로 허공 송구하지 않도록, 주자가 실제로 향하는 베이스만 골른다. */
@@ -12607,7 +12683,7 @@ function updatePlay(dt) {  if (!P.active) return;
           /* 같은 베이스에 방금 던졌어도 주자가 아직 달리면 다시 던진다 (quickThrow 로 차단 우회) */
           P.holdEnd = false;
           P.quickThrow = true;
-          startThrow(fb, true);
+          startThrow(fb, true, true);
           P.quickThrow = false;
         } else P.defReactAt = P.t + 0.35;
       } else P.defReactAt = P.t + 0.40;          // 귀루 중 — 마무리 판단
@@ -12665,7 +12741,7 @@ function updatePlay(dt) {  if (!P.active) return;
         banner('송구 없음', '주자가 모두 베이스에 들어왔습니다');
       } else {
         banner(baseName(t3.base) + ' 자동 송구', '시간 초과 · 상황에 맞는 베이스로');
-        startThrow(t3.cut ? null : t3.base, true);
+        startThrow(t3.cut ? null : t3.base, true, true);
       }
     }
   }
@@ -12683,31 +12759,36 @@ function updatePlay(dt) {  if (!P.active) return;
 }
 
 /* CPU 수비가 공을 쥐고 있는데 주자가 더 달리면(추가 진루) 그 베이스로 송구할 곳을 찾는다.
-   아웃이 시간상 되는 곳만 — 안 되는 곳에 던지며 플레이를 늘리지 않는다. */
+   아웃이 시간상 되는 곳만 — 안 되는 곳에 던지며 플레이를 늘리지 않는다.
+   순서: ① 포스 아웃이 걸린 베이스 ② 홈으로 쇄도하는 주자(아웃이 어려워도) ③ 나머지 잡을 수 있는 베이스.
+   주자가 없는 베이스(특히 1루)로는 절대 던지지 않는다 — 신고 25. */
 function pickLiveThrowTarget() {
   if (holderAtTagBase()) return 0;      // 태그 판정 전에는 던지지 않는다 (신고 20~24)
-  let best = 0, bm = 1e9;
+  let force = 0, fm = 1e9;              // ① 포스 아웃이 확실한 베이스
+  let best = 0, bm = 1e9;               // ③ 그 밖에 아웃을 잡을 수 있는 베이스
+  let home = false;                     // ② 홈으로 달리는 주자
   for (const r of P.runners) {
     if (r.out || r.done) continue;
     if (r.dir > 0) { if (r.target <= r.from || r.u < 0.06) continue; }
     else { if (r.from < 1 || r.u < 0.06) continue; }
     const base = r.dir > 0 ? r.target : r.from;
     if (base < 1 || base > 4) continue;
+    /* 타자의 1루 도달은 항상 세이프 — 1루로는 던지지 않는다 */
+    if (base === 1 && r.isBatter && r.dir > 0) continue;
+    if (base === 4 && r.dir > 0) home = true;
     if (recentThrowTo(base)) continue;
     if (throwerTooClose(base)) continue;
     if (!throwCanOut(r, base)) continue;
     const eta = etaTo(r, base);
     if (eta === null) continue;
     if (!cpuThrowBeats(base, 0.04)) continue;
-    if (eta < bm) { bm = eta; best = base; }
+    if (isForcedAt(r, base) && eta < fm) { fm = eta; force = base; }
+    else if (eta < bm) { bm = eta; best = base; }
   }
+  if (force) return force;
+  /* ② 홈으로 쇄도하는 주자가 있으면 1·2루 빈 루나 잡기 어려운 송구보다 홈 송구가 먼저다 (신고 25) */
+  if (home && !recentThrowTo(4) && !throwerTooClose(4)) return 4;
   if (best) return best;
-  /* 홈으로 쇄도하는 주자가 있으면 아웃이 어려워도 홈으로 던진다 (지시 27)
-     — 2루수가 공을 잡았는데 홈 송구를 안 해 주자가 그대로 들어오던 문제 */
-  if (!recentThrowTo(4) && !throwerTooClose(4)) {
-    const home = P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === 4 && r.u > 0.06);
-    if (home) return 4;
-  }
   return 0;
 }
 
@@ -12852,7 +12933,7 @@ function holderAtTagBase() {
   return Math.hypot(P.holder.x - t.x, P.holder.z - t.z) <= 9 ? b : 0;
 }
 
-function startThrow(base, forced) {
+function startThrow(base, forced, ai) {
   if (P.throw) return false;
   /* ① 태그 판정(아웃 선언 또는 귀루·세이프 확정) 전에는 절대 던지지 않는다.
      공을 쥔 야수는 그 베이스에서(또는 주자 쪽으로 다가가) 태그한다. (지시 31 · 신고 20~24) */
@@ -12865,6 +12946,12 @@ function startThrow(base, forced) {
     }
     /* 공이 그 베이스에 없다 — 태그 기회는 이미 끝난 것으로 본다 */
     pend.forEach(r => { r.tagPending = null; });
+  }
+  /* 자동 송구(forced)는 그 베이스로 실제 달려오는·돌아오는 주자가 있을 때만 시작한다.
+     주자가 없는 빈 베이스(1루·빈 3루)로 던져 홈 수비를 놓치는 일을 막는다 (신고 25). */
+  if (ai && base && !contestFor(base)) {
+    P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null;
+    return false;
   }
   /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
   if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return false; }
@@ -14128,10 +14215,15 @@ function autoStep() {
         runCommand(rr < 0.62 ? 'agg' : rr < 0.84 ? 'hold' : 'back');
       }
       if (!P.active) AUTO.cmdAt = 0;
-      /* 송구 패드가 떠 있으면 상황에 가장 알맞은 베이스로 자동 송구 */
+      /* 송구 패드가 떠 있으면 상황에 가장 알맞은 베이스로 자동 송구
+         — 갈 곳이 없으면(빈 루뿐) 던지지 않고 플레이를 끝낸다 (신고 25) */
       if (P.active && P.holdDone && !P.throw && !DBG.hold) {
-        const tb = pickLiveThrowTarget() || bestDefenceBase() || P.holdBase || 1;
-        startThrow(tb, true);
+        const tb = pickLiveThrowTarget() || bestDefenceBase() || 0;
+        if (tb) startThrow(tb, true, true);
+        else if (!P.runners.some(r => !r.out && !r.done && r.dir > 0)) {
+          P.holdEnd = true;
+          if (allSettled()) P.endAt = Math.min(P.endAt || 1e9, P.t + 0.4);
+        }
       }
     }
   } catch (e) { }
@@ -14393,7 +14485,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10b"></script>
+<script src="cards.js?v=2026-12-10c"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15254,7 +15346,24 @@ window.__test = {
   }
   function cname(id) { var c = cardMap()[id]; return c ? c.short : ''; }
   function cpos(id) { var c = cardMap()[id]; return c ? (c.kind === 'pit' ? 'P' : c.pos) : ''; }
-  function cmeta(id) { var c = cardMap()[id]; return c ? (c.g === 'G' ? '골드' : c.g === 'S' ? '실버' : '브론즈') : ''; }
+  function cmeta(id) { var c = cardMap()[id]; return c ? gnameOf(c.g) : ''; }
+  /* 등급 이름·순서 — cards.js(6등급)의 기준을 그대로 쓴다 */
+  function gnameOf(g) {
+    var CG = window.CardGame;
+    if (CG && CG.gradeName) { try { return CG.gradeName(g); } catch (e) { } }
+    return ({ L: '레전드', P: '플래티넘', D: '다이아', G: '골드', S: '실버', B: '브론즈' })[g] || '';
+  }
+  function grankOf(g) {
+    var CG = window.CardGame;
+    if (CG && CG.gradeInfo) { try { var i = CG.gradeInfo(g); if (i) return i.order; } catch (e) { } }
+    return ({ L: 6, P: 5, D: 4, G: 3, S: 2, B: 1 })[g] || 0;
+  }
+  function packLabel(t) {
+    var CG = window.CardGame;
+    if (CG && CG.packInfo) { try { var p = CG.packInfo(t); if (p) return p.nm; } catch (e) { } }
+    return t === 'gold' ? '브론즈·실버·골드 팩' : t === 'bronze' ? '브론즈 팩' : t === 'diamond' ? '다이아 팩'
+      : t === 'platinum' ? '플래티넘 팩' : t === 'legend' ? '레전드 팩' : '브론즈·실버 팩';
+  }
 
   /* ---------- 공통: 시트 닫기 ---------- */
   function closeSheet(el) { if (el) el.classList.remove('show'); }
@@ -15643,7 +15752,7 @@ window.__test = {
     var rec = VIEW_TRAIN[id];
     var c = cardMap()[id];
     if (!rec || !rec.lv) return 0;
-    var mx = (c && c.g === 'G') ? 15 : 10;
+    var mx = (c && c.g !== 'B' && c.g !== 'S') ? 15 : 10;
     return Math.min(mx, rec.lv | 0);
   }
   /* 그 플레이어의 훈련까지 반영한 OVR (관리자 자신의 훈련값을 쓰지 않는다) */
@@ -15651,7 +15760,7 @@ window.__test = {
     if (!c) return 0;
     var rec = VIEW_TRAIN[id || c.id];
     var add = (rec && rec.add) ? rec.add : {};
-    var g = function (k) { return Math.min(99, Math.round((+c[k] || 0) + (+add[k] || 0))); };
+    var g = function (k) { return Math.min(110, Math.round((+c[k] || 0) + (+add[k] || 0))); };
     if (c.kind === 'pit') return Math.round((g('velo') + g('stuff') + g('brk')) / 3);
     return Math.round((g('pow') + g('acc') + g('spd')) / 3);
   }
@@ -15664,7 +15773,7 @@ window.__test = {
       var g = c ? c.g : 'B';
       var ovr = viewOvr(c, id);
       var tlv = viewLv(id);
-      var gname = g === 'G' ? '골드' : g === 'S' ? '실버' : '브론즈';
+      var gname = gnameOf(g);
       return '<div class="ps-line g-' + g + '"><i>' + esc(pos || String(i + 1) + '번') + '</i><b>' + esc(cname(id) || id) + '</b>' +
         '<em><i class="gmark">' + gname + '</i>평균 <span class="ovrn">' + ovr + '</span>' + (tlv ? ' · <span class="trn">' + tlv + '훈</span>' : '') + '</em></div>';
     }).join('');
@@ -15679,14 +15788,14 @@ window.__test = {
     var list = ids.slice();
     list.sort(function (a, b) {
       var ca = cardMap()[a], cb = cardMap()[b];
-      var ga = ca ? ({ G: 3, S: 2, B: 1 })[ca.g] || 0 : 0, gb = cb ? ({ G: 3, S: 2, B: 1 })[cb.g] || 0 : 0;
+      var ga = grankOf(ca ? ca.g : ''), gb = grankOf(cb ? cb.g : '');
       if (ga !== gb) return gb - ga;
       return viewOvr(cb, b) - viewOvr(ca, a);
     });
     return '<div class="ownlist">' + list.map(function (id) {
       var c = cardMap()[id];
       if (!c) return '';
-      var gname = c.g === 'G' ? '골드' : c.g === 'S' ? '실버' : '브론즈';
+      var gname = gnameOf(c.g);
       var ovr = viewOvr(c, id);
       var tlv = viewLv(id);
       var q = quantities && quantities[id] > 1 ? ' ×' + quantities[id] : '';
@@ -15706,7 +15815,9 @@ window.__test = {
     });
     var email = '';
     bugs.forEach(function (b) { if (!email && b.email) email = b.email; });
-    var packNames = { bronze: '브론즈', silver: '브론즈·실버', gold: '브론즈·실버·골드', choice_bronze: '브론즈 선택', choice_silver: '실버 선택', choice_gold: '골드 선택' };
+    var packNames = {};
+    var pOrder = (window.CardGame && window.CardGame.packOrder) || ['bronze', 'silver', 'gold'];
+    pOrder.forEach(function (k) { packNames[k] = packLabel(k).replace(' 선수 선택팩', ' 선택').replace(' 팩', ''); });
     var pb = rx.packsBy || {};
     var packTxt = Object.keys(packNames).filter(function (k) { return (pb[k] | 0) > 0; })
       .map(function (k) { return packNames[k] + ' ' + (pb[k] | 0) + '개'; }).join(' · ') || '없음';
@@ -16427,16 +16538,18 @@ window.__test = {
       };
       var res = await BYBCloud.client.from('gifts').insert(row).select('id').maybeSingle();
       if (res.error) throw res.error;
-      var nm = pack.value === 'gold' ? '브론즈·실버·골드 팩' : pack.value === 'bronze' ? '브론즈 팩'
-        : pack.value === 'points' ? '포인트 ' + (amount * 400).toLocaleString('ko-KR') + 'P'
-          : pack.value === 'retrain' ? '재훈련권'
-            : pack.value === 'choice_bronze' ? '브론즈 선택팩' : pack.value === 'choice_silver' ? '실버 선택팩' : pack.value === 'choice_gold' ? '골드 선택팩' : '브론즈·실버 팩';
+      var nm = pack.value === 'points' ? '포인트 ' + (amount * 400).toLocaleString('ko-KR') + 'P'
+        : pack.value === 'retrain' ? '재훈련권' : packLabel(pack.value);
       out.textContent = (target ? (nick || '회원') + ' 님께' : '전체 회원에게') + ' ' + nm + (pack.value === 'points' || pack.value === 'retrain' ? '를' : ' ' + amount + '개를') + ' 보냈어요.';
       if (msgEl) msgEl.value = '';
       renderAdminGifts();
     } catch (e) {
       out.className = 'adm-notice-out err';
-      out.textContent = '보내지 못했어요 · ' + shortErr(e);
+      var emsg = String((e && (e.message || e.details)) || e || '');
+      var chk = (e && e.code === '23514') || /pack_type_check|check constraint/i.test(emsg);
+      out.textContent = chk
+        ? '보내지 못했어요 · DB의 선물 팩 종류 제약(gifts_pack_type_check)에 새 등급 팩이 아직 없어요. supabase/2026-12-10-packs.sql 을 Supabase SQL 편집기에서 실행한 뒤 다시 보내 주세요.'
+        : '보내지 못했어요 · ' + shortErr(e);
     } finally { if (go) go.disabled = false; }
   }
   /* 보낸 선물 목록 + 수령 인원 */
@@ -16461,9 +16574,7 @@ window.__test = {
         h += '<div class="rank-empty" style="padding:10px 6px">보낸 선물이 없어요.</div>';
       } else {
         h += rows.map(function (r) {
-          var nm = r.pack_type === 'gold' ? '브론즈·실버·골드' : r.pack_type === 'bronze' ? '브론즈'
-            : r.pack_type === 'choice_bronze' ? '브론즈 선수 선택팩' : r.pack_type === 'choice_silver' ? '실버 선수 선택팩'
-            : r.pack_type === 'choice_gold' ? '골드 선수 선택팩' : '브론즈·실버';
+          var nm = r.pack_type === 'points' ? '포인트' : r.pack_type === 'retrain' ? '재훈련권' : packLabel(r.pack_type);
           var who = r.recipient_nick || (r.recipient_id ? '회원' : '전체');
           return '<div class="bug-row"><div class="h"><b>🎁 ' + esc(nm) + ' ' + (r.amount | 0) + '개 → ' + esc(who) + '</b><span>' + fmtDT(r.created_at) + '</span></div>' +
             '<div class="w">수령 ' + (cnt[r.id] || 0) + '명' + (r.message ? ' · ' + esc(r.message) : '') + '</div></div>';
@@ -16694,7 +16805,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10b"></script>
+<script src="chat.js?v=2026-12-10c"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개

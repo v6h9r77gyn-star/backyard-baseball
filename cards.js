@@ -1,7 +1,7 @@
-/* 동네 뒷마당 야구 — 선수 카드 200장 · 보관함 · 랜덤팩
+/* 동네 뒷마당 야구 — 선수 카드 610장 · 6등급 · 보관함 · 랜덤팩
  * ------------------------------------------------------------------
  * 이 파일은 게임 본편(index.html) 뒤에 붙어서 세 가지를 맡는다.
- *   1) 200장 카드 데이터 + 시작 기본 13명
+ *   1) 610장 카드 데이터(레전드·플래티넘·다이아·골드·실버·브론즈) + 시작 기본 13명
  *   2) 보관함/카드 뽑기 화면, 보유 카드만 라인업에 배치
  *   3) 배치한 카드를 실제 게임 엔진(bat/pow/spd/fld/vel/ctl/brk, 투구폼·타석)에 매핑
  * 보유 카드·팩·라인업은 localStorage('byb.cardstate.v1')에 남기고,
@@ -14,63 +14,220 @@
   var W = window;
 
   /* ============================================================
-     1. 카드 원본 데이터
-     타자: [ID, 이름, 등급(G/S/B), 포지션, 타석(R/L/S), 파워, 정확, 주루]
+     1. 카드 원본 데이터 — 야구게임 선수 카드 610장 스탯표(2026-12-10)
+     등급 코드: L 레전드 · P 플래티넘 · D 다이아 · G 골드 · S 실버 · B 브론즈
+     타자: [ID, 이름, 등급, 포지션, 타석(R/L/S), 파워, 정확, 주루]
      투수: [ID, 이름, 등급, 투구손(L/R), 투구폼(OV/TQ/SD/UN), 구속, 구위, 변화]
+     · 브론즈·실버는 원본 표 그대로, 골드·다이아·플래티넘·레전드는 세 스탯에서 각각 10을 뺀 값이다
+       (평균 OVR 골드 ~70 · 다이아 ~80 · 플래티넘 ~85 · 레전드 ~90).
      ============================================================ */
   var BAT = [
-["H001","Bobby Witt Jr.","G","SS","R",72,78,80],["H002","Shohei Ohtani","G","DH","L",80,76,72],["H003","Ronald Acuña Jr.","G","RF","R",74,74,80],["H004","José Ramírez","G","3B","S",72,76,72],
-  ["H005","Elly De La Cruz","G","SS","S",72,66,80],["H006","Kyle Tucker","G","LF","L",74,76,66],["H007","Julio Rodríguez","G","CF","R",70,72,74],["H008","Fernando Tatis Jr.","G","RF","R",74,70,72],
-  ["H009","Gunnar Henderson","G","3B","L",74,72,68],["H010","Mookie Betts","G","2B","R",70,76,66],["H011","Aaron Judge","G","RF","R",80,78,52],["H012","Francisco Lindor","G","SS","S",70,72,68],
-  ["H013","Juan Soto","G","RF","L",74,80,50],["H014","Yordan Alvarez","G","DH","L",78,78,42],["H015","Freddie Freeman","G","1B","L",70,80,46],["H016","Corey Seager","G","SS","L",76,74,46],
-  ["H017","Vladimir Guerrero Jr.","G","1B","R",74,76,40],["H018","Cal Raleigh","G","C","S",80,66,40],["H019","Corbin Carroll","S","CF","L",62,66,74],["H020","Trea Turner","S","SS","R",56,68,74],
-  ["H021","Byron Buxton","S","CF","R",70,56,72],["H022","Mike Trout","S","RF","R",72,68,56],["H023","Jazz Chisholm Jr.","S","2B","L",66,56,72],["H024","Oneil Cruz","S","SS","L",70,52,72],
-  ["H025","Bryce Harper","S","1B","L",70,68,54],["H026","Ketel Marte","S","2B","S",66,70,56],["H027","Michael Harris II","S","CF","L",62,62,68],["H028","Jackson Chourio","S","CF","R",64,60,66],
-  ["H029","Jose Altuve","S","2B","R",56,68,60],["H030","Manny Machado","S","3B","R",70,64,50],["H031","Cody Bellinger","S","CF","L",62,62,60],["H032","Marcus Semien","S","2B","R",60,60,58],
-  ["H033","Riley Greene","S","LF","L",66,60,52],["H034","Adolis García","S","RF","R",70,52,56],["H035","Wyatt Langford","S","RF","R",60,56,60],["H036","Rafael Devers","S","DH","L",70,64,42],
-  ["H037","J.T. Realmuto","S","C","R",58,62,54],["H038","Alex Bregman","S","3B","R",60,66,48],["H039","Austin Riley","S","3B","R",70,60,44],["H040","Junior Caminero","S","3B","R",68,56,50],
-  ["H041","Seiya Suzuki","S","LF","R",64,58,52],["H042","William Contreras","S","C","R",62,66,44],["H043","Pete Alonso","S","1B","R",70,60,42],["H044","Matt Olson","S","1B","L",68,62,42],
-  ["H045","Matt Chapman","S","3B","R",64,54,54],["H046","Brandon Nimmo","S","LF","L",56,64,52],["H047","Bryan Reynolds","S","RF","S",58,62,52],["H048","Gleyber Torres","S","2B","R",58,62,50],
-  ["H049","Willy Adames","S","SS","R",64,54,52],["H050","Steven Kwan","S","LF","L",40,70,60],["H051","Dansby Swanson","S","SS","R",56,56,56],["H052","Ian Happ","S","LF","S",60,60,48],
-  ["H053","Kyle Schwarber","S","DH","L",72,56,40],["H054","Marcell Ozuna","S","DH","R",66,62,40],["H055","Brent Rooker","S","DH","R",68,56,44],["H056","Adley Rutschman","S","C","S",56,68,42],
-  ["H057","Paul Goldschmidt","S","1B","R",56,64,46],["H058","Carlos Correa","S","SS","R",58,64,44],["H059","Salvador Perez","S","C","R",68,56,40],["H060","Giancarlo Stanton","S","DH","R",70,54,40],
-  ["H061","Jarren Duran","B","LF","L",56,58,66],["H062","Luis Robert Jr.","B","CF","R",64,52,64],["H063","Randy Arozarena","B","LF","R",60,54,62],["H064","CJ Abrams","B","SS","L",52,56,66],
-  ["H065","Ozzie Albies","B","2B","S",58,54,60],["H066","Zach Neto","B","SS","R",58,54,60],["H067","Pete Crow-Armstrong","B","CF","L",58,48,66],["H068","Brice Turang","B","2B","L",44,58,66],
-  ["H069","Royce Lewis","B","3B","R",58,54,56],["H070","Nico Hoerner","B","2B","R",42,62,62],["H071","Andrés Giménez","B","2B","L",48,56,62],["H072","Bo Bichette","B","SS","R",52,64,50],
-  ["H073","Daulton Varsho","B","CF","L",58,46,62],["H074","Cedric Mullins","B","CF","L",52,50,64],["H075","Brenton Doyle","B","CF","R",54,46,66],["H076","Josh Naylor","B","1B","L",56,60,48],
-  ["H077","Anthony Volpe","B","SS","R",52,50,62],["H078","Teoscar Hernández","B","LF","R",62,52,50],["H079","Ceddanne Rafaela","B","CF","R",48,50,66],["H080","Will Smith","B","C","R",58,62,42],
-  ["H081","Maikel Garcia","B","3B","R",42,58,62],["H082","Noelvi Marte","B","3B","R",52,54,56],["H083","Jeremy Peña","B","SS","R",50,56,56],["H084","Christian Yelich","B","LF","L",52,58,52],
-  ["H085","Michael Busch","B","1B","L",58,56,46],["H086","Harrison Bader","B","CF","R",50,50,60],["H087","Lars Nootbaar","B","RF","L",52,54,54],["H088","Luis Arraez","B","2B","L",42,66,50],
-  ["H089","Ezequiel Tovar","B","SS","R",52,50,56],["H090","Jung Hoo Lee","B","CF","L",40,64,54],["H091","Nick Castellanos","B","RF","R",56,56,46],["H092","Christian Walker","B","1B","R",60,54,42],
-  ["H093","Jake Cronenworth","B","2B","L",52,54,50],["H094","Masyn Winn","B","SS","R",44,52,60],["H095","Lourdes Gurriel Jr.","B","LF","R",58,54,44],["H096","Shea Langeliers","B","C","R",60,52,42],
-  ["H097","Willson Contreras","B","C","R",56,58,40],["H098","Austin Wells","B","C","L",58,54,42],["H099","Vinnie Pasquantino","B","1B","L",54,60,40],["H100","Jeff McNeil","B","2B","L",42,60,52],
-  ["H101","Ryan McMahon","B","3B","L",56,50,48],["H102","Josh Jung","B","3B","R",58,52,44],["H103","Anthony Santander","B","RF","S",62,50,42],["H104","Jesús Sánchez","B","RF","L",58,48,48],
-  ["H105","Sean Murphy","B","C","R",58,54,40],["H106","Spencer Torkelson","B","1B","R",60,50,42],["H107","Brendan Donovan","B","2B","L",44,60,48],["H108","Michael Conforto","B","LF","L",56,52,44],
-  ["H109","Joc Pederson","B","DH","L",58,52,42],["H110","Jorge Soler","B","DH","R",60,52,40],["H111","Logan O'Hoppe","B","C","R",58,52,40],["H112","Triston Casas","B","1B","L",58,52,40],
-  ["H113","Isaac Paredes","B","3B","R",58,52,40],["H114","Eugenio Suárez","B","3B","R",60,48,42],["H115","Mike Yastrzemski","B","RF","L",54,50,46],["H116","Mickey Moniak","B","RF","L",50,48,52],
-  ["H117","Alejandro Kirk","B","C","R",48,60,40],["H118","Rhys Hoskins","B","1B","R",58,50,40],["H119","Nathaniel Lowe","B","1B","L",48,58,40],["H120","Justin Turner","B","DH","R",48,58,40]
+    ["H121","Johnny Bench","L","C","R",93,87,65],["H122","Yogi Berra","L","C","L",87,91,59],["H124","Lou Gehrig","L","1B","L",97,97,71],
+    ["H125","Albert Pujols","L","1B","R",97,97,59],["H126","Jimmie Foxx","L","1B","R",97,93,61],["H131","Rogers Hornsby","L","2B","R",91,97,69],
+    ["H132","Joe Morgan","L","2B","L",79,91,93],["H133","Jackie Robinson","L","2B","R",81,93,95],["H136","Mike Schmidt","L","3B","R",97,87,79],
+    ["H137","George Brett","L","3B","L",89,97,81],["H141","Honus Wagner","L","SS","R",79,97,95],["H142","Cal Ripken Jr.","L","SS","R",87,91,61],
+    ["H143","Derek Jeter","L","SS","R",73,95,83],["H144","Alex Rodriguez","L","SS","R",97,93,85],["H146","Ted Williams","L","LF","L",97,97,63],
+    ["H147","Barry Bonds","L","LF","L",97,97,83],["H148","Stan Musial","L","LF","L",89,97,73],["H149","Rickey Henderson","L","LF","R",75,89,97],
+    ["H152","Willie Mays","L","CF","R",97,95,95],["H153","Mickey Mantle","L","CF","S",97,93,91],["H154","Ty Cobb","L","CF","L",71,97,97],
+    ["H155","Joe DiMaggio","L","CF","R",93,97,75],["H156","Ken Griffey Jr.","L","CF","L",97,93,83],["H157","Babe Ruth","L","RF","L",97,97,71],
+    ["H158","Hank Aaron","L","RF","R",97,97,79],["H159","Roberto Clemente","L","RF","R",81,97,87],["H160","Frank Robinson","L","RF","R",97,91,79],
+    ["H161","Mel Ott","L","RF","L",95,93,67],["H162","Ichiro Suzuki","L","RF","L",57,97,97],["H165","Josh Gibson","L","C","R",97,91,73],
+    ["H001","Bobby Witt Jr.","P","SS","R",94,98,98],["H002","Shohei Ohtani","P","DH","L",98,98,90],["H003","Ronald Acuña Jr.","P","RF","R",96,96,98],
+    ["H011","Aaron Judge","P","RF","R",98,98,74],["H013","Juan Soto","P","RF","L",94,98,72],["H123","Mike Piazza","P","C","R",98,94,58],
+    ["H127","Frank Thomas","P","1B","R",98,98,58],["H128","Miguel Cabrera","P","1B","R",96,98,58],["H129","Willie McCovey","P","1B","L",98,88,58],
+    ["H130","Harmon Killebrew","P","1B","R",98,80,58],["H134","Rod Carew","P","2B","L",62,98,88],["H135","Roberto Alomar","P","2B","S",80,96,92],
+    ["H138","Chipper Jones","P","3B","S",94,98,72],["H139","Eddie Mathews","P","3B","L",98,90,68],["H140","Wade Boggs","P","3B","L",68,98,64],
+    ["H145","Ernie Banks","P","SS","R",96,88,72],["H150","Joe Jackson","P","LF","L",74,98,86],["H151","Pete Rose","P","LF","S",62,98,84],
+    ["H163","Tony Gwynn","P","RF","L",58,98,74],["H164","Al Kaline","P","RF","R",86,94,74],["H166","Roy Campanella","P","C","R",86,88,60],
+    ["H167","Carlton Fisk","P","C","R",88,84,66],["H168","Gary Carter","P","C","R",86,84,62],["H169","Iván Rodríguez","P","C","R",80,90,70],
+    ["H170","Johnny Mize","P","1B","L",94,94,58],["H171","Hank Greenberg","P","1B","R",96,90,60],["H172","Eddie Murray","P","1B","S",90,90,58],
+    ["H173","Jeff Bagwell","P","1B","R",88,92,76],["H174","Charlie Gehringer","P","2B","L",70,96,74],["H175","Ryne Sandberg","P","2B","R",80,90,84],
+    ["H176","Nap Lajoie","P","2B","R",82,96,74],["H177","Brooks Robinson","P","3B","R",66,86,60],["H178","Paul Molitor","P","3B","R",70,94,88],
+    ["H179","Ozzie Smith","P","SS","S",58,84,94],["H180","Barry Larkin","P","SS","R",72,92,92],["H181","Robin Yount","P","SS","R",76,92,80],
+    ["H182","Pee Wee Reese","P","SS","R",60,84,78],["H183","Carl Yastrzemski","P","LF","L",84,92,70],["H184","Willie Stargell","P","LF","L",96,86,58],
+    ["H185","Lou Brock","P","LF","L",62,88,98],["H186","Tris Speaker","P","CF","L",74,98,80],["H187","Duke Snider","P","CF","L",92,90,72],
+    ["H188","Kirby Puckett","P","CF","R",78,94,74],["H189","Andruw Jones","P","CF","R",90,80,82],["H190","Reggie Jackson","P","RF","L",98,82,74],
+    ["H191","Dave Winfield","P","RF","R",90,88,80],["H192","Vladimir Guerrero Sr.","P","RF","R",88,96,74],["H193","Sammy Sosa","P","RF","R",98,80,76],
+    ["H194","Edgar Martínez","P","DH","R",86,98,58],["H004","José Ramírez","D","3B","S",86,90,84],["H005","Elly De La Cruz","D","SS","S",86,80,92],
+    ["H006","Kyle Tucker","D","LF","L",88,90,80],["H007","Julio Rodríguez","D","CF","R",84,86,88],["H008","Fernando Tatis Jr.","D","RF","R",88,84,86],
+    ["H009","Gunnar Henderson","D","3B","L",88,86,80],["H010","Mookie Betts","D","2B","R",84,90,80],["H012","Francisco Lindor","D","SS","S",84,86,82],
+    ["H014","Yordan Alvarez","D","DH","L",92,92,54],["H015","Freddie Freeman","D","1B","L",84,92,60],["H016","Corey Seager","D","SS","L",90,88,60],
+    ["H017","Vladimir Guerrero Jr.","D","1B","R",88,90,54],["H018","Cal Raleigh","D","C","S",92,82,52],["H195","Buster Posey","D","C","R",68,86,54],
+    ["H196","Joe Mauer","D","C","L",56,90,56],["H197","Thurman Munson","D","C","R",64,84,56],["H198","Bill Dickey","D","C","L",70,84,52],
+    ["H199","Todd Helton","D","1B","L",78,90,54],["H200","Keith Hernandez","D","1B","L",62,88,58],["H201","Don Mattingly","D","1B","L",74,90,52],
+    ["H202","Jim Thome","D","1B","L",92,78,52],["H203","Craig Biggio","D","2B","R",68,86,80],["H204","Robinson Canó","D","2B","L",78,88,56],
+    ["H205","Chase Utley","D","2B","L",78,86,78],["H206","Bobby Doerr","D","2B","R",66,82,56],["H207","Adrián Beltré","D","3B","R",82,86,60],
+    ["H208","Scott Rolen","D","3B","R",78,84,70],["H209","Nolan Arenado","D","3B","R",82,84,58],["H210","Graig Nettles","D","3B","L",76,72,52],
+    ["H211","Nomar Garciaparra","D","SS","R",68,92,70],["H212","Alan Trammell","D","SS","R",62,84,74],["H213","Miguel Tejada","D","SS","R",80,82,60],
+    ["H214","Troy Tulowitzki","D","SS","R",78,84,60],["H215","Manny Ramírez","D","LF","R",90,92,54],["H216","Jim Rice","D","LF","R",88,82,56],
+    ["H217","Albert Belle","D","LF","R",90,82,56],["H218","Ryan Braun","D","LF","R",82,86,78],["H219","Carlos Beltrán","D","CF","S",78,86,82],
+    ["H220","Andrew McCutchen","D","CF","R",74,84,78],["H221","Dale Murphy","D","CF","R",82,78,70],["H222","Jim Edmonds","D","CF","L",80,78,70],
+    ["H223","Larry Walker","D","RF","L",84,90,78],["H224","Gary Sheffield","D","RF","R",86,84,64],["H225","Dwight Evans","D","RF","R",78,80,60],
+    ["H226","Juan González","D","RF","R",88,78,54],["H227","David Ortiz","D","DH","L",92,86,52],["H228","Harold Baines","D","DH","L",68,78,52],
+    ["H229","Ted Simmons","G","C","S",69,75,49],["H230","Joe Torre","G","C","R",65,77,49],["H231","Lance Parrish","G","C","R",71,65,49],
+    ["H232","Jorge Posada","G","C","S",71,75,49],["H233","Mickey Cochrane","G","C","L",61,81,61],["H234","Gabby Hartnett","G","C","R",71,77,49],
+    ["H235","Mark McGwire","G","1B","R",89,67,49],["H236","Rafael Palmeiro","G","1B","L",81,77,49],["H237","Fred McGriff","G","1B","L",79,77,49],
+    ["H238","Joey Votto","G","1B","L",71,87,53],["H239","Orlando Cepeda","G","1B","R",77,77,53],["H240","Mark Teixeira","G","1B","S",77,75,51],
+    ["H241","Prince Fielder","G","1B","L",81,71,49],["H242","Frankie Frisch","G","2B","S",55,79,75],["H243","Lou Whitaker","G","2B","L",65,77,61],
+    ["H244","Bobby Grich","G","2B","R",69,73,59],["H245","Jeff Kent","G","2B","R",75,75,53],["H246","Dustin Pedroia","G","2B","R",55,79,61],
+    ["H247","Ian Kinsler","G","2B","R",69,71,71],["H248","Brandon Phillips","G","2B","R",61,71,69],["H249","Ron Santo","G","3B","R",75,77,53],
+    ["H250","Home Run Baker","G","3B","L",63,75,67],["H251","Pie Traynor","G","3B","R",53,81,63],["H252","Dick Allen","G","3B","R",81,75,63],
+    ["H253","Matt Williams","G","3B","R",79,69,53],["H254","Evan Longoria","G","3B","R",73,71,59],["H255","Josh Donaldson","G","3B","R",79,75,55],
+    ["H256","Luke Appling","G","SS","R",49,83,61],["H257","Joe Cronin","G","SS","R",63,81,55],["H258","Arky Vaughan","G","SS","L",55,83,65],
+    ["H259","Jimmy Rollins","G","SS","S",63,71,81],["H260","Hanley Ramírez","G","SS","R",73,79,75],["H261","Omar Vizquel","G","SS","S",49,69,71],
+    ["H262","Dave Concepción","G","SS","R",57,69,65],["H263","Ralph Kiner","G","LF","R",85,71,51],["H264","Billy Williams","G","LF","L",75,81,59],
+    ["H265","Zack Wheat","G","LF","L",59,81,61],["H266","Goose Goslin","G","LF","L",71,79,57],["H267","Jose Canseco","G","LF","R",85,65,71],
+    ["H268","Matt Holliday","G","LF","R",75,81,57],["H269","Luis Gonzalez","G","LF","L",71,75,53],["H270","Richie Ashburn","G","CF","L",49,81,75],
+    ["H271","Larry Doby","G","CF","L",75,75,67],["H272","Bernie Williams","G","CF","S",67,77,61],["H273","Kenny Lofton","G","CF","L",51,75,87],
+    ["H274","Torii Hunter","G","CF","R",69,69,67],["H275","Fred Lynn","G","CF","L",71,73,61],["H276","Vada Pinson","G","CF","L",65,75,79],
+    ["H277","Paul Waner","G","RF","L",53,85,65],["H278","Sam Crawford","G","RF","L",65,77,73],["H279","Harry Heilmann","G","RF","R",61,87,53],
+    ["H280","Andre Dawson","G","RF","R",75,71,71],["H281","Dave Parker","G","RF","L",77,75,65],["H282","Bobby Abreu","G","RF","L",67,79,73],
+    ["H283","Shawn Green","G","RF","L",75,75,65],["H284","Nelson Cruz","G","DH","R",81,71,49],["H285","Hal McRae","G","DH","R",61,77,57],
+    ["H286","Chili Davis","G","DH","S",65,73,51],["H287","Travis Hafner","G","DH","L",75,75,49],["H288","Frank Howard","G","DH","R",85,65,49],
+    ["H019","Corbin Carroll","S","CF","L",62,66,74],["H020","Trea Turner","S","SS","R",56,68,74],["H021","Byron Buxton","S","CF","R",70,56,72],
+    ["H022","Mike Trout","S","RF","R",72,68,56],["H023","Jazz Chisholm Jr.","S","2B","L",66,56,72],["H024","Oneil Cruz","S","SS","L",70,52,72],
+    ["H025","Bryce Harper","S","1B","L",70,68,54],["H026","Ketel Marte","S","2B","S",66,70,56],["H027","Michael Harris II","S","CF","L",62,62,68],
+    ["H028","Jackson Chourio","S","CF","R",64,60,66],["H029","Jose Altuve","S","2B","R",56,68,60],["H030","Manny Machado","S","3B","R",70,64,50],
+    ["H031","Cody Bellinger","S","CF","L",62,62,60],["H032","Marcus Semien","S","2B","R",60,60,58],["H033","Riley Greene","S","LF","L",66,60,52],
+    ["H034","Adolis García","S","RF","R",70,52,56],["H035","Wyatt Langford","S","RF","R",60,56,60],["H036","Rafael Devers","S","DH","L",70,64,42],
+    ["H037","J.T. Realmuto","S","C","R",58,62,54],["H038","Alex Bregman","S","3B","R",60,66,48],["H039","Austin Riley","S","3B","R",70,60,44],
+    ["H040","Junior Caminero","S","3B","R",68,56,50],["H041","Seiya Suzuki","S","LF","R",64,58,52],["H042","William Contreras","S","C","R",62,66,44],
+    ["H043","Pete Alonso","S","1B","R",70,60,42],["H044","Matt Olson","S","1B","L",68,62,42],["H045","Matt Chapman","S","3B","R",64,54,54],
+    ["H046","Brandon Nimmo","S","LF","L",56,64,52],["H047","Bryan Reynolds","S","RF","S",58,62,52],["H048","Gleyber Torres","S","2B","R",58,62,50],
+    ["H049","Willy Adames","S","SS","R",64,54,52],["H050","Steven Kwan","S","LF","L",40,70,60],["H051","Dansby Swanson","S","SS","R",56,56,56],
+    ["H052","Ian Happ","S","LF","S",60,60,48],["H053","Kyle Schwarber","S","DH","L",72,56,40],["H054","Marcell Ozuna","S","DH","R",66,62,40],
+    ["H055","Brent Rooker","S","DH","R",68,56,44],["H056","Adley Rutschman","S","C","S",56,68,42],["H057","Paul Goldschmidt","S","1B","R",56,64,46],
+    ["H058","Carlos Correa","S","SS","R",58,64,44],["H059","Salvador Perez","S","C","R",68,56,40],["H060","Giancarlo Stanton","S","DH","R",70,54,40],
+    ["H289","Brian McCann","S","C","L",62,62,40],["H290","Russell Martin","S","C","R",52,58,46],["H291","Carlos Delgado","S","1B","L",68,64,40],
+    ["H292","Adrián González","S","1B","L",62,66,40],["H293","Placido Polanco","S","2B","R",40,66,52],["H294","José Vidro","S","2B","S",44,66,42],
+    ["H295","Aramis Ramírez","S","3B","R",66,62,40],["H296","Michael Young","S","3B","R",52,68,48],["H297","Edgar Rentería","S","SS","R",52,64,62],
+    ["H298","Rafael Furcal","S","SS","S",44,60,70],["H299","Carl Crawford","S","LF","L",48,62,74],["H300","Raúl Ibañez","S","LF","L",62,62,40],
+    ["H301","Johnny Damon","S","CF","L",52,62,64],["H302","Shane Victorino","S","CF","S",48,58,66],["H303","Magglio Ordóñez","S","RF","R",62,68,44],
+    ["H304","Jayson Werth","S","RF","R",64,58,56],["H305","Victor Martínez","S","DH","S",54,68,40],["H306","Billy Butler","S","DH","R",52,62,40],
+    ["H061","Jarren Duran","B","LF","L",56,58,66],["H062","Luis Robert Jr.","B","CF","R",64,52,64],["H063","Randy Arozarena","B","LF","R",60,54,62],
+    ["H064","CJ Abrams","B","SS","L",52,56,66],["H065","Ozzie Albies","B","2B","S",58,54,60],["H066","Zach Neto","B","SS","R",58,54,60],
+    ["H067","Pete Crow-Armstrong","B","CF","L",58,48,66],["H068","Brice Turang","B","2B","L",44,58,66],["H069","Royce Lewis","B","3B","R",58,54,56],
+    ["H070","Nico Hoerner","B","2B","R",42,62,62],["H071","Andrés Giménez","B","2B","L",48,56,62],["H072","Bo Bichette","B","SS","R",52,64,50],
+    ["H073","Daulton Varsho","B","CF","L",58,46,62],["H074","Cedric Mullins","B","CF","L",52,50,64],["H075","Brenton Doyle","B","CF","R",54,46,66],
+    ["H076","Josh Naylor","B","1B","L",56,60,48],["H077","Anthony Volpe","B","SS","R",52,50,62],["H078","Teoscar Hernández","B","LF","R",62,52,50],
+    ["H079","Ceddanne Rafaela","B","CF","R",48,50,66],["H080","Will Smith","B","C","R",58,62,42],["H081","Maikel Garcia","B","3B","R",42,58,62],
+    ["H082","Noelvi Marte","B","3B","R",52,54,56],["H083","Jeremy Peña","B","SS","R",50,56,56],["H084","Christian Yelich","B","LF","L",52,58,52],
+    ["H085","Michael Busch","B","1B","L",58,56,46],["H086","Harrison Bader","B","CF","R",50,50,60],["H087","Lars Nootbaar","B","RF","L",52,54,54],
+    ["H088","Luis Arraez","B","2B","L",42,66,50],["H089","Ezequiel Tovar","B","SS","R",52,50,56],["H090","Jung Hoo Lee","B","CF","L",40,64,54],
+    ["H091","Nick Castellanos","B","RF","R",56,56,46],["H092","Christian Walker","B","1B","R",60,54,42],["H093","Jake Cronenworth","B","2B","L",52,54,50],
+    ["H094","Masyn Winn","B","SS","R",44,52,60],["H095","Lourdes Gurriel Jr.","B","LF","R",58,54,44],["H096","Shea Langeliers","B","C","R",60,52,42],
+    ["H097","Willson Contreras","B","C","R",56,58,40],["H098","Austin Wells","B","C","L",58,54,42],["H099","Vinnie Pasquantino","B","1B","L",54,60,40],
+    ["H100","Jeff McNeil","B","2B","L",42,60,52],["H101","Ryan McMahon","B","3B","L",56,50,48],["H102","Josh Jung","B","3B","R",58,52,44],
+    ["H103","Anthony Santander","B","RF","S",62,50,42],["H104","Jesús Sánchez","B","RF","L",58,48,48],["H105","Sean Murphy","B","C","R",58,54,40],
+    ["H106","Spencer Torkelson","B","1B","R",60,50,42],["H107","Brendan Donovan","B","2B","L",44,60,48],["H108","Michael Conforto","B","LF","L",56,52,44],
+    ["H109","Joc Pederson","B","DH","L",58,52,42],["H110","Jorge Soler","B","DH","R",60,52,40],["H111","Logan O'Hoppe","B","C","R",58,52,40],
+    ["H112","Triston Casas","B","1B","L",58,52,40],["H113","Isaac Paredes","B","3B","R",58,52,40],["H114","Eugenio Suárez","B","3B","R",60,48,42],
+    ["H115","Mike Yastrzemski","B","RF","L",54,50,46],["H116","Mickey Moniak","B","RF","L",50,48,52],["H117","Alejandro Kirk","B","C","R",48,60,40],
+    ["H118","Rhys Hoskins","B","1B","R",58,50,40],["H119","Nathaniel Lowe","B","1B","L",48,58,40],["H120","Justin Turner","B","DH","R",48,58,40],
+    ["H307","Mike Matheny","B","C","R",40,48,40],["H308","Benito Santiago","B","C","R",52,52,44],["H309","Javy López","B","C","R",58,54,40],
+    ["H310","Jason Varitek","B","C","S",54,52,40],["H311","Ramón Hernández","B","C","R",48,52,40],["H312","A.J. Pierzynski","B","C","L",48,54,40],
+    ["H313","Lyle Overbay","B","1B","L",44,54,40],["H314","Derrek Lee","B","1B","R",58,56,46],["H315","Carlos Peña","B","1B","L",62,48,42],
+    ["H316","Adam LaRoche","B","1B","L",56,52,40],["H317","Paul Konerko","B","1B","R",62,56,40],["H318","Mark Grace","B","1B","L",40,62,40],
+    ["H319","John Olerud","B","1B","L",44,62,40],["H320","Mark Loretta","B","2B","R",40,58,42],["H321","Jay Bell","B","2B","R",46,52,48],
+    ["H322","Chuck Knoblauch","B","2B","R",40,56,62],["H323","Julio Franco","B","2B","R",42,58,52],["H324","Damion Easley","B","2B","R",50,50,52],
+    ["H325","Mickey Morandini","B","2B","L",40,52,54],["H326","Bret Boone","B","2B","R",54,50,42],["H327","Robin Ventura","B","3B","L",52,54,40],
+    ["H328","Terry Pendleton","B","3B","S",44,58,48],["H329","Ken Caminiti","B","3B","S",56,52,44],["H330","Mike Lowell","B","3B","R",52,58,40],
+    ["H331","Aaron Boone","B","3B","R",50,50,52],["H332","Kevin Youkilis","B","3B","R",54,60,42],["H333","Casey Blake","B","3B","R",52,50,44],
+    ["H334","Tony Fernández","B","SS","S",40,60,54],["H335","Walt Weiss","B","SS","S",40,48,46],["H336","Orlando Cabrera","B","SS","R",42,54,56],
+    ["H337","Marco Scutaro","B","SS","R",40,58,46],["H338","Julio Lugo","B","SS","R",42,50,62],["H339","Jhonny Peralta","B","SS","R",52,54,40],
+    ["H340","Stephen Drew","B","SS","L",52,50,50],["H341","Brady Anderson","B","LF","L",52,50,62],["H342","Garret Anderson","B","LF","L",56,58,42],
+    ["H343","Pat Burrell","B","LF","R",60,50,40],["H344","Ryan Klesko","B","LF","L",58,52,42],["H345","Moisés Alou","B","LF","R",52,62,42],
+    ["H346","Rusty Greer","B","LF","L",44,56,44],["H347","Steve Finley","B","CF","L",54,52,62],["H348","Mike Cameron","B","CF","R",56,46,58],
+    ["H349","Devon White","B","CF","S",48,50,64],["H350","Marquis Grissom","B","CF","R",48,52,62],["H351","Lenny Dykstra","B","CF","L",42,56,62],
+    ["H352","Coco Crisp","B","CF","S",44,50,62],["H353","Rick Monday","B","CF","L",54,50,52],["H354","Raúl Mondesi","B","RF","R",58,50,62],
+    ["H355","Reggie Sanders","B","RF","R",56,46,60],["H356","Brian Giles","B","RF","L",54,62,46],["H357","Jermaine Dye","B","RF","R",58,54,44],
+    ["H358","Bobby Higginson","B","RF","L",50,56,40],["H359","Trot Nixon","B","RF","L",52,54,40],["H360","José Guillén","B","RF","R",54,52,40],
+    ["H361","Matt Stairs","B","DH","L",56,48,40],["H362","Greg Luzinski","B","DH","R",62,52,40],["H363","Cliff Johnson","B","DH","R",52,46,40],
+    ["H364","Kendrys Morales","B","DH","S",54,56,40],["H365","Mike Sweeney","B","DH","R",52,60,40],["H366","Ellis Burks","B","DH","R",58,54,50]
   ];
   var PIT = [
-["P001","Tarik Skubal","G","L","TQ",76,80,76],["P002","Edwin Díaz","G","R","TQ",76,78,76],["P003","Paul Skenes","G","R","OV",80,78,70],["P004","Jacob deGrom","G","R","OV",80,76,72],
-  ["P005","Garrett Crochet","G","L","TQ",80,76,68],["P006","Zack Wheeler","G","R","OV",72,78,74],["P007","Chris Sale","G","L","SD",66,78,80],["P008","Yoshinobu Yamamoto","G","R","OV",68,74,80],
-  ["P009","Spencer Strider","G","R","OV",80,76,66],["P010","Corbin Burnes","G","R","TQ",72,74,76],["P011","Gerrit Cole","G","R","OV",74,74,70],["P012","Logan Webb","G","R","TQ",62,74,80],
-  ["P013","Roki Sasaki","S","R","OV",74,64,68],["P014","Mason Miller","S","R","OV",74,68,62],["P015","Dylan Cease","S","R","OV",70,64,68],["P016","Kodai Senga","S","R","OV",66,64,72],
-  ["P017","Blake Snell","S","L","TQ",64,68,68],["P018","Tyler Glasnow","S","R","TQ",70,64,66],["P019","Cole Ragans","S","L","TQ",68,64,66],["P020","Jhoan Duran","S","R","OV",74,62,62],
-  ["P021","Andrés Muñoz","S","R","TQ",70,62,66],["P022","Hunter Greene","S","R","OV",74,64,58],["P023","Ryan Helsley","S","R","OV",74,62,60],["P024","Max Fried","S","L","TQ",60,66,68],
-  ["P025","George Kirby","S","R","OV",66,66,62],["P026","Hunter Brown","S","R","OV",66,62,66],["P027","Framber Valdez","S","L","TQ",58,64,70],["P028","Aaron Nola","S","R","TQ",60,62,70],
-  ["P029","Freddy Peralta","S","R","TQ",66,62,64],["P030","Bryan Woo","S","R","OV",66,62,62],["P031","Zac Gallen","S","R","OV",62,62,66],["P032","Josh Hader","S","L","TQ",66,62,62],
-  ["P033","Devin Williams","S","R","TQ",58,60,70],["P034","Nathan Eovaldi","S","R","OV",64,62,62],["P035","Jesús Luzardo","S","L","TQ",66,60,62],["P036","MacKenzie Gore","S","L","TQ",66,60,60],
-  ["P037","Sonny Gray","S","R","TQ",56,60,66],["P038","Joe Ryan","S","R","TQ",60,60,60],["P039","Shota Imanaga","S","L","TQ",54,60,64],["P040","Tyler Rogers","S","R","UN",44,56,70],
-  ["P041","Sandy Alcantara","B","R","OV",66,62,60],["P042","Shane McClanahan","B","L","TQ",64,62,60],["P043","Pablo López","B","R","OV",60,60,62],["P044","Luis Castillo","B","R","TQ",62,60,60],
-  ["P045","Kevin Gausman","B","R","OV",56,58,66],["P046","Michael King","B","R","OV",58,58,62],["P047","Max Scherzer","B","R","OV",56,58,60],["P048","Yu Darvish","B","R","OV",54,58,62],
-  ["P049","Jared Jones","B","R","OV",64,56,54],["P050","Jack Flaherty","B","R","OV",56,56,60],["P051","Gavin Williams","B","R","OV",60,56,56],["P052","Grayson Rodriguez","B","R","OV",60,56,56],
-  ["P053","Justin Verlander","B","R","OV",54,58,58],["P054","Cristopher Sánchez","B","L","TQ",52,56,62],["P055","Tanner Bibee","B","R","OV",54,56,58],["P056","Brandon Woodruff","B","R","OV",56,56,56],
-  ["P057","Reid Detmers","B","L","TQ",52,54,60],["P058","Mitch Keller","B","R","OV",56,54,56],["P059","Raisel Iglesias","B","R","TQ",56,54,56],["P060","Seth Lugo","B","R","OV",50,54,60],
-  ["P061","Brayan Bello","B","R","TQ",56,52,56],["P062","Spencer Schwellenbach","B","R","OV",56,54,54],["P063","Taj Bradley","B","R","TQ",58,54,52],["P064","Bailey Ober","B","R","OV",52,54,56],
-  ["P065","Ranger Suárez","B","L","TQ",46,56,60],["P066","Kris Bubic","B","L","OV",52,54,56],["P067","Clarke Schmidt","B","R","TQ",54,52,56],["P068","Jonathan Loáisiga","B","R","SD",56,52,54],
-  ["P069","Joe Kelly","B","R","SD",56,52,54],["P070","Lucas Giolito","B","R","OV",52,52,54],["P071","Merrill Kelly","B","R","TQ",46,52,58],["P072","Jordan Montgomery","B","L","TQ",46,52,56],
-  ["P073","Adam Ottavino","B","R","SD",46,50,56],["P074","Scott Alexander","B","L","SD",44,48,56],["P075","Kyle Hendricks","B","R","TQ",40,48,58],["P076","Danny Coulombe","B","L","SD",44,48,54],
-  ["P077","Ryan Thompson","B","R","UN",42,46,58],["P078","Hoby Milner","B","L","UN",42,46,56],["P079","Tim Hill","B","L","UN",40,44,58],["P080","Brent Suter","B","L","SD",42,46,52]
+    ["P081","Walter Johnson","L","R","SD",97,97,77],["P082","Cy Young","L","R","OV",87,93,85],["P083","Christy Mathewson","L","R","OV",85,93,97],
+    ["P084","Lefty Grove","L","L","OV",97,97,83],["P085","Sandy Koufax","L","L","OV",97,97,97],["P086","Bob Gibson","L","R","TQ",95,97,91],
+    ["P087","Nolan Ryan","L","R","OV",97,97,89],["P088","Tom Seaver","L","R","OV",93,95,91],["P089","Randy Johnson","L","L","TQ",97,97,95],
+    ["P090","Pedro Martínez","L","R","TQ",93,97,97],["P091","Greg Maddux","L","R","TQ",73,97,97],["P092","Roger Clemens","L","R","OV",97,97,93],
+    ["P093","Clayton Kershaw","L","L","TQ",91,97,97],["P094","Mariano Rivera","L","R","TQ",89,97,89],["P095","Steve Carlton","L","L","OV",91,95,97],
+    ["P096","Warren Spahn","L","L","TQ",79,93,93],["P097","Juan Marichal","L","R","TQ",85,95,95],["P098","Bob Feller","L","R","OV",97,95,87],
+    ["P099","Satchel Paige","L","R","TQ",93,95,93],["P102","John Smoltz","L","R","OV",91,95,95],["P001","Tarik Skubal","P","L","TQ",96,98,96],
+    ["P003","Paul Skenes","P","R","OV",98,98,92],["P004","Jacob deGrom","P","R","OV",98,98,92],["P100","Whitey Ford","P","L","TQ",80,92,94],
+    ["P101","Jim Palmer","P","R","OV",88,94,90],["P103","Tom Glavine","P","L","TQ",72,90,94],["P104","Roy Halladay","P","R","OV",88,98,92],
+    ["P105","Dennis Eckersley","P","R","SD",88,94,92],["P106","Trevor Hoffman","P","R","OV",84,90,94],["P107","Pete Alexander","P","R","OV",86,94,92],
+    ["P108","Carl Hubbell","P","L","TQ",70,90,98],["P109","Don Drysdale","P","R","SD",92,90,84],["P110","Phil Niekro","P","R","OV",58,88,98],
+    ["P111","Gaylord Perry","P","R","OV",80,88,90],["P112","Don Sutton","P","R","OV",80,88,90],["P113","Fergie Jenkins","P","R","OV",84,90,88],
+    ["P114","Bert Blyleven","P","R","OV",86,92,98],["P115","Rollie Fingers","P","R","OV",80,86,90],["P116","Goose Gossage","P","R","OV",98,90,78],
+    ["P117","Bruce Sutter","P","R","OV",80,88,98],["P118","Hoyt Wilhelm","P","R","OV",58,84,98],["P119","Robin Roberts","P","R","OV",88,90,86],
+    ["P120","Early Wynn","P","R","OV",86,88,84],["P121","Hal Newhouser","P","L","OV",88,90,86],["P122","Jim Bunning","P","R","SD",88,88,86],
+    ["P123","Red Ruffing","P","R","OV",88,88,84],["P124","Lefty Gomez","P","L","OV",88,86,84],["P125","Dazzy Vance","P","R","OV",96,90,84],
+    ["P126","Eddie Plank","P","L","SD",74,84,94],["P127","Rube Waddell","P","L","OV",94,90,88],["P128","Mordecai Brown","P","R","OV",74,86,94],
+    ["P002","Edwin Díaz","D","R","TQ",88,92,90],["P005","Garrett Crochet","D","L","TQ",92,90,82],["P006","Zack Wheeler","D","R","OV",86,92,88],
+    ["P007","Chris Sale","D","L","SD",80,92,92],["P008","Yoshinobu Yamamoto","D","R","OV",82,88,92],["P009","Spencer Strider","D","R","OV",92,90,80],
+    ["P010","Corbin Burnes","D","R","TQ",86,88,90],["P011","Gerrit Cole","D","R","OV",88,88,84],["P012","Logan Webb","D","R","TQ",76,88,92],
+    ["P129","Mike Mussina","D","R","OV",74,84,88],["P130","Curt Schilling","D","R","OV",86,86,90],["P131","Félix Hernández","D","R","OV",86,86,90],
+    ["P132","CC Sabathia","D","L","TQ",84,84,82],["P133","Roy Oswalt","D","R","OV",84,84,84],["P134","Johan Santana","D","L","OV",82,86,92],
+    ["P135","Orel Hershiser","D","R","TQ",72,82,88],["P136","Dwight Gooden","D","R","OV",90,86,88],["P137","Jack Morris","D","R","OV",80,80,88],
+    ["P138","Andy Pettitte","D","L","TQ",74,82,84],["P139","Kevin Brown","D","R","TQ",84,86,86],["P140","David Cone","D","R","SD",82,84,90],
+    ["P141","Tim Lincecum","D","R","OV",82,84,92],["P142","Zack Greinke","D","R","TQ",76,84,90],["P143","Jon Lester","D","L","TQ",80,82,84],
+    ["P144","Madison Bumgarner","D","L","TQ",82,84,84],["P145","Chris Carpenter","D","R","OV",82,84,84],["P146","Mark Buehrle","D","L","TQ",60,76,84],
+    ["P147","Billy Wagner","D","L","OV",92,86,82],["P148","Lee Smith","D","R","OV",88,82,78],["P149","Joe Nathan","D","R","OV",86,84,88],
+    ["P150","Francisco Rodríguez","D","R","OV",86,84,92],["P151","Jonathan Papelbon","D","R","OV",86,84,80],["P152","Craig Kimbrel","D","R","OV",90,88,84],
+    ["P153","Tommy John","G","L","TQ",53,71,79],["P154","Jim Kaat","G","L","TQ",61,73,75],["P155","Jerry Koosman","G","L","OV",71,75,77],
+    ["P156","Luis Tiant","G","R","TQ",69,75,79],["P157","Dave Stieb","G","R","OV",71,77,83],["P158","Dennis Martínez","G","R","TQ",63,73,79],
+    ["P159","Bret Saberhagen","G","R","OV",71,77,79],["P160","Frank Viola","G","L","OV",61,73,81],["P161","Dave Stewart","G","R","OV",71,75,81],
+    ["P162","Jimmy Key","G","L","TQ",57,71,77],["P163","Vida Blue","G","L","OV",81,77,69],["P164","Ron Guidry","G","L","OV",77,77,81],
+    ["P165","Bob Lemon","G","R","OV",71,77,77],["P166","Red Faber","G","R","OV",65,73,75],["P167","Burleigh Grimes","G","R","OV",65,73,77],
+    ["P168","Waite Hoyt","G","R","OV",67,73,75],["P169","Stan Coveleski","G","R","OV",63,71,81],["P170","Eppa Rixey","G","L","OV",63,71,73],
+    ["P171","Ted Lyons","G","R","OV",63,73,75],["P172","Rick Reuschel","G","R","OV",65,73,75],["P173","Cole Hamels","G","L","TQ",71,77,81],
+    ["P174","Cliff Lee","G","L","OV",67,79,81],["P175","Josh Beckett","G","R","OV",81,79,79],["P176","Corey Kluber","G","R","TQ",71,79,85],
+    ["P177","Dallas Keuchel","G","L","TQ",55,73,79],["P178","Johnny Cueto","G","R","OV",69,77,81],["P179","Adam Wainwright","G","R","OV",65,77,85],
+    ["P180","Jake Peavy","G","R","OV",75,77,81],["P181","Jered Weaver","G","R","TQ",61,75,79],["P182","David Price","G","L","OV",77,79,79],
+    ["P183","John Franco","G","L","TQ",57,71,77],["P184","Jeff Reardon","G","R","OV",71,73,73],["P185","Dan Quisenberry","G","R","UN",49,71,79],
+    ["P186","Kent Tekulve","G","R","UN",51,71,79],["P187","Tug McGraw","G","L","OV",69,71,79],["P188","Sparky Lyle","G","L","OV",71,73,79],
+    ["P189","Dave Righetti","G","L","OV",77,73,75],["P190","Kenley Jansen","G","R","TQ",79,79,71],["P191","Aroldis Chapman","G","L","OV",89,79,69],
+    ["P192","Brad Lidge","G","R","OV",77,77,87],["P013","Roki Sasaki","S","R","OV",74,64,68],["P014","Mason Miller","S","R","OV",74,68,62],
+    ["P015","Dylan Cease","S","R","OV",70,64,68],["P016","Kodai Senga","S","R","OV",66,64,72],["P017","Blake Snell","S","L","TQ",64,68,68],
+    ["P018","Tyler Glasnow","S","R","TQ",70,64,66],["P019","Cole Ragans","S","L","TQ",68,64,66],["P020","Jhoan Duran","S","R","OV",74,62,62],
+    ["P021","Andrés Muñoz","S","R","TQ",70,62,66],["P022","Hunter Greene","S","R","OV",74,64,58],["P023","Ryan Helsley","S","R","OV",74,62,60],
+    ["P024","Max Fried","S","L","TQ",60,66,68],["P025","George Kirby","S","R","OV",66,66,62],["P026","Hunter Brown","S","R","OV",66,62,66],
+    ["P027","Framber Valdez","S","L","TQ",58,64,70],["P028","Aaron Nola","S","R","TQ",60,62,70],["P029","Freddy Peralta","S","R","TQ",66,62,64],
+    ["P030","Bryan Woo","S","R","OV",66,62,62],["P031","Zac Gallen","S","R","OV",62,62,66],["P032","Josh Hader","S","L","TQ",66,62,62],
+    ["P033","Devin Williams","S","R","TQ",58,60,70],["P034","Nathan Eovaldi","S","R","OV",64,62,62],["P035","Jesús Luzardo","S","L","TQ",66,60,62],
+    ["P036","MacKenzie Gore","S","L","TQ",66,60,60],["P037","Sonny Gray","S","R","TQ",56,60,66],["P038","Joe Ryan","S","R","TQ",60,60,60],
+    ["P039","Shota Imanaga","S","L","TQ",54,60,64],["P040","Tyler Rogers","S","R","UN",44,56,70],["P193","Tim Hudson","S","R","TQ",54,62,70],
+    ["P194","Derek Lowe","S","R","TQ",50,60,68],["P195","Mike Hampton","S","L","TQ",52,60,68],["P196","Brandon Webb","S","R","TQ",56,62,72],
+    ["P197","Carlos Zambrano","S","R","OV",66,62,66],["P198","Ben Sheets","S","R","OV",66,64,70],["P199","Mark Prior","S","R","OV",68,64,68],
+    ["P200","Kerry Wood","S","R","OV",72,66,66],["P201","Jeff Samardzija","S","R","OV",66,58,62],["P202","Gio González","S","L","OV",60,60,70],
+    ["P203","José Fernández","S","R","OV",72,70,70],["P204","Francisco Liriano","S","L","SD",64,62,72],["P041","Sandy Alcantara","B","R","OV",66,62,60],
+    ["P042","Shane McClanahan","B","L","TQ",64,62,60],["P043","Pablo López","B","R","OV",60,60,62],["P044","Luis Castillo","B","R","TQ",62,60,60],
+    ["P045","Kevin Gausman","B","R","OV",56,58,66],["P046","Michael King","B","R","OV",58,58,62],["P047","Max Scherzer","B","R","OV",56,58,60],
+    ["P048","Yu Darvish","B","R","OV",54,58,62],["P049","Jared Jones","B","R","OV",64,56,54],["P050","Jack Flaherty","B","R","OV",56,56,60],
+    ["P051","Gavin Williams","B","R","OV",60,56,56],["P052","Grayson Rodriguez","B","R","OV",60,56,56],["P053","Justin Verlander","B","R","OV",54,58,58],
+    ["P054","Cristopher Sánchez","B","L","TQ",52,56,62],["P055","Tanner Bibee","B","R","OV",54,56,58],["P056","Brandon Woodruff","B","R","OV",56,56,56],
+    ["P057","Reid Detmers","B","L","TQ",52,54,60],["P058","Mitch Keller","B","R","OV",56,54,56],["P059","Raisel Iglesias","B","R","TQ",56,54,56],
+    ["P060","Seth Lugo","B","R","OV",50,54,60],["P061","Brayan Bello","B","R","TQ",56,52,56],["P062","Spencer Schwellenbach","B","R","OV",56,54,54],
+    ["P063","Taj Bradley","B","R","TQ",58,54,52],["P064","Bailey Ober","B","R","OV",52,54,56],["P065","Ranger Suárez","B","L","TQ",46,56,60],
+    ["P066","Kris Bubic","B","L","OV",52,54,56],["P067","Clarke Schmidt","B","R","TQ",54,52,56],["P068","Jonathan Loáisiga","B","R","SD",56,52,54],
+    ["P069","Joe Kelly","B","R","SD",56,52,54],["P070","Lucas Giolito","B","R","OV",52,52,54],["P071","Merrill Kelly","B","R","TQ",46,52,58],
+    ["P072","Jordan Montgomery","B","L","TQ",46,52,56],["P073","Adam Ottavino","B","R","SD",46,50,56],["P074","Scott Alexander","B","L","SD",44,48,56],
+    ["P075","Kyle Hendricks","B","R","TQ",40,48,58],["P076","Danny Coulombe","B","L","SD",44,48,54],["P077","Ryan Thompson","B","R","UN",42,46,58],
+    ["P078","Hoby Milner","B","L","UN",42,46,56],["P079","Tim Hill","B","L","UN",40,44,58],["P080","Brent Suter","B","L","SD",42,46,52],
+    ["P205","Kevin Millwood","B","R","OV",54,52,56],["P206","Jamie Moyer","B","L","TQ",40,46,62],["P207","Bartolo Colón","B","R","OV",56,54,58],
+    ["P208","Kenny Rogers","B","L","TQ",46,50,56],["P209","Pat Hentgen","B","R","OV",52,50,54],["P210","Chuck Finley","B","L","OV",54,54,60],
+    ["P211","Jason Schmidt","B","R","OV",62,56,56],["P212","Brad Radke","B","R","OV",44,52,60],["P213","Kevin Appier","B","R","OV",54,54,62],
+    ["P214","Scott Erickson","B","R","TQ",48,48,52],["P215","Jeff Suppan","B","R","TQ",42,46,52],["P216","Livan Hernández","B","R","OV",46,50,54],
+    ["P217","Orlando Hernández","B","R","TQ",52,54,60],["P218","Matt Morris","B","R","OV",52,52,58],["P219","Esteban Loaiza","B","R","OV",52,48,52],
+    ["P220","Tim Wakefield","B","R","OV",40,44,62],["P221","R.A. Dickey","B","R","OV",40,48,62],["P222","Charlie Hough","B","R","OV",40,44,62],
+    ["P223","Tom Candiotti","B","R","OV",40,44,62],["P224","Danny Jackson","B","L","OV",52,52,56],["P225","Troy Percival","B","R","OV",62,56,54],
+    ["P226","Robb Nen","B","R","OV",64,58,60],["P227","John Wetteland","B","R","OV",58,54,56],["P228","Jeff Montgomery","B","R","OV",52,52,56],
+    ["P229","Todd Jones","B","R","OV",54,50,52],["P230","Francisco Cordero","B","R","OV",62,52,54],["P231","Brian Wilson","B","R","OV",64,56,60],
+    ["P232","José Valverde","B","R","OV",64,54,58],["P233","Jason Isringhausen","B","R","OV",58,52,58],["P234","Tom Henke","B","R","OV",60,56,54],
+    ["P235","Rod Beck","B","R","OV",54,52,50],["P236","Rick Aguilera","B","R","OV",56,56,58],["P237","Chad Bradford","B","R","UN",40,44,58],
+    ["P238","Gene Garber","B","R","UN",40,44,56],["P239","Ted Abernathy","B","R","UN",40,46,58],["P240","Brad Ziegler","B","R","UN",40,44,58],
+    ["P241","Mike Myers","B","L","SD",40,42,54],["P242","Darren O'Day","B","R","SD",52,50,56],["P243","Joe Smith","B","R","SD",46,48,56],
+    ["P244","Steve Cishek","B","R","SD",52,48,56]
   ];
 
   /* 시작 기본 13명 — 브론즈(40~50대). 앞 9명이 타자, 뒤 4명이 투구폼 4종 투수 */
@@ -95,11 +252,16 @@
   /* ============================================================
      2. 카드 모델
      ============================================================ */
+  /* 등급 6개 — order 가 클수록 높은 등급(정렬·품질 계산에 쓴다) */
   var GRADE = {
+    L: { nm: '레전드', order: 6 },
+    P: { nm: '플래티넘', order: 5 },
+    D: { nm: '다이아', order: 4 },
     G: { nm: '골드', order: 3 },
     S: { nm: '실버', order: 2 },
     B: { nm: '브론즈', order: 1 }
   };
+  var GRADE_ORDER = ['L', 'P', 'D', 'G', 'S', 'B'];    /* 높은 등급 먼저 */
   var FORM_NAME = { OV: '오버핸드', TQ: '쓰리쿼터', SD: '사이드암', UN: '언더핸드' };
   var FORM_FULL = { OV: '오버', TQ: '쓰리쿼터', SD: '사이드', UN: '언더' };
   var FORM_ARM = { OV: 'over', TQ: 'three', SD: 'side', UN: 'under' };
@@ -141,7 +303,7 @@
 
   /* 수비력(투수는 구위 기반) — 원본 표에 없는 값이라 등급·포지션·주루로 만든다 */
   function fieldRating(grade, pos, spd) {
-    var base = grade === 'G' ? 60 : grade === 'S' ? 52 : 44;
+    var base = ({ L: 70, P: 66, D: 62, G: 60, S: 52, B: 44 })[grade] || 44;
     var adj = { C: 8, SS: 6, CF: 4, '2B': 3, '3B': 2, RF: 0, LF: 0, '1B': -2, DH: -10, P: 0 };
     return Math.round(cl(base + (adj[pos] || 0) + ((spd || 50) - 50) * 0.15, 40, 99));
   }
@@ -184,8 +346,9 @@
   CARDS.forEach(function (c) { BY_ID[c.id] = c; });
 
   var TOTAL = CARDS.length;
-  var POOL = { G: [], S: [], B: [] };
-  CARDS.forEach(function (c) { POOL[c.g].push(c); });
+  var POOL_TOTAL = BAT.length + PIT.length;    /* 610장 — 기본 13명(동네 꼬마들)은 이 밖의 카드 */
+  var POOL = { L: [], P: [], D: [], G: [], S: [], B: [] };
+  CARDS.forEach(function (c) { (POOL[c.g] = POOL[c.g] || []).push(c); });
 
   function byId(id) { return BY_ID[id] || (typeof CPU_BY_ID !== 'undefined' && CPU_BY_ID[id]) || null; }
   function owned(id) { return state.owned[id] || 0; }
@@ -253,25 +416,37 @@
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
-  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, diamond: 0, platinum: 0, legend: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0, choice_diamond: 0, choice_platinum: 0, choice_legend: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
     points: 0, retrain: 0, rtPaid: null, train: {},
     /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
     masterPtsDay: '', masterPtsToday: 0 };
 
-  /* ---------- 카드팩 3종 ----------
-     브론즈 팩        = 브론즈만                     (쉬움 승리 보상)
-     브론즈·실버 팩   = 브론즈 + 실버 (실버 28%)     (보통·어려움 승리 보상 · 매일 출석 보상)
-     브론즈·실버·골드 = 브론즈 + 실버 + 골드 15%     (매우 어려움 승리 보상 · 관리자 선물 프리미엄 팩) */
+  /* ---------- 카드팩 12종 (뽑기팩 6 · 선수 선택팩 6) ----------
+     브론즈 팩        = 브론즈만                            (쉬움 승리 보상)
+     브론즈·실버 팩   = 브론즈 + 실버 28%                   (보통·어려움 승리 보상 · 매일 출석 보상)
+     브론즈·실버·골드 = 브론즈 40 · 실버 36.5 · 골드 15 · 다이아 6 · 플래티넘 2 · 레전드 0.5%
+                        (매우 어려움 승리 보상 · 주간 미션 · 관리자 선물)
+     다이아 팩        = 다이아 78 · 플래티넘 20 · 레전드 2%
+     플래티넘 팩      = 플래티넘 88 · 다이아 10 · 레전드 2%
+     레전드 팩        = 레전드만 (관리자 선물 전용)
+     선택팩(choice_*) = 그 등급 안에서 원하는 선수 1명을 직접 고른다 (관리자 선물 전용) */
   var PACKS = {
     bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈만' },
     silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
-    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['G', 0.15], ['S', 0.40], ['B', 0.45]], note: '골드 15%' },
+    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['L', 0.005], ['P', 0.02], ['D', 0.06], ['G', 0.15], ['S', 0.365], ['B', 0.40]], note: '골드 15% · 다이아 6%' },
+    diamond: { id: 'diamond', nm: '다이아 팩', tag: '다이아', grades: [['L', 0.02], ['P', 0.20], ['D', 0.78]], note: '다이아 78% · 플래티넘 20%' },
+    platinum: { id: 'platinum', nm: '플래티넘 팩', tag: '플래티넘', grades: [['L', 0.02], ['D', 0.10], ['P', 0.88]], note: '플래티넘 88%' },
+    legend: { id: 'legend', nm: '레전드 팩', tag: '레전드', grades: [['L', 1]], note: '레전드만' },
     /* 선택팩 — 그 등급 안에서 원하는 선수 1명을 직접 고른다 (관리자 선물 전용) */
     choice_bronze: { id: 'choice_bronze', nm: '브론즈 선수 선택팩', tag: '선수 선택·브론즈', grades: [['B', 1]], note: '브론즈 1명 선택', choice: 'B' },
     choice_silver: { id: 'choice_silver', nm: '실버 선수 선택팩', tag: '선수 선택·실버', grades: [['S', 1]], note: '실버 1명 선택', choice: 'S' },
-    choice_gold: { id: 'choice_gold', nm: '골드 선수 선택팩', tag: '선수 선택·골드', grades: [['G', 1]], note: '골드 1명 선택', choice: 'G' }
+    choice_gold: { id: 'choice_gold', nm: '골드 선수 선택팩', tag: '선수 선택·골드', grades: [['G', 1]], note: '골드 1명 선택', choice: 'G' },
+    choice_diamond: { id: 'choice_diamond', nm: '다이아 선수 선택팩', tag: '선수 선택·다이아', grades: [['D', 1]], note: '다이아 1명 선택', choice: 'D' },
+    choice_platinum: { id: 'choice_platinum', nm: '플래티넘 선수 선택팩', tag: '선수 선택·플래티넘', grades: [['P', 1]], note: '플래티넘 1명 선택', choice: 'P' },
+    choice_legend: { id: 'choice_legend', nm: '레전드 선수 선택팩', tag: '선수 선택·레전드', grades: [['L', 1]], note: '레전드 1명 선택', choice: 'L' }
   };
-  var PACK_ORDER = ['bronze', 'silver', 'gold', 'choice_bronze', 'choice_silver', 'choice_gold'];
+  var PACK_ORDER = ['bronze', 'silver', 'gold', 'diamond', 'platinum', 'legend',
+    'choice_bronze', 'choice_silver', 'choice_gold', 'choice_diamond', 'choice_platinum', 'choice_legend'];
   function zeroPacks() {
     var o = {};
     PACK_ORDER.forEach(function (t) { o[t] = 0; });
@@ -507,12 +682,12 @@
      · 1훈 = (현재 훈수+1)×100P, 한 훈마다 총합 +3을 능력치에 무작위 배분
      · 5승마다 재훈련권 1장 — 훈수는 그대로, 배분만 새로 굴린다
      ============================================================ */
-  var TRAIN_MAX = 15;            // 골드 카드 훈련 상한
+  var TRAIN_MAX = 15;            // 골드·다이아·플래티넘·레전드 카드 훈련 상한
   var TRAIN_MAX_SILVER = 10;     // 브론즈·실버 카드 상한 (10훈)
-  /* 카드 등급별 훈련 상한 — 골드만 15훈, 브론즈·실버는 10훈까지 */
+  /* 카드 등급별 훈련 상한 — 브론즈·실버는 10훈, 골드 이상은 15훈 */
   function trainMaxOf(c) {
     var card = (typeof c === 'string') ? byId(c) : c;
-    return (card && card.g === 'G') ? TRAIN_MAX : TRAIN_MAX_SILVER;
+    return (card && card.g !== 'B' && card.g !== 'S') ? TRAIN_MAX : TRAIN_MAX_SILVER;
   }
   var TRAIN_UNIT = 3;
   var PT_WIN = 400;
@@ -546,6 +721,7 @@
     saveLocal();
   }
   /* 훈련 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
+  var STAT_CAP = 110;            /* 훈련을 더해도 넘지 않는 표시 상한(레전드 97 + 15훈 대비) */
   function effCard(c) {
     if (!c || c._trained) return c;
     var a = trainAdd(c.id);
@@ -553,7 +729,7 @@
     var o = {};
     Object.keys(c).forEach(function (k) { o[k] = c[k]; });
     ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
-      if (a[k]) o[k] = Math.min(99, Math.round((+c[k] || 0) + a[k]));
+      if (a[k]) o[k] = Math.min(STAT_CAP, Math.round((+c[k] || 0) + a[k]));
     });
     o.fld = (c.kind === 'pit') ? Math.min(99, Math.round(o.stuff)) : fieldRating(c.g, c.pos, o.spd);
     o._trained = true;
@@ -995,7 +1171,7 @@
     if (pb && pb.parentNode) pb.parentNode.classList.toggle('hot', state.packs > 0);
     var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs + (state.packs ? ' · ' + packSummary() : '');
     var cs = el('collSum');
-    if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + TOTAL;
+    if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + POOL_TOTAL + ' (+기본 13)';
   }
 
   /* ---------- 보관함 ---------- */
@@ -1061,7 +1237,7 @@
       : [['파워', 'pow'], ['정확', 'acc'], ['주루', 'spd'], ['수비', 'fld']];
     var st = keys.map(function (r) {
       var v = Math.round(eff[r[1]] || 0), b = tadd[r[1]] || 0;
-      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round((Math.max(40, v) - 40) / 59 * 100) + '%"></s></i><u>' + v + (b ? '<em class="trb">+' + b + '</em>' : '') + '</u></div>';
+      return '<div class="cbar"><span>' + r[0] + '</span><i><s style="width:' + Math.round(cl((Math.max(40, v) - 40) / 59 * 100, 0, 100)) + '%"></s></i><u>' + v + (b ? '<em class="trb">+' + b + '</em>' : '') + '</u></div>';
     }).join('');
     var gainTxt = Object.keys(tadd).map(function (k) { return statNm(k) + ' +' + tadd[k]; }).join(' · ');
     var nextCost = trainNextCost(id) || 0;
@@ -1073,7 +1249,7 @@
           '<div class="trhd"><span>훈련 <b>' + tlv + ' / ' + tmax + '훈</b></span>' +
             '<em>' + (tlv ? '능력치 +' + (tlv * 3) : '아직 훈련 전') + '</em></div>' +
           (tlv ? '<div class="trgain">' + gainTxt + '</div>' : '') +
-          '<div class="trnote">' + (tmax === TRAIN_MAX ? '골드 카드는 15훈까지' : '브론즈·실버 카드는 10훈까지 (골드만 15훈)') + '</div>' +
+          '<div class="trnote">' + (tmax === TRAIN_MAX ? '골드·다이아·플래티넘·레전드 카드는 15훈까지' : '브론즈·실버 카드는 10훈까지 (골드 이상은 15훈)') + '</div>' +
           '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b> · 재훈련권 <b>' + retrainOf() + '장</b></div>' +
           '<div class="btnrow trbtns">' +
             (tlv < tmax
@@ -1593,7 +1769,7 @@
       el('packOpen').disabled = false;
       el('packOpen').textContent = packGoLabel();
       renderPackTypes();
-      if (!res.dup && c.g === 'G') { try { banner('골드 카드!', c.nm); } catch (e) { } }
+      if (!res.dup && GRADE[c.g] && GRADE[c.g].order >= 3) { try { banner(gradeName(c.g) + ' 카드!', c.nm); } catch (e) { } }
     }, 880);
   }
 
@@ -1601,7 +1777,7 @@
      선택팩 — 등급 안에서 원하는 선수 1명을 직접 고른다
      ============================================================ */
   var choiceType = '', choiceKind = 'all';
-  function gradeNameOf(g) { return g === 'G' ? '골드' : g === 'S' ? '실버' : '브론즈'; }
+  function gradeNameOf(g) { return gradeName(g); }
   function openChoice(type) {
     var pack = PACKS[type];
     if (!pack || !pack.choice) return;
@@ -2200,7 +2376,16 @@
   W.CardGame = {
     cards: CARDS,
     total: TOTAL,
+    poolTotal: POOL_TOTAL,
     state: state,
+    gradeName: gradeName,
+    gradeInfo: function (g) { return GRADE[g] || null; },
+    grades: GRADE_ORDER.slice(),
+    pools: function () {
+      var o = {};
+      GRADE_ORDER.forEach(function (g) { o[g] = (POOL[g] || []).length; });
+      return o;
+    },
     playerOf: playerOf,
     owned: owned,
     ownedCount: ownedCount,
