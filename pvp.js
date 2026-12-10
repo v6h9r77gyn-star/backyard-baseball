@@ -1194,6 +1194,13 @@
   function adoptState(s) {
     var sInn = s.inn | 0, sTop = !!s.top;
     if (s.st) applyStats(s.st);
+    /* 팀 기록(안타·탈삼진·실책)도 패킷마다 큰 값으로 맞춘다 —
+       결과 판 한 건이 유실되면 R/H/E 칸이 1씩 어긋났다 (.15) */
+    try {
+      if (s.hs) { G.hs.B = Math.max(G.hs.B | 0, s.hs[0] | 0); G.hs.A = Math.max(G.hs.A | 0, s.hs[1] | 0); }
+      if (s.err) { G.err.B = Math.max(G.err.B | 0, s.err[0] | 0); G.err.A = Math.max(G.err.A | 0, s.err[1] | 0); }
+      if (s.ks) { G.ks.B = Math.max(G.ks.B | 0, s.ks[0] | 0); G.ks.A = Math.max(G.ks.A | 0, s.ks[1] | 0); }
+    } catch (e) { }
     var halfChanged = (sInn !== G.inning) || (sTop !== G.top);
     if (halfChanged) {
       /* 떠나는 반이닝의 점수는 투구 측(교대를 아는 쪽)이 이미 마감해 보내 왔다 —
