@@ -83,6 +83,15 @@
   `choice_legend` 50명 목록 → 쿠팩스(97), `choice_platinum` 80명 목록 → 아쿠냐 Jr.(97) 영입.
 - 관리자 선물 드롭다운 14종(새 팩 6종 포함) · 콘솔 오류 0건 · `window.__errs` 0건.
 - `index.html` BUILD `2026-12-10.3`, 스크립트 쿼리 `?v=2026-12-10c`(cards·byb-cloud·config·chat).
+- 보관함 머리말은 `보유 6 / 610 (+기본 13)` 처럼 **610장 풀 기준**으로 세고, 시작 기본 13명은 괄호로 따로 표시합니다(관리자 전체 보유 시 `보유 610 / 610 (+기본 13)`, 타일 623장).
+- 3이닝 자동 플레이에서 `[ANOMALY] longPlay` 1건(9.02초single)이 있었는데, 같은 조건의 이전 빌드(ce66c00)에서도 2건 나오는 기존 현상입니다(설계상 10초까지 허용).
+
+### 7. 배포
+- `main`·`gh-pages` 동시 푸시, GitHub Pages 반영 후 로컬 파일과 라이브 파일 md5 일치 확인.
+  - `cards.js` `0937c1752f9287635e135f25326aac05` · `index.html` `cf8c2d9f9825101eb26543d5678a9e74`
+  - 라이브: https://v6h9r77gyn-star.github.io/backyard-baseball/ (`DIAG.build` = `2026-12-10.3`)
+- 라이브 재검증(Chromium 390×844): 등급 풀 50/80/80/100/100/213, 등급 필터 동작, DH 배치·수비 9명, 2이닝 자동 플레이(1:0),
+  레전드 팩 → Griffey Jr.(OVR 91), `choice_diamond` 80명 목록 → Díaz(90) 영입, 신고 25 재현 테스트 `live 4 / best 4 / 빈 루 0` · 콘솔 오류 0건.
 
 ## BUILD 2026-12-10.2 (2026-12-10)
 

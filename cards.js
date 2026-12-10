@@ -353,6 +353,9 @@
   function byId(id) { return BY_ID[id] || (typeof CPU_BY_ID !== 'undefined' && CPU_BY_ID[id]) || null; }
   function owned(id) { return state.owned[id] || 0; }
   function ownedCount() { return Object.keys(state.owned).filter(function (k) { return state.owned[k] > 0; }).length; }
+  /* 610장 풀 기준 보유 수 — 시작 기본 13명(동네 꼬마들)은 따로 센다 */
+  function baseOwnedCount() { return BASE_CARDS.filter(function (c) { return owned(c.id) > 0; }).length; }
+  function ownedPoolCount() { return Math.max(0, ownedCount() - baseOwnedCount()); }
 
   /* ---------- 카드 얼굴(아이 그림) — 200장 모두 고유하게 ---------- */
   var SKIN = ['#f6d0a6', '#f0c39a', '#e3a877', '#d29a63', '#c98a58', '#a86a3f', '#8a5432'];
@@ -1163,7 +1166,8 @@
   }
 
   function updateCounters() {
-    var c = el('collCnt'); if (c) c.textContent = ownedCount();
+    var baseOwn = baseOwnedCount(), poolOwn = ownedPoolCount();
+    var c = el('collCnt'); if (c) c.textContent = poolOwn;
     var pt = el('ptChip');
     if (pt) pt.innerHTML = '<b>' + pointsOf().toLocaleString('ko-KR') + '</b>P' + (retrainOf() ? ' <i>🎟' + retrainOf() + '</i>' : '');
     var p = el('packCnt'); if (p) p.textContent = state.packs;
@@ -1171,7 +1175,7 @@
     if (pb && pb.parentNode) pb.parentNode.classList.toggle('hot', state.packs > 0);
     var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs + (state.packs ? ' · ' + packSummary() : '');
     var cs = el('collSum');
-    if (cs) cs.textContent = '보유 ' + ownedCount() + ' / ' + POOL_TOTAL + ' (+기본 13)';
+    if (cs) cs.textContent = '보유 ' + poolOwn + ' / ' + POOL_TOTAL + (baseOwn ? ' (+기본 ' + baseOwn + ')' : '');
   }
 
   /* ---------- 보관함 ---------- */
