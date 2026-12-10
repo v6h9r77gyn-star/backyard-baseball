@@ -943,6 +943,14 @@
     return out;
   }
   function restOf(id) { var r = state.rest && state.rest[id]; return cl(Math.round(+r || 0), 0, REST_GAMES); }
+  /* 지금 마운드에 있는(경기 중인) 우리 선발 — 경기 중에는 그를 '휴식 3경기'로 보여 주지 않는다 */
+  function inGameStarterId() {
+    try {
+      if (typeof G !== 'undefined' && G && G.started && !G.over && !G.prac &&
+        typeof MY_TEAM !== 'undefined' && MY_TEAM.pitcher && MY_TEAM.pitcher.cardId) return MY_TEAM.pitcher.cardId;
+    } catch (e) { }
+    return '';
+  }
   function setRest(id, n) {
     if (!state.rest) state.rest = {};
     var v = cl(Math.round(+n || 0), 0, REST_GAMES);
@@ -971,8 +979,11 @@
     if (!pick) return { ids: ids, pick: null };
     return { ids: [pick.id].concat(ids.filter(function (x) { return x !== pick.id; })), pick: pick };
   }
-  /* 경기 종료 정산 — 등판한 선발은 3경기 휴식, 나머지 휴식 중 투수는 1경기씩 회복 */
+  /* 경기 종료 정산 — 등판한 선발은 3경기 휴식, 나머지 휴식 중 투수는 1경기씩 회복
+     · 선발 ID 없이 부르면 아무것도 깎지 않는다 (엉뚱한 호출로 휴식이 줄어들지 않게) */
   function finishGame(startId) {
+    var c0 = startId ? byId(startId) : null;
+    if (!c0 || c0.kind !== 'pit' || c0.cpu) return { id: '', name: '', rest: 0, left: 0, changed: false };
     if (!state.rest) state.rest = {};
     var changed = false;
     Object.keys(state.rest).forEach(function (k) {
@@ -993,6 +1004,34 @@
     try { if (typeof G === 'undefined' || !G.started || G.over) applyTeam(); } catch (e) { }
     return out;
   }
+  /* 경기 진입 시 로테이션 소모 (BUILD 2026-10.9) — 도중에 나가도(새로고침·앱 종료·기권)
+     선발 차감이 남도록 경기 시작 순간에 미리 정산한다. 규칙은 finishGame 과 같다.
+     경기 시작 직후라 팀을 다시 짜지 않는다 — 방금 확정한 선발이 그대로 마운드에 서야 한다. */
+  function chargeRest(startId) {
+    var out = { id: startId || '', name: '', rest: 0, left: 0, ok: false };
+    var c = startId ? byId(startId) : null;
+    if (!c || c.kind !== 'pit' || c.cpu || owned(startId) <= 0) return out;
+    if (!state.rest) state.rest = {};
+    Object.keys(state.rest).forEach(function (k) {
+      var v = Math.round(+state.rest[k] || 0);
+      if (v <= 0) { delete state.rest[k]; return; }
+      if (v - 1 > 0) state.rest[k] = v - 1; else delete state.rest[k];
+    });
+    state.rest[startId] = REST_GAMES;
+    saveLocal(); emit(); updateCounters();
+    out.name = c.short; out.rest = REST_GAMES; out.left = REST_GAMES; out.ok = true;
+    return out;
+  }
+  /* 같은 판에서 두 번 차감하지 않기 위한 표시 (경기 시작에 소모 → 종료 정산에서 건너뜀) */
+  var rotToken = '', rotDone = false;
+  function chargeRotation(startId, token) {
+    if (!startId) return null;
+    if (rotDone && rotToken === token) return null;
+    var res = chargeRest(startId);
+    if (res.ok) { rotDone = true; rotToken = token; }
+    return res;
+  }
+  function rotationCharged(token) { return !!(rotDone && rotToken === token); }
 
   /* 훈련 + 강화 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
   function effCard(c) {
@@ -1485,7 +1524,8 @@
     var rl = el('rotLine');
     if (rl) {
       var ids = (state.lineup && state.lineup.start) || [];
-      var pick = rotationPick(ids);
+      var cur = inGameStarterId();
+      var pick = cur ? { id: cur, rest: restOf(cur), fallback: false } : rotationPick(ids);
       var pc = pick ? byId(pick.id) : null;
       if (!pc) {
         rl.innerHTML = '';
@@ -1800,7 +1840,9 @@
     var now = false, rotTxt = '', badgeTxt = badge;
     if (kind === 'start' && c) {
       var pick = rotationPick(L2.start.length ? L2.start : (state.lineup.start || []));
-      now = !!(pick && pick.id === id);
+      /* 경기 중이면 실제 마운드의 투수를 '이번'으로 (경기 시작 때 미리 차감해 둔 휴식과 섞이지 않게) */
+      var cur = inGameStarterId();
+      now = cur ? (cur === id) : !!(pick && pick.id === id);
       var r = restOf(id);
       rotTxt = now ? ' · 이번 경기 선발' : (r ? ' · 휴식 ' + r + '경기' : ' · 출전 가능');
       badgeTxt = now ? '이번' : (r ? '휴식' + r : '가능');
@@ -1820,6 +1862,13 @@
   function startSecText() {
     var ids = (L2.start && L2.start.length) ? L2.start : (state.lineup.start || []);
     var pick = rotationPick(ids);
+    var cur = inGameStarterId();
+    var curC = cur ? byId(cur) : null;
+    if (cur && curC) {
+      /* 경기 중 — 마운드의 투수와, 그가 마친 뒤 올라올 다음 선발을 함께 알린다 */
+      return '선발 4명 · 이번 경기 <b>' + esc(curC.short) + '</b>' +
+        (pick && pick.id !== cur ? ' · 다음 <b>' + esc((byId(pick.id) || {}).short || '') + '</b>' : '');
+    }
     if (!pick) return '선발 4명 · 투수를 넣어 주세요';
     var c = byId(pick.id);
     var restN = ids.filter(function (id) { var x = byId(id); return x && x.kind === 'pit' && restOf(id) > 0; }).length;
@@ -2343,10 +2392,12 @@
     /* ---------- 선발 로테이션 (경기 시작 때 선발 확정 · 종료 시 3경기 휴식) ---------- */
     var pendingStarter = '';       /* 이번 경기에 실제로 등판한 우리 선발 카드 ID */
     var pendingRotLine = '';       /* 결과 판에 붙일 로테이션 줄 */
+    var pendingToken = '';         /* 이번 판의 로테이션 소모 표식 */
     function startRotation() {
       var p = MY_TEAM.staff && MY_TEAM.staff.start && MY_TEAM.staff.start[0];
       pendingStarter = p ? p.cardId : '';
       if (!pendingStarter) return;
+      pendingToken = 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
       var pick = MY_TEAM.rotPick;
       var restTxt = (state.lineup.start || []).filter(function (id) {
         var c = byId(id); return c && c.kind === 'pit' && restOf(id) > 0;
@@ -2361,11 +2412,21 @@
       setTimeout(function () {
         try { say('구치', '오늘 선발은 ' + p.n + '입니다.' + (restTxt ? ' (' + restTxt + ')' : ''), 'warn'); } catch (e) { }
       }, 3000);
+      /* 이 판의 로테이션 소모 — 경기 도중 나가도 차감이 남는다 (BUILD 2026-12-10.9) */
+      try { chargeRotation(pendingStarter, pendingToken); } catch (e) { }
     }
     function endRotation() {
       if (!pendingStarter) return;
-      var res = finishGame(pendingStarter);
-      pendingStarter = '';
+      var res;
+      if (rotationCharged(pendingToken)) {
+        /* 경기 시작 때 이미 소모했다 — 종료에서는 중복 차감하지 않고 안내 줄만 만든다 */
+        var cc = byId(pendingStarter);
+        res = { id: pendingStarter, name: cc ? cc.short : '', rest: restOf(pendingStarter), left: restOf(pendingStarter) };
+        if (!res.rest) res.rest = REST_GAMES;
+      } else {
+        res = finishGame(pendingStarter);
+      }
+      pendingStarter = ''; pendingToken = '';
       if (!res.rest) return;
       pendingRotLine = '선발 로테이션 · ' + res.name + ' 다음 ' + res.rest + '경기 휴식';
       setTimeout(function () {
