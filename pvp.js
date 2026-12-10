@@ -131,7 +131,16 @@
           for (var i = 0; i < ks.length; i++) if (ks[i] && ks[i].id) left.push(ks[i].id);
         } catch (e) { }
         if (M.active && left.indexOf(M.oppId) >= 0) oppGone();
-        if (M.pending && left.indexOf(M.pending.to) >= 0) { M.pending = null; paintSheet(); say('상대가 나가서 신청이 취소됐어요'); }
+        /* 같은 사람의 옛 게스트 메타가 계정 메타로 교체될 때도 leave 가 온다 —
+           곧바로 취소하지 말고 잠깐 뒤 presence 에 그 id 가 정말 없는지 확인한다. */
+        if (M.pending && left.indexOf(M.pending.to) >= 0) {
+          var mine = M.pending, pto = M.pending.to;
+          setTimeout(function () {
+            if (M.pending !== mine) return;
+            var still = peers().some(function (p) { return p.id === pto; });
+            if (!still) { M.pending = null; clearInterval(M.pendT); paintSheet(); say('상대가 접속을 끊어 신청이 취소됐어요'); }
+          }, 900);
+        }
       });
       ch.on('broadcast', { event: 'msg' }, function (m) { safe(onMsg, m && m.payload); });
       ch.subscribe(function (status) {
@@ -151,7 +160,7 @@
     if (!ch) return;
     refreshMe();
     try {
-      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: '2026-12-10.10' });
+      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: (typeof window.BUILD === 'string' ? window.BUILD : '2026-12-10.12') });
     } catch (e) { }
   }
   function setState(s) {
@@ -185,17 +194,30 @@
   }
 
   /* ---------------- 접속 목록 ---------------- */
+  /* 한 사람이 presence 키 하나에 여러 메타를 남길 수 있다(로그인 전 게스트 → 로그인 계정).
+     같은 키에서는 가장 최근 메타(계정을 우선)만, 같은 id 도 한 번만 목록에 올린다.
+     예전에는 게스트 메타가 계정 메타와 함께 한 줄씩 두 번 보였고, 그 게스트 줄로 신청하면
+     이미 사라진 id 로 쏘게 되어 상대가 받지 못한 채 조용히 실패했다(2026-12-10.12). */
   function peers() {
     var out = [], seen = {};
     try {
       var st = ch && ch.presenceState ? ch.presenceState() : {};
       Object.keys(st).forEach(function (k) {
-        (st[k] || []).forEach(function (m) {
-          if (!m || !m.id || m.id === ME.id || seen[m.id]) return;
-          seen[m.id] = 1;
-          out.push(m);
-        });
+        var list = st[k] || [], pick = null;
+        for (var i = 0; i < list.length; i++) {
+          var m = list[i];
+          if (!m || !m.id || m.id === ME.id) continue;
+          if (!pick) { pick = m; continue; }
+          if ((+m.at || 0) > (+pick.at || 0)) pick = m;
+          else if ((+m.at || 0) === (+pick.at || 0) && !!pick.guest && !m.guest) pick = m;
+        }
+        if (pick && !seen[pick.id]) { seen[pick.id] = 1; out.push(pick); }
       });
+      /* 로그인 직후에는 옛 게스트 키의 메타가 잠깐 남아 같은 사람이 두 번(계정·게스트) 보인다.
+         같은 별명의 계정 메타가 있으면 게스트 메타는 숨긴다. */
+      var acctNick = {};
+      out.forEach(function (m) { if (!m.guest && m.nick) acctNick[m.nick] = 1; });
+      out = out.filter(function (m) { return !(m.guest && acctNick[m.nick]); });
     } catch (e) { }
     out.sort(function (a, b) {
       if (!!a.guest !== !!b.guest) return a.guest ? 1 : -1;      /* 로그인 계정 먼저 */
@@ -240,6 +262,18 @@
     M.pending = { id: id, to: peer.id, nick: peer.nick || '상대', at: nowMs() };
     if (!send({ t: 'challenge', id: id, to: peer.id, me: meCard() })) { M.pending = null; say('연결이 아직 준비되지 않았어요'); return; }
     paintSheet();
+    /* 상대가 그 사이 로그인해 presence id 가 바뀌었으면 그 신청은 아무에게도 닿지 않는다.
+       3.5초 안에 목록에서 사라졌으면 조용히 기다리게 두지 않고 바로 알리고 목록을 새로 받는다. */
+    var mine = M.pending;
+    setTimeout(function () {
+      if (M.pending !== mine || M.active) return;
+      var still = peers().some(function (p) { return p.id === mine.to; });
+      if (!still) {
+        M.pending = null; clearInterval(M.pendT); paintSheet();
+        say(mine.nick + '님 접속 정보가 갱신됐어요. 목록을 새로 받았으니 다시 신청해 주세요');
+        openChannel();
+      }
+    }, 3500);
     var t0 = nowMs();
     clearInterval(M.pendT);
     M.pendT = setInterval(function () {
@@ -499,9 +533,10 @@
     if (m.t === 'playend') { onPlayEndMsg(m); return; }
     if (m.t === 'cmd') { onCmdMsg(m); return; }
     if (m.t === 'sync') {
-      /* 상대가 상태를 다시 청한다 — 수비(호스트)면 현재 상태, 공격 측이면 지금 반이닝 한 통 */
+      /* 상대가 상태를 다시 청한다 — 수비(호스트)면 현재 상태를 보낸다.
+         공격 측은 반이닝 패킷을 보내지 않는다: 자기 반이닝을 정본처럼 밀어 넣어
+         양쪽이 서로를 되돌리는 데드락의 원인이었다 (8차 보고 N8-2). */
       if (G.off === 'B' && !P.active) sendState();
-      else if (!P.active) sendR(halfOut(G.off === 'B' ? 1 : 0), 0);
       return;
     }
     if (m.t === 'end') { onEndMsg(m); return; }
@@ -845,18 +880,29 @@
      · 공격 측은 언제나 호스트(수비 측)의 상태를 따른다.
      · 수비 측(호스트)도 '반이닝이 다른' 상태만은 받아들인다 — 내가 교대를 놓쳐도
        상대가 새 반이닝을 알려 오면 그쪽이 정본이다 (BUILD 2026-12-10.9). */
+  /* 반이닝 순번 — 앞으로만 갈 수 있다. 1회초=0, 1회말=1, 2회초=2 …
+     늦게 도착한 과거 반이닝 패킷이 지금 반이닝을 덮으면 양쪽이 서로를 되돌리는
+     무한 진동(데드락)이 생겼다 (8차 보고 N8-2). */
+  function halfIdxOf(inn, top) { return (inn | 0) * 2 + (top ? 0 : 1); }
+  function halfIdxCur() { return halfIdxOf(G.inning, G.top); }
   function onState(m) {
     var s = m.st;
     if (!s) return;
-    var halfDiff = ((s.inn | 0) !== G.inning) || ((!!s.top) !== G.top);
-    if (G.off !== 'A' && !halfDiff) return;
+    var hNew = halfIdxOf(s.inn, s.top), hCur = halfIdxCur();
+    if (hNew < hCur) return;                        /* 과거 반이닝은 절대 되돌리지 않는다 */
+    if (G.off !== 'A' && hNew === hCur) return;     /* 수비 측은 같은 반이닝 상태를 받지 않는다 */
     adoptState(s);
   }
   function onHalf(m) {
     var s = m.st;
     if (!s) return;
-    var halfDiff = ((s.inn | 0) !== G.inning) || ((!!s.top) !== G.top);
-    if (!halfDiff) { M.halfFrom = ''; return; }        /* 이미 같은 반이닝 — 할 일 없음 */
+    var hNew = halfIdxOf(s.inn, s.top), hCur = halfIdxCur();
+    if (hNew <= hCur) {
+      /* 이미 같은/더 앞선 반이닝이면 늦은 교대 패킷이다 — 무시한다.
+         (자체 교대 예약은 새 반이닝을 실제로 받았을 때만 adoptState 에서 취소) */
+      M.halfFrom = '';
+      return;
+    }
     adoptState(s);
   }
 
@@ -890,7 +936,7 @@
       G.off = (G.top === G.userTop) ? 'A' : 'B';
       G.halfBase = G.sc[G.off];
       G.halfClosed = false;
-      M.halfT = 0;
+      if (M.halfT) { clearTimeout(M.halfT); M.halfT = 0; }   /* 늦은 자체 교대 예약 취소 (N8-2) */
       M.lastPi = 0;                     /* 새 반이닝은 플레이 번호를 새로 센다 */
       M.lastVerdict = '';
       endMirrorPlay();
@@ -947,7 +993,7 @@
      호스트의 상태가 오면 그쪽이 정본이므로 adoptState 가 다시 맞춘다. */
   function selfHalfChange() {
     if (!M.active || G.over) return;
-    M.halfT = 0;
+    if (M.halfT) { clearTimeout(M.halfT); M.halfT = 0; }
     if (G.top) G.top = false;
     else { G.inning++; G.top = true; }
     G.outs = 0; G.balls = 0; G.strikes = 0; G.runners = [];
@@ -1142,7 +1188,7 @@
       safe(applyStealQueue);
       return;
     }
-    try { runCommand(m.c); } catch (e) { }
+    try { runCommand(m.c, true); } catch (e) { }
   }
   /* 대기 중인 도루 지시를 지금 투구에 붙인다. 주자를 실제로 찾아 G.stealPlans 에 넣고
      beginSteal 을 바로 돌린다 — 수비 화면에는 '예약' 표시가 남지 않는다. */
@@ -1282,7 +1328,21 @@
       paintChip();
     }, 900);
     if (sb === null) connect();
-    document.addEventListener('byb:auth', function () { refreshMe(); if (ch) track(); });
+    document.addEventListener('byb:auth', function () {
+      /* 경기 중에는 내 id·별명을 바꾸지 않는다 — 상대가 이미 그 id 로 통신 중이다 */
+      if (M.active) return;
+      /* 로그인/로그아웃으로 내 id 가 바뀌면 presence 키도 새 id 로 다시 잡는다.
+         이미 보낸 신청은 옛 id 로 답이 오므로 취소하고 다시 보내게 안내한다. */
+      var before = ME.id;
+      refreshMe();
+      if (before !== ME.id && M.pending) {
+        M.pending = null; clearInterval(M.pendT);
+        say('로그인 정보가 갱신되어 신청을 다시 보내 주세요');
+      }
+      if (!ch) return;
+      if (before !== ME.id) { openChannel(); setTimeout(paintSheet, 400); }
+      else track();
+    });
     setTimeout(function () { if (chState !== 'on') connect(); }, 1200);
   }
 

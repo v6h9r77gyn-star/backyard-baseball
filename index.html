@@ -7423,7 +7423,8 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.11';
+const BUILD = '2026-12-10.12';
+try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -9331,6 +9332,14 @@ function rotateOpponent() {
 function newGame() {
   applyPark(G.park);
   rebuildLayers();
+  /* 배팅 프랙티스 등 다른 모드가 남긴 결과 판 텍스트를 초기화 (8차 보고 N8-3) */
+  try {
+    const t0 = $('#overTtl'), f0 = $('#overFin'), b0 = $('#overBox'), l0 = $('#overLines');
+    if (t0) { t0.textContent = '승리!'; t0.style.color = '#ffe066'; }
+    if (f0) f0.textContent = '뒷마당 0 : 0 옆집';
+    if (b0) b0.innerHTML = '';
+    if (l0) l0.innerHTML = '';
+  } catch (e) { }
   G.inning = 1; G.top = true; G.outs = 0; G.balls = 0; G.strikes = 0;
   G.sc = { A: 0, B: 0 }; G.idx = { A: 0, B: 0 }; G.juice = 3; G.shift = 1; G.dashPos = null;
   G.stats = {}; G.pstat = {}; G.pitOrder = { A: [], B: [] };
@@ -13807,8 +13816,10 @@ function maybeSqueezeStart() {
   beep('cheer');
 }
 
-function runCommand(cmd) {
-  if (!P.active || G.off !== 'A') return;
+function runCommand(cmd, pvpHost) {
+  /* pvpHost: 실시간 대전에서 공격 측이 보낸 주루 지시를 수비(호스트) 쪽이 직접 적용하는 경로.
+     수비 측은 G.off 가 'B' 라 기존 가드에 막혀 주자 지시가 통째로 무시됐다 (8차 보고 N8-1). */
+  if (!P.active || (G.off !== 'A' && !pvpHost)) return;
   /* 실시간 대전: 내 주루 지시는 수비(호스트) 측 시뮬레이션으로 전달한다 */
   if (window.BYB_PVP && BYB_PVP.inMatch() && BYB_PVP.forwardRun && BYB_PVP.forwardRun(cmd)) return;
   /* 홈런은 주루 조작을 받지 않는다 — 멈춤·귀루를 누르면 트롯하던 주자가 서 버려
@@ -13844,7 +13855,7 @@ function runCommand(cmd) {
         }
       }
     }
-    banner(one ? who + ' 진루!' : '모두 진루!', one ? baseName(Math.min(4, one.target)) + '까지' : '한 베이스 더');
+    if (!pvpHost) banner(one ? who + ' 진루!' : '모두 진루!', one ? baseName(Math.min(4, one.target)) + '까지' : '한 베이스 더');
     /* 공을 쥔 수비가 플레이를 끝내려는 참이어도, 주자가 더 달리면 판을 이어 간다 */
     if (!P.throw && P.endAt) { P.endAt = 0; P.holdEnd = false; }
     P.defReactAt = Math.max(P.defReactAt || 0, P.t + 0.22);
@@ -13855,7 +13866,7 @@ function runCommand(cmd) {
       if (r.u < 0.45) { r.dir = -1; r.maxU = undefined; r.target = r.from; }
       else { r.dir = 1; r.maxU = undefined; r.target = Math.min(4, r.from + 1); }
     }
-    banner(one ? who + ' 멈춤' : '멈춤', '가장 가까운 베이스로');
+    if (!pvpHost) banner(one ? who + ' 멈춤' : '멈춤', '가장 가까운 베이스로');
   } else if (cmd === 'back') {
     let moved = 0;
     for (const r of list) {
@@ -13871,7 +13882,7 @@ function runCommand(cmd) {
       r.legDur = Math.max(0.5, legTime(r.p, r.from, Math.min(4, r.from + 1)) * 0.8);
       moved++;
     }
-    banner(one ? (moved ? who + ' 귀루' : who + '는 귀루 불가') : '귀루', moved || !one ? '베이스로 복귀' : '타자 주자는 1루로만');
+    if (!pvpHost) banner(one ? (moved ? who + ' 귀루' : who + '는 귀루 불가') : '귀루', moved || !one ? '베이스로 복귀' : '타자 주자는 1루로만');
     if (P.afterCatch && !P.throw) { P.afterCatch = false; P.allowThrowAt = P.t + 0.2; }
   }
   diag('cmd', { c: cmd, r: one ? one.p.n : 'all' });
@@ -17563,6 +17574,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10k"></script>
+<script src="pvp.js?v=2026-12-10l"></script>
 </body>
 </html>
