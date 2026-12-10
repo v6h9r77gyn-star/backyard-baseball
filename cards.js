@@ -424,6 +424,12 @@
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
   var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, diamond: 0, platinum: 0, legend: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0, choice_diamond: 0, choice_platinum: 0, choice_legend: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
     points: 0, retrain: 0, rtPaid: null, train: {},
+    /* 스타(⭐) — 포인트와 별도인 상점 재화. 상점에서 브론즈·실버·골드 랜덤팩을 산다 */
+    stars: 0,
+    /* 특수 지그재그 공 — 상점에서 사서 투구할 때 1개씩 쓰는 특수구 */
+    zigzagBalls: 0,
+    /* 3시간 접속 보상 — 마지막으로 받은 시각(ms). 3시간이 지나야 다음 1회분 */
+    lastLoginRewardAt: 0,
     /* 카드 강화 — enh[카드ID] = { lv: 0~5, add: { 파워/정확/주루 | 구속/구위/변화 } } */
     enh: {},
     /* 선발 로테이션 — rest[카드ID] = 남은 휴식 경기 수(0~3) */
@@ -488,6 +494,25 @@
   }
   /* 난이도별 승리 보상 — 쉬움 브론즈 / 보통·어려움 브론즈·실버 / 매우 어려움 브론즈·실버·골드 */
   function difficultyPack(diff) { return diff >= 3 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
+
+  /* ---------- 상점 (🛒) ----------
+     재분배권 = 재훈련권 1장 · 특수 지그재그 공 1개 · 브론즈·실버·골드 랜덤팩 1개
+     값은 포인트(P)와 스타(⭐) 두 재화로 나뉜다. */
+  var SHOP = {
+    retrain: {
+      key: 'retrain', nm: '재분배권', em: '🎟', cur: 'points', price: 500, amount: 1,
+      desc: '훈련 배분을 새로 굴립니다 · 재훈련권 1장', tag: '500 포인트'
+    },
+    zigzag: {
+      key: 'zigzag', nm: '특수 지그재그 공', em: '⚡', cur: 'points', price: 200, amount: 1,
+      desc: '좌우로 크게 휘는 특수구 1개 · 투구 1회마다 1개 사용', tag: '200 포인트'
+    },
+    goldpack: {
+      key: 'goldpack', nm: '브론즈·실버·골드 랜덤팩', em: '🎁', cur: 'stars', price: 1000, amount: 1,
+      desc: '브론즈 40 · 실버 36.5 · 골드 15 · 다이아 6 · 플래티넘 2 · 레전드 0.5%', tag: '1,000 스타'
+    }
+  };
+  var SHOP_ORDER = ['retrain', 'zigzag', 'goldpack'];
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {
@@ -649,6 +674,9 @@
     state.lineup = autoLineup();
     state.enh = {};               // 강화 단계는 보유 카드에만 붙는다
     state.rest = {};              // 선발 로테이션 휴식 경기 수
+    state.stars = 0;              // 스타 재화
+    state.zigzagBalls = 0;        // 특수 지그재그 공
+    state.lastLoginRewardAt = 0;  // 3시간 접속 보상 시각
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
   }
@@ -667,6 +695,10 @@
     state.points = Math.max(0, Math.round(+raw.points || 0));
     state.retrain = Math.max(0, Math.round(+raw.retrain || 0));
     state.rtPaid = (raw.rtPaid === undefined || raw.rtPaid === null) ? null : Math.max(0, Math.round(+raw.rtPaid || 0));
+    /* 스타 · 특수 지그재그 공 · 접속 보상 시각 */
+    state.stars = Math.max(0, Math.round(+raw.stars || 0));
+    state.zigzagBalls = Math.max(0, Math.round(+raw.zigzagBalls || 0));
+    state.lastLoginRewardAt = Math.max(0, Math.round(+raw.lastLoginRewardAt || 0));
     state.train = sanitizeTrain(raw.train);
     state.enh = sanitizeEnh(raw.enh);
     state.rest = sanitizeRest(raw.rest);
@@ -1138,6 +1170,98 @@
     saveLocal(); emit(); updateCounters();
     return v;
   }
+
+  /* ---------- 스타(⭐) · 특수 지그재그 공 ---------- */
+  function starsOf() { return Math.max(0, Math.round(+state.stars || 0)); }
+  function addStars(n) {
+    var v = Math.round(+n || 0);
+    if (!v) return 0;
+    state.stars = Math.max(0, starsOf() + v);
+    saveLocal(); emit(); updateCounters();
+    return v;
+  }
+  function zigzagOf() { return Math.max(0, Math.round(+state.zigzagBalls || 0)); }
+  function addZigzag(n) {
+    var v = Math.round(+n || 0);
+    if (!v) return 0;
+    state.zigzagBalls = Math.max(0, zigzagOf() + v);
+    saveLocal(); emit(); updateCounters();
+    return v;
+  }
+  /* 지그재그 공 1개 소모 — 보유가 모자라면 던지지 않는다 */
+  function useZigzag(n) {
+    var v = Math.max(1, Math.round(+n || 1));
+    if (zigzagOf() < v) return false;
+    state.zigzagBalls = zigzagOf() - v;
+    saveLocal(); emit(); updateCounters();
+    return true;
+  }
+  /* 상점 구매 — 재화가 모자라면 아무것도 바꾸지 않고 이유를 돌려준다 */
+  function buyShop(key) {
+    var it = SHOP[key];
+    if (!it) return { ok: false, why: '없는 상품이에요' };
+    if (!state.signedIn) return { ok: false, why: '로그인한 계정에서만 살 수 있어요' };
+    var have = it.cur === 'stars' ? starsOf() : pointsOf();
+    if (have < it.price) {
+      return {
+        ok: false, short: it.price - have, price: it.price, have: have, cur: it.cur,
+        why: (it.cur === 'stars' ? '스타' : '포인트') + '가 ' + (it.price - have).toLocaleString('ko-KR') +
+          (it.cur === 'stars' ? '⭐' : 'P') + ' 부족해요 · ' + (it.cur === 'stars' ? it.price.toLocaleString('ko-KR') + '⭐' : it.price.toLocaleString('ko-KR') + 'P') + ' 필요'
+      };
+    }
+    if (it.cur === 'stars') state.stars = starsOf() - it.price;
+    else state.points = pointsOf() - it.price;
+    if (key === 'retrain') state.retrain = retrainOf() + it.amount;
+    else if (key === 'zigzag') state.zigzagBalls = zigzagOf() + it.amount;
+    else if (key === 'goldpack') { addPack('gold', it.amount); }
+    saveLocal(); emit(); updateCounters();
+    return {
+      ok: true, item: it, points: pointsOf(), stars: starsOf(),
+      retrain: retrainOf(), zigzag: zigzagOf(),
+      text: it.nm + ' ' + it.amount + '개 구매 · ' + (it.cur === 'stars' ? '-' + it.price.toLocaleString('ko-KR') + '⭐' : '-' + it.price.toLocaleString('ko-KR') + 'P')
+    };
+  }
+  /* 상점 진열 상태 (화면 그리기용) */
+  function shopState() {
+    return {
+      signedIn: !!state.signedIn, points: pointsOf(), stars: starsOf(),
+      retrain: retrainOf(), zigzag: zigzagOf(),
+      items: SHOP_ORDER.map(function (k) {
+        var it = SHOP[k];
+        var have = it.cur === 'stars' ? starsOf() : pointsOf();
+        var own = k === 'retrain' ? retrainOf() : k === 'zigzag' ? zigzagOf() : (state.packsBy.gold | 0);
+        return {
+          key: k, nm: it.nm, em: it.em, desc: it.desc, tag: it.tag,
+          cur: it.cur, price: it.price, own: own,
+          can: !!state.signedIn && have >= it.price
+        };
+      })
+    };
+  }
+
+  /* ---------- 3시간 접속 보상 (100⭐ + 300P) ----------
+     마지막 수령 시각에서 3시간이 지났을 때만 1회분. 오래 비워도 쌓이지 않는다. */
+  var LOGIN_REWARD_MS = 3 * 60 * 60 * 1000;
+  var LOGIN_REWARD_STARS = 100;
+  var LOGIN_REWARD_POINTS = 300;
+  function loginRewardLeft() {
+    var last = Math.max(0, Math.round(+state.lastLoginRewardAt || 0));
+    if (!last) return 0;
+    return Math.max(0, last + LOGIN_REWARD_MS - Date.now());
+  }
+  function claimLoginReward() {
+    if (!state.signedIn) return { ok: false, why: 'guest' };
+    var left = loginRewardLeft();
+    if (left > 0) return { ok: false, why: 'wait', left: left };
+    state.lastLoginRewardAt = Date.now();
+    state.stars = starsOf() + LOGIN_REWARD_STARS;
+    state.points = pointsOf() + LOGIN_REWARD_POINTS;
+    saveLocal(); emit(); updateCounters();
+    return {
+      ok: true, stars: LOGIN_REWARD_STARS, points: LOGIN_REWARD_POINTS,
+      totalStars: starsOf(), totalPoints: pointsOf(), at: state.lastLoginRewardAt
+    };
+  }
   /* 경기 종료 — 로그인 회원만 포인트·재훈련권이 쌓인다.
      · 포인트 = 승리 400P + 점수 차×200P(마스터 ×10P) + 삼진 1개×20P + 홈런 1개×30P
      · 삼진·홈런 보너스는 승패·무승부와 관계없이 경기 완료 시 지급한다
@@ -1571,6 +1695,7 @@
     state.lineup = autoLineup();
     state.signedIn = false; state.admin = false;
     state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {}; state.rest = {};
+    state.stars = 0; state.zigzagBalls = 0; state.lastLoginRewardAt = 0;
     state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
     saveLocal(); refreshTeam(); updateCounters();
@@ -1582,7 +1707,14 @@
     var baseOwn = baseOwnedCount(), poolOwn = ownedPoolCount();
     var c = el('collCnt'); if (c) c.textContent = poolOwn;
     var pt = el('ptChip');
-    if (pt) pt.innerHTML = '<b>' + pointsOf().toLocaleString('ko-KR') + '</b>P' + (retrainOf() ? ' <i>🎟' + retrainOf() + '</i>' : '');
+    if (pt) pt.innerHTML = '<b>' + pointsOf().toLocaleString('ko-KR') + '</b>P · <b class="str">' + starsOf().toLocaleString('ko-KR') + '</b>⭐' + (retrainOf() ? ' <i>🎟' + retrainOf() + '</i>' : '');
+    var wl = el('walletLine');
+    if (wl) wl.innerHTML = '<span>💰 <b>' + pointsOf().toLocaleString('ko-KR') + '</b> P</span>' +
+      '<span>⭐ <b>' + starsOf().toLocaleString('ko-KR') + '</b> 스타</span>' +
+      (retrainOf() ? '<span>🎟 <b>' + retrainOf() + '</b> 재분배권</span>' : '') +
+      (zigzagOf() ? '<span>⚡ <b>' + zigzagOf() + '</b> 지그재그 공</span>' : '');
+    var sw = el('shopWallet');
+    if (sw) sw.textContent = pointsOf().toLocaleString('ko-KR') + 'P · ' + starsOf().toLocaleString('ko-KR') + '⭐';
     var p = el('packCnt'); if (p) p.textContent = state.packs;
     var pb = el('packCnt');
     if (pb && pb.parentNode) pb.parentNode.classList.toggle('hot', state.packs > 0);
@@ -2824,10 +2956,11 @@
         ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy,
         lastCheckin: state.lastCheckin || '',
         points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
+        stars: starsOf(), zigzagBalls: zigzagOf(), lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)),
         enh: state.enh || {},
         rest: state.rest || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
-        v: 7
+        v: 8
       }
     };
   }
@@ -2847,6 +2980,13 @@
         state.train[k] = tv[k]; changed = true;
       }
     });
+    /* 별도 재화·접속 보상 시각도 stats 쪽에서 되살린다 */
+    var svStars = Math.max(0, Math.round(+sv.stars || 0));
+    if (svStars > starsOf()) { state.stars = svStars; changed = true; }
+    var svZig = Math.max(0, Math.round(+sv.zigzagBalls || 0));
+    if (svZig > zigzagOf()) { state.zigzagBalls = svZig; changed = true; }
+    var svLr = Math.max(0, Math.round(+sv.lastLoginRewardAt || 0));
+    if (svLr > Math.max(0, Math.round(+state.lastLoginRewardAt || 0))) { state.lastLoginRewardAt = svLr; changed = true; }
     if (sv.rtPaid !== undefined && sv.rtPaid !== null) {
       var paid = Math.max(0, Math.round(+sv.rtPaid || 0));
       if (state.rtPaid === null || state.rtPaid === undefined || paid > state.rtPaid) { state.rtPaid = paid; changed = true; }
@@ -2901,6 +3041,12 @@
     /* 포인트·재훈련권·훈련 배분은 서버와 큰 쪽을 남긴다 */
     state.points = Math.max(pointsOf(), Math.max(0, Math.round(+c.points || 0)));
     state.retrain = Math.max(retrainOf(), Math.max(0, Math.round(+c.retrain || 0)));
+    /* 스타·지그재그 공 — 기기와 서버 중 많은 쪽 (다른 기기에서 산 것도 남긴다) */
+    state.stars = Math.max(starsOf(), Math.max(0, Math.round(+c.stars || 0)));
+    state.zigzagBalls = Math.max(zigzagOf(), Math.max(0, Math.round(+c.zigzagBalls || 0)));
+    /* 접속 보상 시각 — 더 최근에 받은 쪽이 정본 (두 기기에서 두 번 받지 않게) */
+    var lrAt = Math.max(0, Math.round(+c.lastLoginRewardAt || 0));
+    if (lrAt > Math.max(0, Math.round(+state.lastLoginRewardAt || 0))) state.lastLoginRewardAt = lrAt;
     var paid = (c.rtPaid === undefined || c.rtPaid === null) ? null : Math.max(0, Math.round(+c.rtPaid || 0));
     if (paid !== null) state.rtPaid = Math.max(state.rtPaid === null || state.rtPaid === undefined ? 0 : state.rtPaid, paid);
     mergeMasterPts(c.masterPtsDay, c.masterPtsToday);
@@ -3028,9 +3174,21 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), zigzagBalls: zigzagOf(), lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)) }; },
     points: pointsOf,
     retrain: retrainOf,
+    stars: starsOf,
+    addStars: addStars,
+    zigzag: zigzagOf,
+    addZigzag: addZigzag,
+    useZigzag: useZigzag,
+    shop: shopState,
+    shopOrder: SHOP_ORDER,
+    buyShop: buyShop,
+    loginRewardLeft: loginRewardLeft,
+    loginRewardAt: function () { return Math.max(0, Math.round(+state.lastLoginRewardAt || 0)); },
+    setLoginRewardAt: function (ms) { state.lastLoginRewardAt = Math.max(0, Math.round(+ms || 0)); saveLocal(); updateCounters(); return state.lastLoginRewardAt; },
+    claimLoginReward: claimLoginReward,
     addPoints: addPoints,
     addRetrain: addRetrain,
     awardMatch: awardMatch,
