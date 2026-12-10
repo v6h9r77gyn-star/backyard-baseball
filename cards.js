@@ -1360,6 +1360,14 @@
     return Math.round((1.9 + (n - 40) * 0.0525) * 100) / 100;
   }
 
+  /* 카드별 구종 세트 고정 — 엔진 arsenalFor() 는 이름 해시로 4~6종을 뽑는다.
+     실제 주무기와 어긋나는 카드는 여기서 못박아 둔다 (엔진보다 카드 데이터가 먼저다).
+     신고 38 (2026-12-11, 임예잡기): 골드 체프먼에게 스플리터가 섞여 나왔다.
+     주무기가 포심·슬라이더인 마무리라 스플리터를 빼고 슬라이더를 확정한다. */
+  var PITCH_SET = {
+    P191: ['FF', 'CT', 'SL', 'CH']      /* Aroldis Chapman (골드) — 포심 · 커터 · 슬라이더 · 체인지업 */
+  };
+
   function playerOf(card0, pos) {
     var card = effCard(card0);          /* 훈련 보너스가 실제 경기 능력치에 들어간다 */
     var v = visualFor(card);
@@ -1376,6 +1384,8 @@
       p.vel = rat(card.velo); p.ctl = rat(card.stuff); p.brk = rat(card.brk);
       p.arm = FORM_ARM[card.form] || 'three';
       p.trait = FORM_FULL[card.form] + ' · ' + HAND_NAME[card.hand];
+      /* 구종 세트 고정 카드 — arsenalFor() 가 이 배열을 그대로 쓴다 (p._arsenal 우선) */
+      if (PITCH_SET[card.id]) p._arsenal = PITCH_SET[card.id].slice();
     } else {
       p.bat = rat(card.acc); p.pow = rat(card.pow); p.spd = rat(card.spd); p.fld = rat(card.fld);
       p.trait = card.pos + ' · ' + BAT_NAME[card.bat];
