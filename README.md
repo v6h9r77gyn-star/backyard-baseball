@@ -377,7 +377,17 @@ Pages 는 `gh-pages` 브랜치를 배포 소스로 쓰도록 설정되어 있습
 
 ```bash
 git add -A && git commit -m "..."
-git push origin HEAD:main HEAD:gh-pages
+git push origin HEAD:main
+```
+
+`gh-pages` 는 첫 배포 때 만들어진 **별도 이력**(루트 커밋 `558d3d0`)이라 `HEAD:gh-pages` 로 바로 밀면 non-fast-forward 로 거절됩니다.
+그래서 배포는 `main` 의 트리로 `gh-pages` 위에 배포 커밋을 하나 얹어 올립니다(이력이 갈라져 있어도 트리는 같게 유지):
+
+```bash
+tree=$(git rev-parse main^{tree})
+new=$(git commit-tree $tree -p $(git rev-parse origin/gh-pages) -m "배포: ...")
+git push origin $new:gh-pages
+git branch -f gh-pages $new
 ```
 
 제출 후 20~60초 안에 https://v6h9r77gyn-star.github.io/backyard-baseball/ 에 반영됩니다.
