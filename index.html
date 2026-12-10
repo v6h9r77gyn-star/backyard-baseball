@@ -870,9 +870,20 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   position:absolute;inset:0;z-index:19;display:none;flex-direction:column;
   align-items:center;justify-content:flex-start;padding:12px 12px 14px;overflow-y:auto;
   -webkit-overflow-scrolling:touch;
-  background:linear-gradient(180deg,rgba(10,28,12,.90),rgba(6,18,8,.965));
+  /* 뒤 판이 비쳐 보이지 않게 불투명하게 — 반투명이던 때는 오른쪽 투구 구종 버튼이
+     결과 판 너머로 비쳐 보였다 (.15) */
+  background:linear-gradient(180deg,#0a1c0c,#06120a);
 }
 .over.show{display:flex}
+/* 결과 판·중단 판이 떠 있는 동안 뒤쪽 HUD(투수 카드·구종 버튼·미니 다이아몬드)를 숨긴다 */
+#stage.over-mode .hud-top,
+#stage.over-mode .pupbar,
+#stage.over-mode .auxbtn,
+#stage.over-mode #stealPad,
+#stage.over-mode #runPad,
+#stage.over-mode #throwPad,
+#stage.over-mode .mini-wrap{visibility:hidden}
+#stage:has(#over.show) .hud-top{visibility:hidden}
 .over .ttl{font-family:var(--disp);font-size:38px;color:var(--yellow);-webkit-text-stroke:6px #2a1c00;paint-order:stroke fill;line-height:1}
 .over .fin{font-family:var(--ui);font-size:13px;color:#eaf5da;margin-top:10px;letter-spacing:.04em}
 .over .lines{margin-top:12px;display:flex;flex-direction:column;gap:3px;font-family:var(--ui);font-size:10px;color:#c9e0b3}
@@ -6888,7 +6899,7 @@ function pracHud() {
 function pracSay(txt) { const el = $('#pracLast'); if (el) el.textContent = txt; }
 function startPractice() {
   closeBullpen(); closeLineup();
-  $('#over').classList.remove('show');
+  $('#over').classList.remove('show'); setOverMode(false);
   document.getElementById('stage').classList.remove('title-mode');
   $('#title').classList.add('gone');
   G.started = true; G.prac = true; G.over = false; G.ending = false;
@@ -6985,7 +6996,7 @@ function endPractice() {
 function exitPractice() {
   PRAC.on = false; PRAC.finished = false;
   clearTimeout(PRAC.timer);
-  $('#over').classList.remove('show');
+  $('#over').classList.remove('show'); setOverMode(false);
   const el = $('#prac'); if (el) el.classList.remove('show');
   G.prac = false; G.started = false; G.phase = 'title'; G.over = false;
   G.pitch = null; P.active = false;
@@ -7086,20 +7097,26 @@ function renderBat(now, dim) {
       const rr2 = (7 + k * 36) * clamp(26 / bp.d, 0.55, 1.6);
       g.beginPath(); g.ellipse(gp.sx, gp.sy, rr2 * 1.2, rr2 * 0.38, 0, 0, TAU); g.fill();
     }
-    // motion trail: shows the break of each pitch (heat / slow rainbow / hooks / specials)
+    /* motion trail: shows the break of each pitch (heat / slow rainbow / hooks / specials)
+       릴리스 이전(u<0) 지점을 clamp(0) 로 그리면 네 개의 흰 원이 투수 손에 겹쳐 큰 헤일로가 생겼다.
+       이미 지나온 구간만, 릴리스 뒤에 서서히 진해지게 그린다 (.15). */
     if (pt.u !== undefined) {
+      const ufade = clamp((pt.u - 0.02) / 0.22, 0, 1);
       for (let i = 4; i >= 1; i--) {
-        const uu = clamp(pt.u - i * 0.05, 0, 1);
+        const uu = pt.u - i * 0.05;
+        if (uu <= 0.03) continue;
         const q2 = pitchPos(pt, uu);
         const tp = pb(q2.x, q2.z, q2.h);
         if (tp.d < 1) continue;
-        const rr3 = clamp(0.62 * BC.f / tp.d, 15, 40);
-        g.fillStyle = 'rgba(255,255,255,' + (0.07 * (5 - i)) + ')';
+        const rr3 = clamp(0.62 * BC.f / tp.d, 8, 30);
+        g.fillStyle = 'rgba(255,255,255,' + (0.07 * (5 - i) * ufade).toFixed(3) + ')';
         g.beginPath(); g.arc(tp.sx, tp.sy, rr3 * (0.5 + (5 - i) * 0.12), 0, TAU); g.fill();
       }
     }
     if (bp.d > 1) {
-      const r = clamp(0.62 * BC.f / bp.d, 15, 42);
+      /* 원작처럼 멀리서는 작게 보이고 홈 앞에서만 커진다 — 최소 반지름이 너무 커서
+         릴리스 순간 공이 마운드 바닥에 놓인 공처럼 보였다 (.15) */
+      const r = clamp(0.62 * BC.f / bp.d, 9, 42);
       const sp = pt.special;
       if (sp === 'FIRE') {
         for (let i = 0; i < 4; i++) {
@@ -7434,7 +7451,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.14';
+const BUILD = '2026-12-10.15';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -7952,11 +7969,17 @@ function pstatOf(p) {
   return G.pstat[p.n];
 }
 /* 아웃 하나 — 마운드에 있는 투수의 이닝(IP)도 같이 센다 */
+/* 실시간 대전에서 '공격 측' 화면인가 — 이 화면은 투수 기록의 정본이 아니다.
+   투수 개인 기록은 그 투수가 실제로 던지는 쪽(수비)이 정본이고, 공격 측은 받아서 쓴다 (.15).
+   양쪽이 각자 세면 결과 판의 '최우수 투수'가 화면마다 달라졌다. */
+function pvpAttackSide() {
+  try { return !!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch()) && G.off === 'A'; } catch (e) { return false; }
+}
 function addOut() {
   if (G.outs >= 3) return;      // 이미 3아웃 — 이닝이 끝났다 (병살·태그가 겹쳐 '4아웃'이 뜨는 것을 막는다 · 지시 O-2)
   G.outs++;
   diag('out', { outs: G.outs });
-  if (G.pitcher && !G.over) pstatOf(G.pitcher).outs = (pstatOf(G.pitcher).outs || 0) + 1;
+  if (G.pitcher && !G.over && !pvpAttackSide()) pstatOf(G.pitcher).outs = (pstatOf(G.pitcher).outs || 0) + 1;
 }
 
 /* ---------------- 선공 / 후공 ---------------- */
@@ -9378,7 +9401,7 @@ function newGame() {
   G.gameStartAt = Date.now();      // 플레이 시간대 기록용(경기 시작 시각)
   document.getElementById('stage').classList.remove('title-mode');
   $('#title').classList.add('gone');
-  $('#over').classList.remove('show');
+  $('#over').classList.remove('show'); setOverMode(false);
   const ovt0 = $('#ovTabs');
   if (ovt0) ovt0.classList.add('hide');
   const pb2 = $('#playBtn');
@@ -10459,6 +10482,7 @@ function resolveContact(q, tau, who, bat) {
 }
 
 function swingMiss(who, tau) {
+  if (G.outs >= 3 || G.over || G.ending) return;   /* 반이닝이 끝난 뒤 늦게 온 스윙 패킷은 세지 않는다 (.15) */
   const bat = batterOf(who);
   /* 헛스윙이면 스퀴즈 출발은 취소된다 */
   if (who === 'A' && G.squeezeGo) G.squeezeGo = null;
@@ -10524,6 +10548,8 @@ function doStrikeout(who, bat, look) {
   addOut();
   G.ks[other(who)] = (G.ks[other(who)] || 0) + 1;
   pstatOf(G.pitcher).k++;                       // 지금 마운드에 있는 투수(수비팀)가 삼진을 잡는다
+  /* 삼진 당한 타자의 타수·삼진은 이 화면(수비)이 세고 있으니 공격 측 타자 기록에도 알린다 (.15) */
+  try { if (window.BYB_PVP && BYB_PVP.batterStat) BYB_PVP.batterStat(bat && bat.n, 'K'); } catch (e) { }
   // 삼진 하나당 특수구 하나 (원작 《Backyard Baseball '97》) — 삼진을 잡은 투수 팀 몫
   const got = grantSpecial(other(who), true);
   banner('삼진!', (got ? (got === 'JUICE' ? '주스 회복 · ' : SPECIALS[got].nm + ' 획득 · ') : '') +
@@ -10552,6 +10578,7 @@ function walkBatter() {
   pstatOf(G.pitcher).bb++;
   const bst = statOf(bat);
   bst.bb = (bst.bb || 0) + 1;          // 타자 개인 기록의 볼넷
+  try { if (window.BYB_PVP && BYB_PVP.batterStat) BYB_PVP.batterStat(bat && bat.n, 'BB'); } catch (e) { }
   G.stealPlans = [];
   // forced advance only
   const occ = { 1: null, 2: null, 3: null };
@@ -10753,6 +10780,12 @@ function walkOffNow() {
   return true;
 }
 
+/* 팀 홈런 — 이닝별 기록과 같이 양쪽 화면이 같은 값이 되도록 선수 기록 합으로 센다 (.15) */
+function teamHR(k) {
+  let n = 0;
+  try { for (const p of teamOf(k).players) n += (statOf(p).hr | 0); } catch (e) { }
+  return n;
+}
 function pickMVP() {
   let best = null, bs = -1;
   for (const t of ['A', 'B']) {
@@ -10988,9 +11021,14 @@ function drawCelebration(g) {
   g.restore();
 }
 
+/* 결과 판이 떠 있는 동안 뒤 HUD 를 숨기는 표시 (BUILD .15) */
+function setOverMode(on) {
+  try { document.getElementById('stage').classList.toggle('over-mode', !!on); } catch (e) { }
+}
 function showOverPanel(win, tie) {
   const sy = $('#say');
   if (sy) sy.classList.remove('show');      // 결과 판 뒤로 해설 자막이 비치지 않게
+  setOverMode(true);
   const bn = $('#banner');
   if (bn) bn.className = 'banner';
   $('#overTtl').textContent = win ? '승리!' : (tie ? '무승부' : '패배');
@@ -11003,7 +11041,7 @@ function showOverPanel(win, tie) {
   const lines = $('#overLines');
   if (lines) lines.innerHTML =
     '<span>' + PARK().name + ' · ' + PARK().tip + '</span>' +
-    '<span>팀 안타 ' + G.hs.A + ' · 홈런 ' + G.hr + ' · 실책 ' + G.err.A + ' (상대 ' + G.err.B + ')</span>' +
+    '<span>팀 안타 ' + G.hs.A + ' · 홈런 ' + teamHR('A') + ' · 실책 ' + G.err.A + ' (상대 ' + G.err.B + ')</span>' +
     (G.opStart && G.opStart.starter ? '<span>상대 선발 ' + G.opStart.starter + ' · ' + G.opStart.plan.nm + ' · ' + G.opStart.plan.tag + '</span>' : '') +
     ptsBreakdownLine();
   $('#over').classList.add('show');
@@ -12434,7 +12472,9 @@ function updatePlay(dt) {  if (!P.active) return;
            (전에는 type 이 'flyout' 으로 남아 송구 도중 플레이가 끝나고 주자가 베이스 사이에 멈췄다) */
         if (P.type === 'flyout' && !P.picked) {
           const d0 = Math.hypot(ball.x, ball.z);
-          P.type = (d0 > fenceR(hit.dir) * 0.78) ? 'double' : 'single';
+          /* 담장 맞은 공의 타구 방향은 이 플레이의 타구(P.hit)에 있다.
+             여기서 hit 를 그대로 쓰면 ReferenceError 로 플레이 갱신이 통째로 끊겼다 (BUILD .15). */
+          P.type = (d0 > fenceR((P.hit && P.hit.dir) || 0) * 0.78) ? 'double' : 'single';
           const tgtBase = (P.type === 'double') ? 2 : 1;
           for (const r of P.runners) {
             if (r.out || r.done) continue;
@@ -13688,8 +13728,10 @@ function endPlay() {
     if (hrRuns > runs) runs = hrRuns;
   }
   if (runs) {
-    const pd = pstatOf(G.pitcher);
-    pd.r = (pd.r || 0) + runs;                 // 투수 기록: 자책 실점
+    if (!pvpAttackSide()) {
+      const pd = pstatOf(G.pitcher);
+      pd.r = (pd.r || 0) + runs;               // 투수 기록: 자책 실점
+    }
     const before = G.sc[other(who)] - G.sc[who];
     G.sc[who] += runs;
     const after = G.sc[who] - G.sc[other(who)];
@@ -13705,7 +13747,7 @@ function endPlay() {
   st.ab++;
   const isHit = (P.type === 'hr' || P.type === 'single' || P.type === 'double' || P.type === 'triple');
   if (isHit) { st.h++; G.hs[who]++; if (who === 'A') G.hits++; G.halfHits = (G.halfHits || 0) + 1;
-    const ph = pstatOf(G.pitcher); ph.h = (ph.h || 0) + 1; }   // 투수 기록: 피안타
+    if (!pvpAttackSide()) { const ph = pstatOf(G.pitcher); ph.h = (ph.h || 0) + 1; } }   // 투수 기록: 피안타
   if (P.type === 'double') st.d2 = (st.d2 || 0) + 1;
   else if (P.type === 'triple') st.d3 = (st.d3 || 0) + 1;
   else if (P.type === 'single') st.d1 = (st.d1 || 0) + 1;
@@ -14581,11 +14623,11 @@ function bindUI() {
     paintMute();
     if (!SFX_MUTED) beep('catch');
   });
-  $('#againBtn').addEventListener('click', () => { $('#over').classList.remove('show'); if (PRAC.on) startPractice(); else if (window.deckRematch && window.deckRematch()) { } else newGame(); });
+  $('#againBtn').addEventListener('click', () => { $('#over').classList.remove('show'); setOverMode(false); if (PRAC.on) startPractice(); else if (window.deckRematch && window.deckRematch()) { } else newGame(); });
   $('#closeBtn').addEventListener('click', () => {
     if (G.prac) { exitPractice(); return; }
     if (window.deckEnd) { try { window.deckEnd(); } catch (e) { } }
-    $('#over').classList.remove('show'); G.phase = 'title'; G.over = false;
+    $('#over').classList.remove('show'); setOverMode(false); G.phase = 'title'; G.over = false;
     G.started = false;
     document.getElementById('stage').classList.add('title-mode');
     $('#title').classList.remove('gone'); readRecord(); paintPark();
@@ -17635,6 +17677,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10n"></script>
+<script src="pvp.js?v=2026-12-10o"></script>
 </body>
 </html>
