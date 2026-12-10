@@ -963,6 +963,19 @@
      · 네 명이 모두 휴식 중이면 남은 휴식이 가장 적은 투수가 임시 등판
      ============================================================ */
   var REST_GAMES = 3;
+  /* 로테이션(선발 3경기 휴식·순환)은 '일반' CPU 경기에서만 돈다 (BUILD 2026-12-11.3
+     · 사용자 지시 "일반 에서 한거만 로테이션 돌도록해").
+     실시간 대전·랭킹 마스터·유저 덱 CPU 대전·연습 경기는 휴식을 깎지도, 제한하지도 않는다. */
+  function rotNorm() {
+    try {
+      if (typeof G !== 'undefined' && G) {
+        if (G.prac) return false;
+        if (typeof window !== 'undefined' && window.__DECK && window.__DECK.on) return false;
+        if (typeof window !== 'undefined' && window.BYB_PVP && window.BYB_PVP.inMatch && window.BYB_PVP.inMatch()) return false;
+      }
+    } catch (e) { return false; }
+    return true;
+  }
   function sanitizeRest(raw) {
     var out = {};
     if (!raw || typeof raw !== 'object') return out;
@@ -994,6 +1007,8 @@
       var c = byId(id); return c && c.kind === 'pit' && !c.cpu && owned(id) > 0;
     });
     if (!ids.length) return null;
+    /* 일반 모드가 아니면 휴식 제한 없이 라인업 1번 선발 그대로 */
+    if (!rotNorm()) return { id: ids[0], rest: 0, fallback: false, noRot: true };
     var best = '', bestRest = 99;
     for (var i = 0; i < ids.length; i++) {
       var r = restOf(ids[i]);
@@ -1014,6 +1029,9 @@
   /* 경기 종료 정산 — 등판한 선발은 3경기 휴식, 나머지 휴식 중 투수는 1경기씩 회복
      · 선발 ID 없이 부르면 아무것도 깎지 않는다 (엉뚱한 호출로 휴식이 줄어들지 않게) */
   function finishGame(startId) {
+    if (!rotNorm()) {                       /* 일반 모드가 아니면 휴식 정산 없음 */
+      return { id: '', name: '', rest: 0, left: 0, changed: false };
+    }
     var c0 = startId ? byId(startId) : null;
     if (!c0 || c0.kind !== 'pit' || c0.cpu) return { id: '', name: '', rest: 0, left: 0, changed: false };
     if (!state.rest) state.rest = {};
@@ -1041,6 +1059,7 @@
      경기 시작 직후라 팀을 다시 짜지 않는다 — 방금 확정한 선발이 그대로 마운드에 서야 한다. */
   function chargeRest(startId) {
     var out = { id: startId || '', name: '', rest: 0, left: 0, ok: false };
+    if (!rotNorm()) return out;             /* 일반 모드 전용 */
     var c = startId ? byId(startId) : null;
     if (!c || c.kind !== 'pit' || c.cpu || owned(startId) <= 0) return out;
     if (!state.rest) state.rest = {};
@@ -2605,6 +2624,8 @@
     var pendingRotLine = '';       /* 결과 판에 붙일 로테이션 줄 */
     var pendingToken = '';         /* 이번 판의 로테이션 소모 표식 */
     function startRotation() {
+      /* 일반 CPU 경기에서만 로테이션을 돌린다 — 실시간 대전·랭킹 마스터·유저 덱 대전 제외 */
+      if (!rotNorm()) { pendingStarter = ''; pendingToken = ''; return; }
       var p = MY_TEAM.staff && MY_TEAM.staff.start && MY_TEAM.staff.start[0];
       pendingStarter = p ? p.cardId : '';
       if (!pendingStarter) return;

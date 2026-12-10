@@ -23,6 +23,9 @@
   var SNAP_EVERY = 0.17;          /* 상태 브로드캐스트 주기(초) — 0.24 에서 조금 촘촘히(공·야수 움직임 부드럽게) */
   var STATE_EXTRA = 1;            /* 상태 패킷 재전송 횟수 (4 → 2 통) */
   var PITCH_EXTRA = 1;            /* 투구 패킷 재전송 횟수 (3 → 2 통) */
+  /* 수비가 구종·코스를 정한 뒤 실제 투구까지의 대기 (BUILD 2026-12-11.3 · 지시)
+     "투구도 구종 정하고 바로 수비가 투구하지 말고 공격을 받아 1-3초 후에 투구하게 해" */
+  var PDELAY_MIN = 1100, PDELAY_MAX = 2700;   /* ms — 1~3초 범위 안에서 매 투구 새로 뽑는다 */
   var CHAL_MS = 30000;            /* 대전 신청 유효 시간 */
 
   var sb = null, ch = null, chState = 'off', retryT = 0;
@@ -31,7 +34,10 @@
     active: false, matchId: '', oppId: '', oppNick: '', userTop: true, seq: 0,
     pending: null, asks: [], incoming: 0, over: false, lastTx: 0, lastRx: 0,
     waitT: 0, aborting: false, curSeq: 0, pi: 0, lastPi: 0, tx: {}, rx: {},
-    halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: [], watchT: 0
+    halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: [], watchT: 0,
+    /* 투구 준비 신호(pitchprep) 상태 — 수비 측은 pvSeq/pvWait/pvSentAt,
+       공격 측은 pvGotSeq/pvGotAt/pvGotWait 를 쓴다 (BUILD 2026-12-11.3) */
+    pvSeq: 0, pvWait: 0, pvSentAt: 0, pvGotSeq: 0, pvGotAt: 0, pvGotWait: 0, mirEndAt: 0
   };
   var DEBUG = /(^|[?&])debug=1/.test(location.search);
   /* QA·현장 진단용 — 주고받은 패킷을 최근 60건만 남긴다 (?debug=1 에서만) */
@@ -553,6 +559,7 @@
     M.active = true; M.over = false; M.aborting = false;
     M.matchId = o.matchId; M.oppId = o.id; M.oppNick = o.nick || '상대';
     M.userTop = !!o.top; M.seq = 0; M.lastRx = nowMs(); M.waitT = nowMs();
+    M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0; M.pvGotSeq = 0; M.pvGotAt = 0; M.pvGotWait = 0;
     closeSheet();
     byId('over') && byId('over').classList.remove('show');
     try {
@@ -643,6 +650,17 @@
         M.lastSync = nowMs();
         send({ t: 'sync', to: M.oppId });
       }
+      /* 준비 신호만 받고 실제 투구가 오지 않았다 — 판을 되돌리고 상태를 다시 청한다
+         (투구 패킷 유실·상대 화면 이탈. 와인드업에 갇혀 서 있지 않게) */
+      if (G.off === 'A' && G.phase === 'windup' && M.pvGotAt &&
+          nowMs() - M.pvGotAt > (M.pvGotWait || 1800) + 2600) {
+        M.pvGotAt = 0; M.pvGotWait = 0;
+        M.waitT = nowMs();
+        try { G.phase = 'ready'; G.windT = 0; G.pitch = null; updateHud(); } catch (e) { }
+        send({ t: 'sync', to: M.oppId });
+        M.lastSync = nowMs();
+        try { diag('pvpPrepMiss', { seq: M.pvGotSeq }); } catch (e) { }
+      }
       if (nowMs() - M.lastRx > 16000) { abortMatch('상대 연결이 끊긴 것 같아요'); return; }
       /* 공격 중인데 상대(투수)의 투구가 오지 않는다 — 바로 끊지 않고 한 번 되물어 본다
          (반이닝 교대 패킷을 놓친 경우가 대부분이라 sync 로 되살아난다) */
@@ -710,6 +728,7 @@
       return;
     }
     if (m.t === 'bye') { oppGone(); return; }
+    if (m.t === 'pitchprep') { onPitchPrep(m); return; }
     if (m.t === 'pitch') { onPitchMsg(m); return; }
     if (m.t === 'swing') { onSwingMsg(m); return; }
     if (m.t === 'pstart') { onPStart(m); return; }
@@ -748,8 +767,13 @@
   }
   function onPitch() {                    /* 훅: 수비 측 투구 직후 */
     if (!M.active || G.off !== 'B' || !G.pitch) return;
-    M.seq++;
+    /* 준비 신호(pitchprep)에서 예약한 번호가 있으면 그 번호로 — 타자가 이미 그 번호를 기다리고 있다 */
+    if (M.pvSeq) { M.seq = Math.max(M.seq, M.pvSeq); }
+    else M.seq++;
+    var gap = M.pvSentAt ? Math.round(nowMs() - M.pvSentAt) : 0;
+    M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0;
     G.pitch.__seq = M.seq;
+    try { diag('pvpPitch', { seq: M.seq, gap: gap }); } catch (e) { }
     /* 방어가 던진 공의 파라미터 + 그 시점의 카운트·아웃·타순을 공격에 넘긴다.
        공격은 이 신호를 받자마자 지연 없이 로컬 비행·스윙 판정을 시작한다 (지시 34/35). */
     sendR({
@@ -758,6 +782,56 @@
     }, PITCH_EXTRA, 220);
     /* 투구 직전에 도착해 있던 도루 지시가 있으면 이 공에 붙인다 */
     setTimeout(function () { safe(applyStealQueue); }, 40);
+  }
+
+  /* ---------------- 투구 준비 신호 (수비 → 공격) ----------------
+     수비가 구종·코스를 정하면(수비 화면에서 존을 탭해 떼면) 곧바로 던지지 않는다.
+       1) 상대 타자에게 '준비' 신호(pitchprep)만 먼저 보낸다 — 궤적·구종·코스는 싣지 않는다.
+          (타자가 미리 볼 수 있으면 스포일러가 된다)
+       2) 1~3초 뒤 실제 투구(pitch)를 보내고, 타자는 그때 비로소 공을 본다.
+     seq 는 준비 신호에서 예약해 실제 투구가 같은 번호를 쓰고, 타자는 그 번호로 중복을 거른다. */
+  function prepPitch(want) {
+    if (!M.active || G.off !== 'B' || G.over) return 0;
+    if (G.phase !== 'ready') return 0;                 /* 이미 준비 중·투구 중 — 중복 금지 */
+    var d = want | 0;
+    if (d < PDELAY_MIN || d > PDELAY_MAX) {
+      d = PDELAY_MIN + Math.round(Math.random() * (PDELAY_MAX - PDELAY_MIN));
+    }
+    M.seq++;
+    M.pvSeq = M.seq; M.pvWait = d; M.pvSentAt = nowMs();
+    sendR({
+      t: 'pitchprep', to: M.oppId, seq: M.seq, wait: d,
+      cnt: [G.balls, G.strikes], o: G.outs | 0, ib: idxOf(G.off), ip: idxOf(other(G.off)), bat: batName()
+    }, 1, 180);
+    try { diag('pvpPrep', { wait: d, seq: M.seq }); } catch (e) { }
+    return d;
+  }
+  /* 준비 신호를 취소한다 — 실제 투구가 나가지 않으면(반이닝 교대·기권 등) 예약 상태를 풀어
+     다음 투구가 '준비 중'으로 막히지 않게 한다 */
+  function cancelPrep() { M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0; }
+  function onPitchPrep(m) {
+    if (!M.active || G.off !== 'A') return;             /* 내가 공격일 때만 */
+    if (G.over) return;
+    if (!m.seq) return;
+    if (m.seq <= (M.curSeq | 0)) return;               /* 이미 지나간 투구의 준비 신호 */
+    if (M.pvGotSeq === m.seq && M.pvGotAt) return;      /* 같은 신호의 재전송 */
+    if (P.active || G.phase === 'pitch' || G.phase === 'play' || G.phase === 'contact') return;
+    var wait = Math.max(800, Math.min(3200, (m.wait | 0) || 1800));
+    /* 투수 와인드업 자세로 1~3초 기다린다 — 구종·코스는 아무것도 보이지 않는다 */
+    G.phase = 'windup';
+    G.windT = 0;
+    G.windDur = Math.max(0.50, wait / 1000 - 0.35);
+    G.pitch = null;
+    G.swingAt = undefined;
+    G.view = 'bat';
+    M.pvGotSeq = m.seq | 0; M.pvGotAt = nowMs(); M.pvGotWait = wait;
+    M.waitT = nowMs();
+    if (m.cnt) { G.balls = m.cnt[0] | 0; G.strikes = m.cnt[1] | 0; }
+    if (m.o !== undefined && m.o !== null) G.outs = m.o | 0;
+    if (m.ib !== undefined && m.ib !== null) G.idx[G.off] = m.ib | 0;
+    if (m.ip !== undefined && m.ip !== null) G.idx[other(G.off)] = m.ip | 0;
+    try { updateHud(); } catch (e) { }
+    try { diag('pvpPrepRx', { wait: wait, seq: m.seq }); } catch (e) { }
   }
 
   function onPitchMsg(m) {
@@ -784,6 +858,7 @@
     G.view = 'bat';
     P.active = false;
     M.curSeq = m.seq;
+    M.pvGotAt = 0; M.pvGotWait = 0;                     /* 준비 신호 대기는 끝났다 */
     M.waitT = nowMs();
     if (m.cnt) { G.balls = m.cnt[0] | 0; G.strikes = m.cnt[1] | 0; }
     if (m.o !== undefined && m.o !== null && !P.active) G.outs = m.o | 0;
@@ -860,6 +935,7 @@
   function onPStart(m) {
     if (G.off !== 'B') return;
     if (P.active) return;
+    if (pitchArmed()) return;             /* 다음 투구를 준비 중 — 지난 타격의 늦은 신호는 버린다 */
     if (m.seq && M.curSeq && m.seq < M.curSeq) return;
     beginOppHit(m.hit);
   }
@@ -991,6 +1067,10 @@
   }
   function onSnap(m) {
     if (!m.s || G.off !== 'B') return;    /* 수비 측이 공격 측 장면을 재생한다 */
+    /* 다음 투구를 준비 중인데 지난 장면의 스냅이 늦게 도착하면 무시한다 —
+       늦은 스냅이 미러 플레이를 다시 열어 대기 중인 투구를 지우던 문제 (2026-12-11.3) */
+    if (pitchArmed()) return;
+    if (!P.active && M.mirEndAt && nowMs() - M.mirEndAt < 1200) return;
     if (!P.active) startMirrorPlay();
     var s = m.s;
     MIRW = nowMs();
@@ -1009,7 +1089,7 @@
         var pb = P.ball;
         MIR.ball = { x: pb.x, z: pb.z, h: pb.h, tx: s.b.x, tz: s.b.z, th: s.b.h };
       }
-    } else { MIR.ball = null; MIR.fresh = false; }
+    } else { MIR.ball = null; MIR.fresh = false; P.ball = null; FSCENE.ball = null; }
     var seen = {};
     if (s.f) for (var i = 0; i < s.f.length; i++) {
       var d = s.f[i], f = null;
@@ -1088,10 +1168,25 @@
   function endMirrorPlay() {
     P.active = false; P.runners = []; FSCENE.ball = null; RR = {};
     MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.fresh = true; MIRW = 0;
-    G.phase = 'ready'; G.view = 'bat';
+    M.mirEndAt = nowMs();
+    /* 미러 플레이가 끝나면 야수의 남은 추격·커버 플래그를 끄고 자기 자리로 돌려보낸다.
+       스냅샷의 chase/cover 가 마지막으로 켜진 채 남아 야수가 엉뚱한 자리에 서 있던 문제 (신고 39) */
+    try {
+      for (var i = 0; i < G.fielders.length; i++) {
+        var f = G.fielders[i];
+        if (!f) continue;
+        if (f.chase || f.cover) { f.chase = false; f.cover = false; f.role = ''; }
+        f.tx = f.hx; f.tz = f.hz; f.retHome = true;
+      }
+    } catch (e) { }
+    /* 수비가 구종·코스를 정하고 투구를 기다리는 중이면 판을 'ready' 로 되돌리지 않는다 —
+       늦게 끝난 미러 플레이가 준비 동작을 지워 그 공이 사라졌다 (BUILD 2026-12-11.3) */
+    if (!pitchArmed()) { G.phase = 'ready'; G.view = 'bat'; }
     M.waitT = nowMs();
     try { updateHud(); } catch (e) { }
   }
+  /* 내가 지금 '구종·코스를 정했고 아직 던지지 않은' 상태인가 */
+  function pitchArmed() { return !!(M.active && G.off === 'B' && M.pvSeq); }
 
   /* 경기 상태 — 스코어·아웃·카운트·주자·타순·이닝·이닝별 점수 (공격 측 = 기록 정본) */
   function stateOut(withStats) {
@@ -1258,7 +1353,7 @@
     if (s.over && !G.over) { finishRemote(); return; }
     /* 반이닝 진행 중 카운트/아웃/타순 반영 — 날아오는 공은 건드리지 않는다 */
     if (P.active && s.ph !== 'play') endMirrorPlay();
-    if (!P.active && G.phase !== 'pitch' && G.phase !== 'contact') {
+    if (!P.active && G.phase !== 'pitch' && G.phase !== 'contact' && G.phase !== 'windup') {
       G.phase = 'ready'; G.pitch = null; G.view = 'bat';
     }
     if (s.bat && s.bat !== M.lastBat) { M.lastBat = s.bat; M.waitT = nowMs(); }
@@ -1312,6 +1407,8 @@
     try {
       G.phase = 'ready'; G.view = 'bat'; G.pitch = null;
       P.active = false; P.runners = [];
+      M.pvGotAt = 0; M.pvGotWait = 0;
+      cancelPrep();
       G.halfHits = 0; G.lastHalf = null; G.dashFrom = null;
       G.replay = null; G.callFx = null;
       showThrowPad(false);
@@ -1502,6 +1599,7 @@
     M.abortReason = reason;
     try { if (window.console) console.log('[pvp] abort:', reason); } catch (e) { }
     clearInterval(M.hbT); clearInterval(M.watchT);
+    M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0; M.pvGotAt = 0;
     /* 회선 문제로 끝는 경우에는 'resign(기권)'을 보내지 않는다 —
        상대는 아직 멀쩡한데 기권으로 보이거나, 서로 기권을 주고받아 판이 같이 죽었다.
        연결이 끊긴 쪽은 bye 만 알리고, 상대는 자기 하트비트 한도로 조용히 정리한다. */
@@ -1745,6 +1843,9 @@
     mirrorFreeze: mirrorFreeze,
     mirrorTick: mirrorTick,
     onPitch: onPitch,
+    prepPitch: prepPitch,
+    cancelPrep: cancelPrep,
+    pitchDelayRange: function () { return [PDELAY_MIN, PDELAY_MAX]; },
     afterSwing: afterSwing,
     takeContact: takeContact,
     afterPlayStart: afterPlayStart,

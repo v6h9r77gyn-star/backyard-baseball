@@ -7408,7 +7408,24 @@ const DIFF_HINT = [
 ];
 function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비 난이도: 유저가 공격할 때(수비 팀 = CPU)만 적용 */
-function defDiff() { return G.off === 'A' ? DIFF() : DIFFS[1]; }
+/* 수비는 난이도와 무관하게 최고 수준 (BUILD 2026-12-11.3 · 사용자 지시
+   "수비를 너무 못하니까 수비는 최고로 해")
+   투수·타격 난이도(DIFF)는 그대로 두고, 수비의 반응·주로·송구·실책만 최상급으로 끌어올린다. */
+const DEF_ELITE = { fldSpd: 1.40, react: -0.22, arm: 1.32, over: 0.18 };
+const DEF_CACHE = [null, null, null, null, null];
+function defDiff() {
+  const d = (G.off === 'A' ? DIFF() : DIFFS[1]) || DIFFS[1];
+  const k = DIFFS.indexOf(d);
+  if (k >= 0 && DEF_CACHE[k]) return DEF_CACHE[k];
+  const out = {
+    fldSpd: Math.max(d.fldSpd || 1, DEF_ELITE.fldSpd),
+    react: Math.min(d.react === undefined ? 0 : d.react, DEF_ELITE.react),
+    arm: Math.max(d.arm || 1, DEF_ELITE.arm),
+    over: Math.min(d.over === undefined ? 1 : d.over, DEF_ELITE.over)
+  };
+  if (k >= 0) DEF_CACHE[k] = out;
+  return out;
+}
 /* 배트 반발력 — 사용자가 고른 값(70~120%). `매우 어려움`에서는 100%로 고정한다. */
 const BAT_POP = { min: 70, max: 120, def: 100, hardLock: 100 };
 function batPopPct() {
@@ -7494,7 +7511,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.2';
+const BUILD = '2026-12-11.3';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8888,6 +8905,8 @@ function onAct(k) {
     }
     return;
   }
+  /* 실시간 대전: 준비 신호 뒤 1~3초 대기 중에는 구종을 바꿀 수 없다 — 이 공은 이미 정해졌다 */
+  if (G.pitchDelayT) { markAct(); return; }
   G.pitchType = k; markAct();
   if (k === 'WALK' && G.phase === 'ready') doWalk();
 }
@@ -9640,7 +9659,7 @@ function beginWindup() {
 
 function throwNow() {
   if (G.phase !== 'windup') return;
-  settlePitcher(3.2);                       // 릴리스 순간에는 반드시 마운드 위(지시 22)
+  settlePitcher(9999);                       // 릴리스 순간에는 반드시 마운드 위(지시 22)
   const pp = G.pendingPitch || { x1: 0, h1: 2.4, type: 'FF' };
   G.pendingPitch = null;
   releasePitch(pp.x1, pp.h1, pp.type, pp.spec);
@@ -9805,7 +9824,9 @@ function playerPitchAt(px, py) {
     }
   }
   G.pitchQueued = 0;
-  settlePitcher(1.2);
+  /* 어디에 있든 릴리스 직전에는 마운드 위로 — 2루 뒤에서 던지는 장면을 막는다
+     (신고 39: 투수가 마운드가 아닌 2루 뒤 x12 z109 에서 투구) */
+  settlePitcher(9999);
   if (G.pitchType === 'WALK') { doWalk(); return; }
   const z = zoneFromTap(px, py);
   G.aim = z;
@@ -9825,9 +9846,52 @@ function playerPitchAt(px, py) {
   }
   /* 수비 중: 투구 직전에 CPU 주자가 도루를 걸었는지 판단한다 */
   maybeCpuSteal();
+  /* 실시간 대전: 구종·코스를 정한 이 순간 바로 던지지 않는다 —
+     상대 타자에게 '투구 준비' 신호만 보내고 1~3초 뒤에 실제로 던진다 (BUILD 2026-12-11.3).
+     기다리는 동안 투수는 와인드업 자세로 서 있고, 타자 화면에는 구종·코스가 새지 않는다. */
+  if (pvpAuto() && beginPvPPitchDelay(x1, h1, type, spec)) { updateHud(); return; }
   releasePitch(x1, h1, type, spec);
   if (spec) banner('특수구!', SPECIALS[spec].nm + ' · ' + SPECIALS[spec].tag, 'warn');
   updateHud();
+}
+
+/* 실시간 대전 투구 지연 — 수비가 구종·코스를 고르면 곧바로 던지지 않고,
+   상대 타자에게 준비 신호(pvp.js 의 pitchprep)를 먼저 보낸 뒤 1~3초 후에 던진다.
+   (사용자 지시 2026-12-11: "투구도 구종 정하고 바로 수비가 투구하지 말고
+    공격을 받아 1-3초 후에 투구하게 해") */
+function beginPvPPitchDelay(x1, h1, type, spec) {
+  let d = 0;
+  try { d = (window.BYB_PVP && BYB_PVP.prepPitch) ? (+BYB_PVP.prepPitch(0) || 0) : 0; } catch (e) { d = 0; }
+  if (!(d > 0)) return false;
+  G.pendingPitch = { x1: x1, h1: h1, type: type, spec: spec };
+  G.phase = 'windup';
+  G.windT = 0;
+  G.windDur = Math.max(0.50, d / 1000 - 0.35);   /* 팔이 다 올라온 뒤 잠깐 서 있다가 던진다 */
+  const token = (G.pitchDelayToken = (G.pitchDelayToken | 0) + 1);
+  if (G.pitchDelayT) { clearTimeout(G.pitchDelayT); G.pitchDelayT = 0; }
+  G.pitchDelayT = setTimeout(function () { firePvPPitchDelay(token); }, d);
+  diag('pitchdelay', { ms: d, t: type });
+  return true;
+}
+function firePvPPitchDelay(token) {
+  if (G.pitchDelayToken !== token) return;                 /* 더 새로운 투구가 예약됐다 */
+  if (!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch())) {
+    G.pitchDelayT = 0; G.pendingPitch = null;
+    try { if (BYB_PVP.cancelPrep) BYB_PVP.cancelPrep(); } catch (e) { }
+    return;
+  }
+  if (G.phase !== 'windup' || G.off !== 'B') {             /* 반이닝 교대 등으로 자리를 잃었다 */
+    G.pitchDelayT = 0; G.pendingPitch = null;
+    try { if (BYB_PVP.cancelPrep) BYB_PVP.cancelPrep(); } catch (e) { }
+    return;
+  }
+  if (G.paused) {                                          /* TIME OUT 중이면 재개 뒤에 */
+    G.pitchDelayT = setTimeout(function () { firePvPPitchDelay(token); }, 250);
+    return;
+  }
+  G.pitchDelayT = 0;
+  try { throwNow(); } catch (e) { }
+  try { updateHud(); } catch (e) { }
 }
 
 function doWalk() {
@@ -11442,8 +11506,8 @@ function startPlay(hit) {
     if (f.p.pos === 'P' && !pitcherCanField(tgt.x, tgt.z)) continue;      // 투수 수비 구역 밖 (신고 35)
     const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
     const sp = (13.4 + f.p.fld * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
-    // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 낮을수록 늦다)
-    const lag = clamp(0.26 - f.p.fld * 0.035 + defDiff().react, 0.04, 0.32);
+    // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 높을수록 바로 반응)
+    const lag = clamp(0.18 - f.p.fld * 0.030 + defDiff().react, 0, 0.22);
     const tt = d / sp + (grounder ? 0.12 : 0.22) + lag + zoneFit(f.p.pos, tgt.x, tgt.z) + (f.p.pos === 'C' ? 0.10 : 0);
     if (tt < bestT) { bestT = tt; best = f; }
   }
@@ -12182,12 +12246,18 @@ function errChance(f, kind) {
   if (!G.errOn && !P.forceErr) return 0;      // 원작 Game Options: 실책 Off
   if (P.forceErr) return 1;
   const fld = (f && f.p && f.p.fld) || 3;
-  let base = (kind === 'fly' ? 0.026 : 0.020) + (4 - fld) * (kind === 'fly' ? 0.016 : 0.012);
+  /* 수비 최상급 (2026-12-11.3): 잴 수 있는 공은 반드시 잡는다 — 실책은 아주 드물게만 */
+  let base = (kind === 'fly' ? 0.0085 : 0.0065) + (5 - fld) * (kind === 'fly' ? 0.0024 : 0.0018);
   const s = PARK().surface;
-  if (s === 'dirt' || s === 'sand') base += 0.016;   // 흙·모래의 나쁜 바운드
-  if (G.night) base += 0.010;                        // 조명 아래
-  if (P.dive) base += 0.030;                         // 다이빙 자세
-  return clamp(base, 0.012, 0.20);
+  if (s === 'dirt' || s === 'sand') base += 0.006;   // 흙·모래의 나쁜 바운드
+  if (G.night) base += 0.004;                        // 조명 아래
+  if (P.dive) base += 0.012;                         // 다이빙 자세
+  /* 평범한 땅볼·플라이(잔디·조명 켜짐·얇지 않은 자리)는 놓치지 않는다 */
+  try {
+    const deep = f && Math.hypot(f.x, f.z) > 105;
+    if (!P.dive && !G.night && PARK().surface === 'grass' && !deep) base *= 0.30;
+  } catch (e) { }
+  return clamp(base, 0.0015, 0.055);
 }
 function chargeError(f, kind) {
   const def = other(G.off);
@@ -12324,6 +12394,7 @@ function updateFieldersIdle(dt) {
     const dx = f.hx - f.x, dz = f.hz - f.z;
     const d = Math.hypot(dx, dz);
     if (d < 0.25) {
+      f.retHome = false;
       if (f.spd > 0.5) { f.spd = 0; f.pose = (f.p && f.p.pos === 'P') ? 'pitch2' : 'idle'; f.run = 0; }
       continue;
     }
@@ -12332,7 +12403,9 @@ function updateFieldersIdle(dt) {
        한 번 공을 쫓으면 홈에 아무도 없었다(지시 24). */
     const isP = f.p && f.p.pos === 'P';
     const isC = f.p && f.p.pos === 'C';
-    const sp = hurry ? (isP ? 34 : isC ? 24 : 22) : (isC ? 14 : 11);
+    /* 플레이가 끝난 직후에는 외야수도 전력으로 복귀한다 — 11ft/s 로 걸어 돌아오느라
+       다음 투구 때 엉뚱한 자리에 서 있던 문제 (신고 39) */
+    const sp = f.retHome ? (isP ? 62 : isC ? 42 : 54) : hurry ? (isP ? 44 : isC ? 28 : 36) : (isC ? 14 : 11);
     const step = Math.min(d, sp * dt);
     f.x += dx / d * step;
     f.z += dz / d * step;
@@ -12438,7 +12511,7 @@ function updatePlay(dt) {  if (!P.active) return;
     /* 첫 발: 수비력이 높을수록 빨리 반응한다. 베이스 커버는 이미 제자리라 바로 출발 */
     if (!f.moveAt) {
       f.moveAt = P.t + (f.role === 'cover2' || f.role === 'cover1' || f.role === 'cut' || f.role === 'backup' || f.role === 'chase'
-        ? clamp(0.15 - fld * 0.016 + (f.reactJit || 0) * 0.7 - errFree() * 0.02 + dDef.react, 0.02, 0.30)
+        ? clamp(0.10 - fld * 0.012 + (f.reactJit || 0) * 0.6 - errFree() * 0.02 + dDef.react, 0, 0.18)
         : 0);
     }
     const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
@@ -12630,7 +12703,7 @@ function updatePlay(dt) {  if (!P.active) return;
     }
     if (P.type === 'flyout' && P.chaser && !P.errFly && !(isInfPos(P.chaser) && ball.z > DEEP_Z + 10)) {
       const d = Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z);
-      const reachF = 3.05 + (((P.chaser.p && P.chaser.p.fld) || 3) * 0.13) - HITTUNE.reach + errFree() * 0.30;   // 수비 범위
+      const reachF = 3.45 + (((P.chaser.p && P.chaser.p.fld) || 3) * 0.14) - HITTUNE.reach + errFree() * 0.30;   // 수비 범위
       if (ball.h <= 7.5 && ball.h > -0.3 && d < reachF) {
         // 포구 실책: 어려운 타구를 놓치면 플라이 아웃 대신 실책으로 출루
         if (!P.infieldFly && !P.errFly && Math.random() < errChance(P.chaser, 'fly')) {
@@ -12940,6 +13013,23 @@ function updatePlay(dt) {  if (!P.active) return;
     /* 홈런: 어떤 조작이 있었어도 주자는 홈까지 달린다 (멈춤·귀루 무시) */
     if (P.type === 'hr') { r.dir = 1; r.maxU = undefined; r.target = 4; }
     if (r.wait > 0) { r.wait -= dt; continue; }
+    /* 자동 주루 억까 방지 (BUILD 2026-12-11.3 · "주루도 억까 줄게")
+       야수가 이미 공을 쥐었고 다음 루로의 송구가 확실히 빠르면, 60%를 넘기기 전에 돌아선다.
+       (어정쩡하게 나가다 송구에 아웃되던 진루) */
+    if (!r.manual && !r.tagging && r.dir > 0 && !r.isBatter && r.u > 0.04 && r.u < 0.60 &&
+        r.target > r.from && P.holder && !P.throw) {
+      const nb0 = Math.min(4, r.from + 1);
+      const tgt0 = baseTarget(nb0);
+      const h0 = P.holder;
+      const dTF = Math.hypot(h0.x - tgt0.x, h0.z - tgt0.z);
+      const throwT0 = clamp(dTF / throwArmOf(h0), 0.40, 2.3) + 0.22;   /* 자세 + 태그 */
+      const runT0 = (1 - r.u) * r.legDur;
+      if (throwT0 + 0.22 < runT0) {
+        r.dir = -1; r.target = r.from; r.maxU = undefined; r.done = false;
+        try { diag('runBack', { r: r.p.n, from: r.from, u: r2(r.u), need: r2(runT0), thr: r2(throwT0) }); } catch (e) { }
+        continue;
+      }
+    }
     /* 베이스에 붙어 태그업을 기다리는 주자: 시간이 다 되면 그 자리에 멈추거나, 깊은 플라이면 다음 베이스로 달린다 */
     if (r.tagging && r.maxU === 0 && r.u <= 0.001) {
       if (r.tagWait && P.t >= r.tagWait) {
@@ -13636,14 +13726,16 @@ function startThrow(base, forced, ai) {
     if (c.runner.isBatter && base === 1 && hitType) skip = true;   // 안타에서 타자의 1루 도달은 세이프
     else if (!throwCanOut(c.runner, base)) {
       const margin0 = c.eta - (dur + (c.forced ? 0.02 : 0.11));
-      skip = margin0 < 0.12;                 // 아슬아슬하면 세이프, 확실히 앞서면 승부
+      skip = margin0 < 0.34;                 /* 아슬아슬하면 세이프 — 자동 주루 억까 방지 (2026-12-11.3) */
     }
   }
   // forced outs need only the base; tag outs need the ball a beat earlier
   const margin = c ? c.eta - dur : 0;
   P.verdict = (c && !skip && !over && !cutTo) ? {
     runner: c.runner, base: base, forced: c.forced, margin: margin, tag: !c.forced,
-    out: (dur + (c.forced ? 0.02 : 0.11)) < c.eta + (P.throw.relay ? 0.26 : 0), done: false
+    /* 귀루 중인 주자를 태그로 잡으려면 송구가 한 발 더 빨라야 한다 — 돌아서는 순간 사라지는
+       더블아웃 억까 방지 (2026-12-11.3) */
+    out: (dur + (c.forced ? 0.02 : 0.11) + (c.runner && c.runner.tagging ? 0.12 : 0)) < c.eta + (P.throw.relay ? 0.26 : 0), done: false
   } : null;
   /* 아슬아슬한 승부(0.3초 이내)는 원작처럼 담장 전광판 리플레이로 다시 보여 준다 */
   if (P.verdict && (Math.abs(margin) < 0.30 || base === 4)) P.closePlay = true;
@@ -13777,8 +13869,10 @@ function endPlay() {
   for (const f of G.fielders) {
     /* 추격·커버 플래그를 조건 없이 모두 끈다 (cover 만 켜진 채 남으면 야수가 굳는다) */
     f.chase = false; f.cover = false; f.role = '';
+    f.confuse = null; f.manualT = undefined;
     f.tx = f.hx; f.tz = f.hz;
     f.pose = 'idle'; f.run = 0; f.spd = 0; f.throwT = 0; f.glove = false;
+    f.retHome = true;               /* 플레이 뒤에는 전력으로 자기 자리로 돌아간다 (신고 39) */
   }
   showThrowPad(false);
   /* 원작 97의 INSTANT REPLAY: 근접 승부가 있었던 플레이를 전광판에 다시 보여 준다 */
@@ -13997,6 +14091,7 @@ function runCommand(cmd, pvpHost) {
   const one = selectedPlayRunner();
   const list = one ? [one] : P.runners;
   const who = one ? one.p.n : '';
+  for (const r of list) if (r && !r.out) r.manual = true;   /* 사람이 직접 지시한 주자는 자동 판단이 되돌리지 않는다 */
   if (cmd === 'agg') {
     if (!one && P.agg) return;
     if (!one) P.agg = true;
@@ -14101,7 +14196,10 @@ function frame(ts) {
     }
     if (G.phase === 'windup') {
       G.windT += dt;
-      if (G.off === 'A' && G.windT >= G.windDur) throwNow();
+      /* 실시간 대전 공격 측은 준비 신호를 받고 와인드업만 한다 —
+         실제 공은 수비가 보내는 pitch 패킷으로만 떠난다 (BUILD 2026-12-11.3) */
+      if (G.off === 'A' && G.windT >= G.windDur &&
+        !(window.BYB_PVP && BYB_PVP.blockAutoPitch && BYB_PVP.blockAutoPitch())) throwNow();
     }
     if (G.phase === 'play') {
       updatePlay(dt);
@@ -14905,7 +15003,7 @@ window.__G = G; window.__P = P;
 
 window.__test = {
   newGame, playerSwing, playerPitchAt, beginWindup, runCommand,
-  forcePitch: (x1, h1, type) => { if (G.phase === 'ready' || G.phase === 'windup') { G.pendingPitch = { x1: x1, h1: h1, type: type || 'FF' }; throwNow(); } },
+  forcePitch: (x1, h1, type) => { if (G.phase === 'ready' || G.phase === 'windup') { G.pendingPitch = { x1: x1, h1: h1, type: type || 'FF' }; if (G.phase === 'ready') { G.phase = 'windup'; G.windT = 0; } throwNow(); } },
   pitchNow: (x1, h1, type, spec) => { releasePitch(x1, h1, type || 'FF', spec); },
   /* QA: 3시간 접속 보상 시각을 {@ms} 전으로 돌려 장기 미접속을 재현한다 (?debug=1 전용) */
   setLoginRewardAt: (ago) => {
@@ -17898,6 +17996,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-11a"></script>
+<script src="pvp.js?v=2026-12-11b"></script>
 </body>
 </html>
