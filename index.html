@@ -9884,12 +9884,14 @@ function beginSteal(force) {
   G.steal = S;
   S.jumpGrade = jumpGrade; S.jumpMul = jumpMul;
   const names = S.entries.map(e => e.r.p.n + ' ' + baseName(e.to) + (e.to >= 4 ? '으로' : '로')).join(' · ');
-  /* 수비 측 화면에는 '도루'라는 말을 띄우지 않는다 — 주자가 실제로 출발한 뒤의 움직임만 보여 준다
-     (실시간 대전에서 공격 측이 미리 걸어 둔 작전이 상대에게 새지 않게). */
-  banner(G.off === 'A' ? '도루!' : '주자 출발!', names + ' · ' + jumpGrade);
+  /* 실시간 대전의 수비 측 화면에는 '도루'라는 말을 띄우지 않는다 — 주자가 실제로 출발한 뒤의 움직임만 보여 준다
+     (공격 측이 미리 걸어 둔 작전이 상대에게 새지 않게). CPU 상대 수비에서는 그대로 '도루'로 알린다. */
+  const pvpDef = G.off === 'B' && !!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch());
+  banner(pvpDef ? '주자 출발!' : '도루!', names + ' · ' + jumpGrade);
   beep('cheer');
   crowdCheer(G.off === 'A' ? 'cheer' : 'sigh', 1.3);
   if (G.off === 'A') say('써니', '주자가 달립니다! ' + names + '!');
+  else if (!pvpDef) say('구치', '상대 주자가 달립니다! ' + names + ' · 포수가 잡아야 합니다.');
   paintAux();
 }
 function updateSteal(dt) {
@@ -14465,9 +14467,10 @@ function bindUI() {
     paintMute();
     if (!SFX_MUTED) beep('catch');
   });
-  $('#againBtn').addEventListener('click', () => { $('#over').classList.remove('show'); if (PRAC.on) startPractice(); else newGame(); });
+  $('#againBtn').addEventListener('click', () => { $('#over').classList.remove('show'); if (PRAC.on) startPractice(); else if (window.deckRematch && window.deckRematch()) { } else newGame(); });
   $('#closeBtn').addEventListener('click', () => {
     if (G.prac) { exitPractice(); return; }
+    if (window.deckEnd) { try { window.deckEnd(); } catch (e) { } }
     $('#over').classList.remove('show'); G.phase = 'title'; G.over = false;
     G.started = false;
     document.getElementById('stage').classList.add('title-mode');
@@ -16485,7 +16488,14 @@ window.__test = {
     if (!lu) { say('상대 선수단 정보가 부족해 대전을 열 수 없어요'); return; }
     var d = (diff | 0) === 3 ? 3 : 2;
     closeSheet(ui.playerSheet); closeSheet(ui.rankSheet);
-    window.__DECK = { nick: row.nick, diff: d, ovr: lu.ovr | 0, trained: !!lu.trained };
+    /* 이 모드가 바꾼 설정(난이도·이닝·반발력·선공)은 모드를 나갈 때 되돌린다 —
+       유저 덱 대전을 마치고 PLAY BALL 한 다음 판이 몰래 "매우 어려움 3이닝"이 되지 않게. */
+    window.__DECK = {
+      nick: row.nick, diff: d, ovr: lu.ovr | 0, trained: !!lu.trained, on: true,
+      roster: row.roster, rosterNick: row.nick,
+      prev: (window.__DECK && window.__DECK.prev) ? window.__DECK.prev
+        : { diff: (G.diff | 0), innings: (G.innings | 0), batPop: (G.batPop | 0), userTop: !!G.userTop }
+    };
     try { applyDiff(d, false); } catch (e) { }
     try { applyInn(3, false); } catch (e) { }
     G.errOn = true; G.userTop = true; G.batPop = 100;
@@ -16504,6 +16514,30 @@ window.__test = {
     try { beep('cheer'); } catch (e) { }
     try { if (window.CardGame && CardGame.refresh) CardGame.refresh(); } catch (e) { }
   }
+  /* 결과 판 '다시' — 같은 상대 덱으로 한 판 더 */
+  window.deckRematch = function () {
+    var d = window.__DECK;
+    if (!d || !d.on || !d.roster) return false;
+    var row = { nick: d.rosterNick || d.nick, roster: d.roster };
+    setTimeout(function () { startDeckGame(row, d.diff); }, 60);
+    return true;
+  };
+  /* 타이틀로 돌아갈 때 원래 설정 복원 */
+  window.deckEnd = function () {
+    var d = window.__DECK;
+    if (!d || !d.on) return;
+    d.on = false;
+    try {
+      if (d.prev) {
+        applyDiff(d.prev.diff | 0, false);
+        applyInn(d.prev.innings | 0 || 3, false);
+        G.batPop = d.prev.batPop || BAT_POP.def;
+        G.userTop = !!d.prev.userTop;
+        paintBatPop();
+      }
+    } catch (e) { }
+    window.__DECK = null;
+  };
   function askDeckGame(row) {
     openPlayer(row);
     setTimeout(function () {
