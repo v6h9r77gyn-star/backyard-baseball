@@ -7434,7 +7434,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.13';
+const BUILD = '2026-12-10.14';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -7926,6 +7926,8 @@ function autoThrowBase() {
 function showThrowPad(on) {
   const el = $('#throwPad');
   if (!el) return;
+  /* 실시간 대전: 송구도 AI 가 한다 — 수동 송구 패드를 띄우지 않는다 (지시 34/35) */
+  if (on && pvpAuto()) on = false;
   if (!on) { el.classList.remove('show'); return; }
   P.throwAutoBase = P.holdBase || autoThrowBase();     // 태그업·중계처럼 이미 정해 둔 베이스가 있으면 그것을 쓴다
   P.holdT = P.t;
@@ -9210,7 +9212,7 @@ function paintAux() {
   const aux = $('#auxBtn');
   if (aux) {
     let show = false, sub = '';
-    if (!P.active && !G.over && G.off === 'B' && G.runners.length && G.phase === 'ready' && !G.steal) {
+    if (!pvpAuto() && !P.active && !G.over && G.off === 'B' && G.runners.length && G.phase === 'ready' && !G.steal) {
       const r = leadRunner();
       if (r) { show = true; sub = baseName(r.base) + ' 주자 묶기'; }
     }
@@ -9224,6 +9226,7 @@ function paintAux() {
 function paintStealPad() {
   const pad = $('#stealPad');
   if (!pad) return;
+  if (pvpAuto()) { pad.classList.remove('show'); return; }   /* 실시간 대전: 도루·스퀴즈 모두 AI */
   const on = canStealNow() && G.runners.length > 0;
   if (!on) { pad.classList.remove('show'); return; }
   let any = false;
@@ -9780,8 +9783,13 @@ function stealTargetOccupied(to, except) {
 }
 function plannedStealFor(r) { return G.stealPlans.find(p => p.id === r.id); }
 function canStealNow() {
-  return G.off === 'A' && !P.active && !G.over && !G.ending && !G.steal &&
+  return G.off === 'A' && !P.active && !G.over && !G.ending && !G.steal && !pvpAuto() &&
     (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch');
+}
+/* 실시간 대전(PvP)은 주루·수비를 전부 AI 가 맡는다 — 수동 조작 패드·탭을 막는다 (지시 34/35).
+   투구(구종·코스)와 스윙만 사람이 한다. */
+function pvpAuto() {
+  return !!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch());
 }
 /* 실시간 대전: 예약한 도루는 내 화면에만 남긴다. 상대(수비)에게는 투구가 시작된 뒤에야
    알린다 — 버튼을 누른 순간 보내면 상대 화면에 '다음 투구에 도루' 예고가 뜨는 누설이 된다.
@@ -10677,12 +10685,24 @@ function planCpuBunt() {
 
 /* 이번 이닝(말)에 낸 점수를 이닝별 점수판에 기록 */
 function closeHalf() {
+  /* 실시간 대전: 이닝별 점수도 투구 측(수비) 화면이 정본이다. 공격 측 화면은
+     교대 때 받은 점수판을 그대로 쓴다 — 양쪽이 동시에 적으면 칸이 하나씩 더 생겼다 (N9-1). */
+  if (window.BYB_PVP && BYB_PVP.blockHalf && BYB_PVP.blockHalf()) return;
   if (G.halfClosed) return;
   G.line[G.off].push(Math.max(0, G.sc[G.off] - (G.halfBase || 0)));
   G.halfClosed = true;
 }
+/* pvp.js 가 반이닝 교대 패킷을 받을 때도 같은 마감을 부를 수 있게 열어 둔다 (9차 보고 N9-1) */
+window.BYB_HOOKS = {
+  closeHalf: function () { closeHalf(); },
+  endHalf: function () { endHalf(); },
+  paintOver: function () { try { paintOver(); } catch (e) { } }
+};
 
 function endHalf() {
+  /* 실시간 대전: 반이닝 교대는 투구 판정을 가진 수비 측이 단독으로 몰고 간다.
+     공격 측이 자기 엔진으로도 넘기면 양쪽이 한 반이닝을 두 번 넘겨 이닝·점수판이 어긋난다. */
+  if (window.BYB_PVP && BYB_PVP.blockHalf && BYB_PVP.blockHalf()) return;
   if (G.halfClosed) return;      // 이미 닫힌 이닝이면 아무 일도 하지 않는다 (중복 전환 방지)
   closeHalf();
   /* 지나간 반이닝 요약 — 다음 이닝 전환판에 띄운다 */
@@ -13715,8 +13735,15 @@ function endPlay() {
   updateHud();
   /* 끝내기: 마지막 이닝 말(연장 포함)에 홈 팀이 앞서는 점수가 들어오면
      3아웃 여부와 상관없이 그 즉시 경기를 끝낸다 (득점은 이미 3아웃 이전 득점만 집계됨) */
-  if (walkOffNow()) return;
-  if (G.outs >= 3) { setTimeout(endHalf, 800); return; }
+  if (walkOffNow()) {
+    /* 실시간 대전: 끝내기로 끝나는 타구도 공격 측이 결과를 마지막까지 넘긴다 */
+    if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterPlayEnd({ runs: runs, half: true }); } catch (e) { } }
+    return;
+  }
+  if (G.outs >= 3) {
+    if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterPlayEnd({ runs: runs, half: true }); } catch (e) { } }
+    setTimeout(endHalf, 800); return;
+  }
 
   advanceLineup(who);
   G.balls = 0; G.strikes = 0;
@@ -14248,7 +14275,7 @@ function onCanvasTap(e) {
   const px = e.clientX - r.left, py = e.clientY - r.top;
   if (G.phase === 'ready' && G.off === 'B') { playerPitchAt(px, py); return; }
   if (G.phase === 'pitch' && G.off === 'A') { playerSwing(); return; }
-  if (G.phase === 'play' && G.off === 'B') {
+  if (G.phase === 'play' && G.off === 'B' && !pvpAuto()) {
     const w = unprojectField(px, py);
     /* 송구 패드가 떠 있는 동안에는 필드 탭이 송구로 이어지지 않게 한다.
        송구는 아래 패드의 베이스 버튼으로만 (오조작 방지). */
@@ -14299,11 +14326,12 @@ window.addEventListener('keydown', e => {
     }
   }
   if (e.key === 's' || e.key === 'S') {
+    if (pvpAuto()) return;
     if (G.off === 'A') { const r = leadRunner(); toggleStealTo(r ? r.base + 1 : 2); }
     else attemptPickoff();
   }
   if (e.key === 'q' || e.key === 'Q') {
-    if (G.off === 'B' && !P.active) setShift((G.shift + 2) % 3);
+    if (!pvpAuto() && G.off === 'B' && !P.active) setShift((G.shift + 2) % 3);
   }
 });
 
@@ -14360,6 +14388,7 @@ function bindUI() {
     else if (b.dataset && b.dataset.to) toggleStealTo(parseInt(b.dataset.to, 10));
   });
   $('#mini').addEventListener('click', e => {
+    if (pvpAuto()) return;               /* 실시간 대전: 야수 대시·시프트 모두 AI 수비 */
     if (G.off === 'B') {
       /* 수비 중: 야수 글러브를 탭하면 그 야수만 대시 — 시프트는 아래 세 버튼으로만 */
       const f = miniFielderAt(e.clientX, e.clientY);
@@ -14381,6 +14410,7 @@ function bindUI() {
   /* 수비 시프트 — 미니 탭과 분리된 전용 버튼 */
   const shs = $('#shiftSeg');
   if (shs) shs.addEventListener('click', e => {
+    if (pvpAuto()) return;               /* 실시간 대전: 시프트도 AI 가 잡는다 */
     const b = e.target.closest ? e.target.closest('button') : null;
     if (!b) return;
     setShift(parseInt(b.dataset.s, 10) || 0);
@@ -14572,13 +14602,8 @@ setInterval(() => {
   const pad = $('#runPad');
   if (!pad) return;
   let show = P.active && G.off === 'A' && P.type !== 'hr' && P.phase !== 'trot' && (P.phase === 'rolling' || P.phase === 'caught' || P.phase === 'thrown' || !!P.throw || P.type === 'flyout');
-  /* 실시간 대전 공격 측: 타구는 상대(호스트)가 시뮬레이션하고 내 화면은 스냅샷을 그리는 미러다.
-     미러의 phase 는 'flight' 라서 예전 조건에 걸리지 않아 주루·귀루 버튼이 아예 안 떴다.
-     공이 살아 있는 동안(P.active)은 항상 보여 준다 — 지시는 cmd 로 상대에게 전달된다. */
-  if (!show && window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch() &&
-      BYB_PVP.mirrorFreeze && BYB_PVP.mirrorFreeze() && P.active) {
-    show = P.type !== 'hr' && P.type !== 'steal' && P.phase !== 'trot' && P.phase !== 'contact';
-  }
+  /* 실시간 대전: 진루·멈춤·귀루는 전부 AI 가 결정한다 — 수동 주루 버튼은 띄우지 않는다 (지시 34/35) */
+  if (pvpAuto()) show = false;
   pad.classList.toggle('show', !!show);
   if ((P.active && G.off === 'A') || G.squeezeGo) { buildMini(false); paintRunnerSel(); }
   if (G.phase === 'ready' && G.off === 'B') {
@@ -14675,7 +14700,7 @@ function autoStep() {
           else if (t >= AUTO.next) {
             AUTO.next = 0;
             if (G.pitchType === 'WALK') doWalk();
-            else if (G.runners.length && Math.random() < 0.05) attemptPickoff();
+            else if (!pvpAuto() && G.runners.length && Math.random() < 0.05) attemptPickoff();
             else {
               const z = zoneDrawRect();
               /* 가끔은 존 끄트머리·바깥으로 던져 볼넷·경계구 상황도 만든다 */
@@ -14692,14 +14717,14 @@ function autoStep() {
       if (G.phase === 'pitch' && G.off === 'A' && G.pitch && !G.pitch.resolved && AUTO.ref !== G.pitch && Math.random() < 0.28) {
         G.swingType = pick(['POWER', 'LINE', 'GROUND', 'BUNT']);
       }
-      /* QA: 주자가 있을 때 가끔 도루·더블스틸을 걸어 본다 */
-      if (G.phase === 'ready' && G.off === 'A' && G.runners.length && !G.steal && !G.stealPlans.length && Math.random() < 0.07) {
+      /* QA: 주자가 있을 때 가끔 도루·더블스틸을 걸어 본다 (실시간 대전은 전부 AI 자동 주루) */
+      if (!pvpAuto() && G.phase === 'ready' && G.off === 'A' && G.runners.length && !G.steal && !G.stealPlans.length && Math.random() < 0.07) {
         const cand = G.runners.filter(r => r.base >= 1 && r.base <= 3 && !stealTargetOccupied(r.base + 1, r));
         if (cand.length) toggleStealTo(cand[rndi(0, cand.length - 1)].base + 1);
       }
-      /* QA: 달리는 중에 진루·멈춤·귀루를 섮어 태그·혈공·중계 상황을 만든다 */
-      if (P.active && G.off === 'A' && P.t > 0.4 && !AUTO.cmdAt) AUTO.cmdAt = t + 0.9 + Math.random() * 1.4;
-      if (P.active && G.off === 'A' && AUTO.cmdAt && t >= AUTO.cmdAt) {
+      /* QA: 달리는 중에 진루·멈춤·귀루를 섮어 태그·혈공·중계 상황을 만든다 (실시간 대전은 자동) */
+      if (!pvpAuto() && P.active && G.off === 'A' && P.t > 0.4 && !AUTO.cmdAt) AUTO.cmdAt = t + 0.9 + Math.random() * 1.4;
+      if (!pvpAuto() && P.active && G.off === 'A' && AUTO.cmdAt && t >= AUTO.cmdAt) {
         AUTO.cmdAt = 0;
         const rr = Math.random();
         runCommand(rr < 0.62 ? 'agg' : rr < 0.84 ? 'hold' : 'back');
@@ -14707,7 +14732,7 @@ function autoStep() {
       if (!P.active) AUTO.cmdAt = 0;
       /* 송구 패드가 떠 있으면 상황에 가장 알맞은 베이스로 자동 송구
          — 갈 곳이 없으면(빈 루뿐) 던지지 않고 플레이를 끝낸다 (신고 25) */
-      if (P.active && P.holdDone && !P.throw && !DBG.hold) {
+      if (P.active && P.holdDone && !P.throw && !DBG.hold && !pvpAuto()) {
         const tb = pickLiveThrowTarget() || bestDefenceBase() || 0;
         if (tb) startThrow(tb, true, true);
         else if (!P.runners.some(r => !r.out && !r.done && r.dir > 0)) {
@@ -14725,6 +14750,7 @@ window.autoPlayOn = () => AUTO.on;
 /* 자동 플레이용 투수 교체 — 체력 15% 미만이면 불펜에서 가장 힘 있는 투수를 올린다.
    카드 시스템(cards.js)이 켜져 있으면 보유 불펜 목록에서, 아니면 야수 중에서 고른다. */
 function autoPitcherSwap() {
+  if (pvpAuto()) return false;        /* 실시간 대전: 투수 교체는 그 경기의 관리 판단에 맡긴다 */
   if (G.off !== 'B' || G.over || G.paused || P.active || !G.pitcher) return false;
   const ps = pstatOf(G.pitcher);
   if (!ps || ps.stam >= 15) return false;
@@ -17609,6 +17635,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10m"></script>
+<script src="pvp.js?v=2026-12-10n"></script>
 </body>
 </html>
