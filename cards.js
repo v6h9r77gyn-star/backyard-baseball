@@ -1050,6 +1050,75 @@
   }
   function effOf(id) { var c = byId(id); return c ? effCard(c) : null; }
 
+  /* 다른 사람의 카드 사본 — 그 사람의 train/enh 배분을 입힌다 (내 보관함 값은 쓰지 않는다).
+     유저 덱 CPU 대전이 상대의 훈련·강화까지 그대로 재현하기 위한 것. */
+  function cardWithBonus(card, tr, eh) {
+    if (!card) return null;
+    var a = (tr && tr.add) || {}, e = (eh && eh.add) || {};
+    var any = false;
+    ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) { if ((+a[k] || 0) + (+e[k] || 0)) any = true; });
+    if (!any) return card;
+    var o = {};
+    Object.keys(card).forEach(function (k) { o[k] = card[k]; });
+    ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
+      var add = (+a[k] || 0) + (+e[k] || 0);
+      if (add) o[k] = Math.min(STAT_CAP, Math.round((+card[k] || 0) + add));
+    });
+    o.fld = (card.kind === 'pit') ? Math.min(STAT_CAP, Math.round(o.stuff)) : fieldRating(card.g, card.pos, o.spd);
+    o._trained = true;
+    return o;
+  }
+
+  /* 상대의 rosterSummary → 게임 엔진에 넣을 라인업(타자 9 + 후보 3 + 선발 4 + 불펜 4).
+     train/enh 가 없는 옛 저장본은 기본값 0으로 그대로 쓴다. */
+  function rosterLineup(roster) {
+    if (!roster || !roster.order || roster.order.length < 9) return null;
+    var tr = roster.train || {}, eh = roster.enh || {};
+    function cardOf(id) {
+      var c = byId(String(id == null ? '' : id).split(':')[0]);
+      return c ? cardWithBonus(c, tr[c.id], eh[c.id]) : null;
+    }
+    var players = [];
+    for (var i = 0; i < roster.order.length; i++) {
+      var s = String(roster.order[i]), c = cardOf(s);
+      if (!c) continue;
+      var pos = s.split(':')[1] || naturalPos(c);
+      players.push(playerOf(c, pos));
+    }
+    if (players.length !== 9) return null;
+    function ply(id, pos) {
+      var c = cardOf(id);
+      if (!c) return null;
+      return playerOf(c, pos || (c.kind === 'pit' ? 'P' : naturalPos(c)));
+    }
+    var bench = (roster.bench || []).map(function (id) { return ply(id, ''); }).filter(Boolean);
+    var start = (roster.start || []).map(function (id) { return ply(id, 'P'); }).filter(Boolean);
+    var bull = (roster.bull || []).map(function (id) { return ply(id, 'P'); }).filter(Boolean);
+    if (!start.length) {
+      var own = players.filter(function (p) { return p.pos === 'P'; });
+      start = own.slice();
+      if (!start.length && bench.length) {
+        var bp = bench.filter(function (p) { return p.kind === 'pit'; });
+        start = bp.slice(0, 1);
+      }
+    }
+    if (!start.length) return null;
+    var ovr = 0, n = 0;
+    players.forEach(function (p) {
+      var c = byId(p.cardId);
+      if (!c) return;
+      ovr += (c.kind === 'pit' ? ((+c.velo || 0) + (+c.stuff || 0) + (+c.brk || 0)) / 3
+        : ((+c.pow || 0) + (+c.acc || 0) + (+c.spd || 0)) / 3);
+      n++;
+    });
+    return {
+      name: String(roster.nick || roster.name || '').slice(0, 14),
+      players: players, bench: bench, start: start, bull: bull,
+      ovr: n ? Math.round(ovr / n) : 0,
+      trained: !!(roster.train || roster.enh)
+    };
+  }
+
   function lsNum(k) { try { var v = +(localStorage.getItem(k) || 0); return Number.isFinite(v) ? v : 0; } catch (e) { return 0; } }
   function totalWins() { return Math.max(0, lsNum('byb.wins')) + Math.max(0, lsNum('byb.mw')); }
 
@@ -3025,6 +3094,21 @@
       var lu = state.lineup || defaultLineup();
       var oq = {};
       Object.keys(state.owned).forEach(function (k) { if (state.owned[k] > 0) oq[k] = state.owned[k]; });
+      /* 훈련·강화도 함께 싣는다 — 다른 사람이 이 덱으로 CPU 대전을 걸면 그 수치 그대로 재현된다.
+         보유하지 않은 카드의 기록은 뺀다(보관함 정리 뒤 남은 값 방지). */
+      function pickRec(src) {
+        var o = {};
+        if (src && typeof src === 'object') Object.keys(src).forEach(function (k) {
+          var r = src[k];
+          if (!r || typeof r !== 'object' || !state.owned[k]) return;
+          var lv = Math.round(+r.lv || 0);
+          if (lv <= 0) return;
+          var add = {};
+          if (r.add) Object.keys(r.add).forEach(function (s) { var v = Math.round(+r.add[s] || 0); if (v > 0) add[s] = v; });
+          o[k] = { lv: lv, add: add };
+        });
+        return o;
+      }
       return {
         own: Object.keys(state.owned),
         ownq: oq,
@@ -3032,7 +3116,9 @@
         order: lu.order.map(function (s) { return s.id + ':' + s.pos; }),
         bench: lu.bench.slice(),
         start: lu.start.slice(),
-        bull: lu.bull.slice()
+        bull: lu.bull.slice(),
+        train: pickRec(state.train),
+        enh: pickRec(state.enh)
       };
     },
     grantWelcome: function () {
@@ -3062,6 +3148,8 @@
     applyPoints: applyPoints,
     simulateVs: simulateVs,
     deckOf: deckOf,
+    rosterLineup: rosterLineup,
+    cardWithBonus: cardWithBonus,
     cardName: function (id) { var c = byId(id); return c ? c.short : ''; },
     resetGuest: function () {
       wipeLocalState();

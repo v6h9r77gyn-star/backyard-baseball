@@ -31,7 +31,7 @@
     active: false, matchId: '', oppId: '', oppNick: '', userTop: true, seq: 0,
     pending: null, asks: [], incoming: 0, over: false, lastTx: 0, lastRx: 0,
     waitT: 0, aborting: false, curSeq: 0, pi: 0, lastPi: 0, tx: {}, rx: {},
-    halfT: 0, halfFrom: '', warned: 0, log: []
+    halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: []
   };
   var DEBUG = /(^|[?&])debug=1/.test(location.search);
   /* QA·현장 진단용 — 주고받은 패킷을 최근 60건만 남긴다 (?debug=1 에서만) */
@@ -45,6 +45,10 @@
   }
   var RR = {};                    /* 미러 주자 캐시 */
   var SNAP_ACC = 0;
+  /* 스냅샷 보간 — 호스트는 0.24초마다 위치를 보내는데, 그대로 대입하면 상대 화면의
+     야수·공·주자가 0.24초마다 순간이동해 "버벅"인다. 받은 위치를 다음 스냅샷이 올 때까지
+     프레임마다 이어 그려 60fps 로 움직이게 한다 (BUILD 2026-12-10.10). */
+  var MIR = { t: 1, dur: 0.24, last: 0, f: {}, ball: null };
 
   /* ---------------- 작은 도우미 ---------------- */
   function esc(s) {
@@ -147,7 +151,7 @@
     if (!ch) return;
     refreshMe();
     try {
-      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: '2026-12-10.9' });
+      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: '2026-12-10.10' });
     } catch (e) { }
   }
   function setState(s) {
@@ -339,8 +343,13 @@
       OP_TEAM.staff = { start: st.map(function (p) { return Object.assign({}, p); }), bull: bl.map(function (p) { return Object.assign({}, p); }) };
       OP_TEAM.pitcher = OP_TEAM.staff.start[0] || OP_TEAM.staff.bull[0] || null;
       if (lu.name) OP_TEAM.name = String(lu.name).slice(0, 14);
+      /* 내 팀과 이름이 같은 상대 선수는 ALL_PLAYERS 에 덮어쓰지 않는다 —
+         같은 카드 이름(예: 같은 610장 풀의 선수)을 쓰는 두 사람이 만나면 내 팀 선수가
+         상대 선수로 바뀌어 다음 경기 라인업이 어긋나는 것을 막는다. */
+      var mine = {};
+      try { (MY_TEAM.players || []).concat(MY_TEAM.bench || []).forEach(function (p) { if (p && p.n) mine[p.n] = 1; }); } catch (e) { }
       var all = OP_TEAM.players.concat(OP_TEAM.bench, OP_TEAM.staff.start, OP_TEAM.staff.bull);
-      for (var i = 0; i < all.length; i++) if (all[i] && all[i].n && typeof ALL_PLAYERS !== 'undefined') ALL_PLAYERS[all[i].n] = all[i];
+      for (var i = 0; i < all.length; i++) if (all[i] && all[i].n && !mine[all[i].n] && typeof ALL_PLAYERS !== 'undefined') ALL_PLAYERS[all[i].n] = all[i];
       return true;
     } catch (e) { return false; }
   }
@@ -513,6 +522,8 @@
     M.seq++;
     G.pitch.__seq = M.seq;
     sendR({ t: 'pitch', to: M.oppId, seq: M.seq, p: pitchOut(G.pitch), cnt: [G.balls, G.strikes] }, PITCH_EXTRA, 220);
+    /* 투구 직전에 도착해 있던 도루 지시가 있으면 이 공에 붙인다 */
+    setTimeout(function () { safe(applyStealQueue); }, 40);
   }
 
   function onPitchMsg(m) {
@@ -546,6 +557,8 @@
       if (p.special === 'LAUGH') beep('laugh');
       else beep('pitch');
     } catch (e) { }
+    /* 공이 떠난 뒤에야 예약해 둔 도루를 상대에게 알린다 (예고 누설 차단) */
+    try { if (typeof pvpFlushSteals === 'function') pvpFlushSteals(); } catch (e) { }
   }
 
   /* ---------------- 스윙(공격 → 수비) ---------------- */
@@ -670,27 +683,79 @@
     if (!M.active || G.off !== 'B') return;
     send({ t: 'snap', to: M.oppId, s: snapOut() });
   }
+  /* 도루 중 스냅샷 — 수비(호스트)가 주자·포수 송구를 그리는 동안 공격 측도 같은 장면을 본다 */
+  function stealSnapOut() {
+    var S = G.steal, r = [], b = null;
+    if (!S) return null;
+    for (var i = 0; i < S.entries.length; i++) {
+      var e = S.entries[i];
+      r.push({ f: e.from | 0, b: e.to | 0, u: Math.round((e.u || 0) * 100) / 100, n: e.r.p ? e.r.p.n : '', k: 's' + e.id });
+    }
+    try {
+      if (S.throw) {
+        var u = (S.t - S.throw.startAt) / S.throw.dur;
+        if (u > 0 && u < 1 && typeof stealThrowPos === 'function') b = stealThrowPos(S.throw, u);
+      }
+    } catch (e) { }
+    return { t: Math.round(S.t * 100) / 100, ph: 'rolling', ty: 'steal', b: b, f: [], r: r, v: '', outs: G.outs, sc: [G.sc.A, G.sc.B], cnt: [G.balls, G.strikes] };
+  }
   function snapTick(dt) {                  /* 훅: 프레임마다(호스트) */
     if (!M.active) return;
+    if (G.off === 'B' && !P.active && G.steal) {     /* 도루 장면도 상대에게 보여 준다 */
+      SNAP_ACC += dt;
+      if (SNAP_ACC >= SNAP_EVERY) {
+        SNAP_ACC = 0;
+        var ss = stealSnapOut();
+        if (ss) send({ t: 'snap', to: M.oppId, s: ss });
+      }
+      return;
+    }
     if (G.off !== 'B' || !P.active) { SNAP_ACC = 0; return; }
     SNAP_ACC += dt;
     if (SNAP_ACC >= SNAP_EVERY) { SNAP_ACC = 0; sendSnap(); }
+  }
+  /* 도루가 끝난 뒤 — 수비는 결과 상태를 보내고, 공격은 미러 화면을 내린다 */
+  function afterStealEnd() {
+    if (!M.active) return;
+    M.qSteal = [];
+    if (G.off === 'B') { setTimeout(function () { if (M.active && G.off === 'B') sendState(); }, 80); }
+    else if (P.active) setTimeout(function () { if (M.active && G.off === 'A') endMirrorPlay(); }, 320);
+  }
+  function mirStep() {
+    var n = nowMs();
+    var d = MIR.last ? (n - MIR.last) / 1000 : 0.24;
+    if (!isFinite(d) || d <= 0) d = 0.24;
+    MIR.last = n;
+    MIR.dur = Math.max(0.10, Math.min(0.45, d));
+    MIR.t = 0;
+  }
+  function mirFielder(f) {
+    var m = MIR.f[f.p.pos];
+    if (!m) { m = MIR.f[f.p.pos] = { x: f.x, z: f.z, tx: f.x, tz: f.z }; }
+    m.x = f.x; m.z = f.z;
+    return m;
   }
   function onSnap(m) {
     if (!m.s || G.off !== 'A') return;
     if (!P.active) startMirrorPlay();
     var s = m.s;
+    mirStep();
     P.t = s.t || 0;
     P.phase = 'flight';
     if (s.ty) P.type = s.ty;
-    if (s.b) { P.ball = { x: s.b.x, z: s.b.z, h: s.b.h }; FSCENE.ball = P.ball; }
+    if (s.b) {
+      var pb = P.ball || { x: 0, z: 0, h: 1 };
+      MIR.ball = { x: pb.x, z: pb.z, h: pb.h, tx: s.b.x, tz: s.b.z, th: s.b.h };
+    } else MIR.ball = null;
     var seen = {};
     if (s.f) for (var i = 0; i < s.f.length; i++) {
       var d = s.f[i], f = null;
       for (var k = 0; k < G.fielders.length; k++) if (G.fielders[k].p.pos === d.p) { f = G.fielders[k]; break; }
       if (!f) continue;
       seen[d.p] = 1;
-      f.x = d.x; f.z = d.z; f.pose = d.po || 'idle'; f.run = d.r || 0;
+      var mm = mirFielder(f);
+      mm.tx = d.x; mm.tz = d.z;
+      f.pose = d.po || 'idle'; f.run = d.r || 0;
       f.chase = !!d.c; f.cover = !!d.co; f.flip = d.x > 0;
     }
     /* 이번 패킷에 없는 야수 = 제자리 — 서 있던 자리로 걸어 돌아간다 */
@@ -698,7 +763,9 @@
       var ff = G.fielders[q];
       if (!ff || seen[ff.p.pos]) continue;
       if (Math.abs(ff.x - ff.hx) > 0.4 || Math.abs(ff.z - ff.hz) > 0.4) {
-        ff.tx = ff.hx; ff.tz = ff.hz; ff.pose = 'idle'; ff.run = 0; ff.chase = false; ff.cover = false;
+        var m2 = mirFielder(ff);
+        m2.tx = ff.hx; m2.tz = ff.hz;
+        ff.pose = 'idle'; ff.run = 0; ff.chase = false; ff.cover = false;
       }
     }
     if (s.r) {
@@ -707,10 +774,13 @@
         var qq = s.r[j], key = qq.k || ('x' + j);
         var run = RR[key];
         if (!run) {
-          run = { id: key, p: findRunner(qq.n), base: qq.b || 0, from: qq.f || 0, u: qq.u || 0, dir: 1, run: 0 };
+          run = { id: key, p: findRunner(qq.n), base: qq.b || 0, from: qq.f || 0, u: qq.u || 0, dir: 1, run: 0, _u: qq.u || 0, _tu: qq.u || 0 };
           RR[key] = run;
         }
-        run.from = qq.f; run.base = qq.b; run.u = qq.u;
+        /* 베이스가 바뀐 순간(한 루를 밟음)은 보간하지 않고 바로 맞춘다 — 뒤로 미끄러지는 것처럼 보이지 않게 */
+        if (run.from !== qq.f || run.base !== qq.b) { run._u = qq.u || 0; run.u = qq.u || 0; }
+        else { run._u = run.u; run._tu = qq.u || 0; }
+        run.from = qq.f; run.base = qq.b;
         list.push(run);
       }
       P.runners = list;
@@ -722,7 +792,8 @@
       M.lastVerdict = s.v;
       try { banner('판정', s.v); } catch (e) { }
     }
-    try { updateHud(); } catch (e) { }
+    /* 상태 패킷마다 updateHud 전체(얼굴 SVG 등)를 다시 그리면 모바일에서 프레임이 끊긴다 */
+    try { (window.updateHudFast || updateHud)(); } catch (e) { }
   }
   function findRunner(name) {
     try {
@@ -735,6 +806,7 @@
   }
   function startMirrorPlay() {
     RR = {}; M.lastVerdict = '';
+    MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.last = 0;
     P.active = true; P.t = 0; P.phase = 'flight'; P.type = '';
     P.hit = P.hit || {}; P.chaser = null; P.throw = null; P.verdict = null;
     P.outsOnPlay = 0; P.endAt = 0; P.runners = [];
@@ -745,6 +817,7 @@
   }
   function endMirrorPlay() {
     P.active = false; P.runners = []; FSCENE.ball = null; RR = {};
+    MIR.f = {}; MIR.ball = null; MIR.t = 1;
     G.phase = 'ready'; G.view = 'bat';
     M.waitT = nowMs();
     try { updateHud(); } catch (e) { }
@@ -1046,21 +1119,51 @@
     send({ t: 'cmd', to: M.oppId, c: cmd });
     return true;
   }
-  function forwardSteal(to) {
+  function forwardSteal(to) { return forwardStealList([to]); }
+  /* 공격 측이 '투구가 시작된 뒤' 보내는 도루 지시 — 예고가 아니라 출발 그 자체다.
+     수비 화면에는 예약 표시·배너를 띄우지 않고, 투수가 그 공을 던진 순간 주자가 움직인다. */
+  function forwardStealList(list) {
     if (!M.active || G.off !== 'A') return false;
-    send({ t: 'cmd', to: M.oppId, c: 'steal', to2: to | 0 });
+    var arr = (list || []).map(function (x) { return x | 0; }).filter(function (x) { return x >= 2 && x <= 4; }).slice(0, 3);
+    if (!arr.length) return false;
+    send({ t: 'cmd', to: M.oppId, c: 'steal', list: arr });
     return true;
   }
   function onCmdMsg(m) {
     if (G.off !== 'B') return;
+    M.lastCmd = { c: m.c, list: m.list, to2: m.to2, at: nowMs() };
     if (!P.active && m.c !== 'steal') return;
     if (m.c === 'steal') {
-      if (G.stealPlans.length >= 3) return;
-      G.stealPlans.push({ id: 'p' + nowMs(), to: m.to2 | 0 });
-      try { banner('도루 예약', '상대 주자가 ' + (m.to2 === 2 ? '2루' : m.to2 === 3 ? '3루' : '홈') + '로 달립니다'); } catch (e) { }
+      var arr = (m.list && m.list.length) ? m.list : (m.to2 ? [m.to2] : []);
+      for (var i = 0; i < arr.length && M.qSteal.length < 3; i++) {
+        var to = arr[i] | 0;
+        if (to >= 2 && to <= 4) M.qSteal.push({ to: to, at: nowMs() });
+      }
+      safe(applyStealQueue);
       return;
     }
     try { runCommand(m.c); } catch (e) { }
+  }
+  /* 대기 중인 도루 지시를 지금 투구에 붙인다. 주자를 실제로 찾아 G.stealPlans 에 넣고
+     beginSteal 을 바로 돌린다 — 수비 화면에는 '예약' 표시가 남지 않는다. */
+  function applyStealQueue() {
+    if (!M.active || G.off !== 'B' || !M.qSteal.length) return;
+    if (!(G.phase === 'pitch' && G.pitch) || G.pitch.resolved || P.active) return;
+    var now = nowMs(), plans = [];
+    M.qSteal = M.qSteal.filter(function (q) { return now - q.at < 2500; });
+    for (var i = 0; i < M.qSteal.length; i++) {
+      var to = M.qSteal[i].to, r = null;
+      for (var j = 0; j < G.runners.length; j++) {
+        var rr = G.runners[j];
+        /* 베이스에 서 있는 주자는 done:true 다 — done 을 빼면 실제 주자를 못 찾는다 */
+        if ((rr.base | 0) === to - 1 && !rr.out && !rr.scored) { r = rr; break; }
+      }
+      if (r) plans.push({ id: r.id, to: to });
+    }
+    M.qSteal = [];
+    if (!plans.length) return;
+    G.stealPlans = plans;
+    try { beginSteal(true); } catch (e) { }
   }
 
   /* ---------------- 훅 ---------------- */
@@ -1069,7 +1172,30 @@
   function pitchGrace() { return (M.active && G.off === 'B') ? PITCH_GRACE : 0; }
   function mirrorWaits() { return M.active && G.off === 'A'; }
   function mirrorFreeze() { return M.active && G.off === 'A' && P.active; }
-  function mirrorTick() { /* 스냅샷으로만 그린다 */ }
+  /* 스냅샷 사이를 잇는 보간 — 매 프레임 호출된다(frame 의 pvpFrozen 가지). */
+  function mirrorTick(dt) {
+    if (!M.active) return;
+    MIR.t += (dt || 0);
+    var k = MIR.dur > 0 ? Math.min(1, MIR.t / MIR.dur) : 1;
+    try {
+      for (var i = 0; i < G.fielders.length; i++) {
+        var f = G.fielders[i], m = MIR.f[f.p.pos];
+        if (!m) continue;
+        f.x = m.x + (m.tx - m.x) * k;
+        f.z = m.z + (m.tz - m.z) * k;
+      }
+      if (MIR.ball) {
+        var b = MIR.ball;
+        P.ball = { x: b.x + (b.tx - b.x) * k, z: b.z + (b.tz - b.z) * k, h: b.h + (b.th - b.h) * k };
+        FSCENE.ball = P.ball;
+      }
+      for (var j = 0; j < P.runners.length; j++) {
+        var r = P.runners[j];
+        if (r._tu === undefined || r._u === undefined) continue;
+        r.u = r._u + (r._tu - r._u) * k;
+      }
+    } catch (e) { }
+  }
   function takeContact(hit) {
     if (!M.active || G.off !== 'A') return false;
     /* 내 타구는 상대(수비)가 판정한다 — 로컬 플레이는 시작하지 않는다 */
@@ -1181,8 +1307,12 @@
     snapTick: snapTick,
     forwardRun: forwardRun,
     forwardSteal: forwardSteal,
+    forwardStealList: forwardStealList,
+    applyLineup: applyOpp,
+    applyOpp: applyOpp,
+    afterStealEnd: afterStealEnd,
     pauseCpuAi: pauseCpuAi,
-    _debug: function () { return { me: ME, m: M, ch: chState, peers: peers() }; }
+    _debug: function () { return { me: ME, m: M, ch: chState, peers: peers(), stealNow: applyStealQueue }; }
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
