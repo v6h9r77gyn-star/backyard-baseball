@@ -20,7 +20,7 @@
   var CHNAME = 'byb-duel-v1';
   var PITCH_WAIT_MS = 20000;      /* 상대 투구를 기다리는 한도 */
   var PITCH_GRACE = 0.85;         /* 스윙 패킷을 기다리는 여유(초) — 늦게 오는 스윙·타격을 받아 주려고 0.34 → 0.85 */
-  var SNAP_EVERY = 0.24;          /* 상태 브로드캐스트 주기(초) — 0.13 → 0.24 (회선·프레임 부담 절반) */
+  var SNAP_EVERY = 0.17;          /* 상태 브로드캐스트 주기(초) — 0.24 에서 조금 촘촘히(공·야수 움직임 부드럽게) */
   var STATE_EXTRA = 1;            /* 상태 패킷 재전송 횟수 (4 → 2 통) */
   var PITCH_EXTRA = 1;            /* 투구 패킷 재전송 횟수 (3 → 2 통) */
   var CHAL_MS = 30000;            /* 대전 신청 유효 시간 */
@@ -160,7 +160,7 @@
     if (!ch) return;
     refreshMe();
     try {
-      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: (typeof window.BUILD === 'string' ? window.BUILD : '2026-12-10.12') });
+      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: (typeof window.BUILD === 'string' ? window.BUILD : '2026-12-10.13') });
     } catch (e) { }
   }
   function setState(s) {
@@ -411,6 +411,9 @@
       applyOpp(o.lineup);
       MY_TEAM.name = (ME.nick || '나').slice(0, 14);
       OP_TEAM.name = (M.oppNick || '상대').slice(0, 14);
+      /* 두 사람의 원래 카드 색은 서로 비슷할 수 있다 — 실시간 대전에서는 내 팀 파랑,
+         상대 팀은 확실히 대비되는 색(빨강·주황·노랑·초록)으로 다시 입힌다. */
+      try { if (window.ensureKits) window.ensureKits(true, true); } catch (e) { }
       G.opStart = { starter: '', plan: { nm: '', tag: '' } };
       buildFielders();
       updateHud();
@@ -791,9 +794,17 @@
     P.phase = 'flight';
     if (s.ty) P.type = s.ty;
     if (s.b) {
-      var pb = P.ball || { x: 0, z: 0, h: 1 };
-      MIR.ball = { x: pb.x, z: pb.z, h: pb.h, tx: s.b.x, tz: s.b.z, th: s.b.h };
-    } else MIR.ball = null;
+      if (MIR.fresh || !P.ball) {
+        /* 플레이 첫 스냅샷 — 그 자리에 그대로 (역방향 보간 금지) */
+        P.ball = { x: s.b.x, z: s.b.z, h: s.b.h };
+        MIR.ball = { x: s.b.x, z: s.b.z, h: s.b.h, tx: s.b.x, tz: s.b.z, th: s.b.h };
+        MIR.fresh = false;
+        MIR.t = 0; MIR.last = 0;
+      } else {
+        var pb = P.ball;
+        MIR.ball = { x: pb.x, z: pb.z, h: pb.h, tx: s.b.x, tz: s.b.z, th: s.b.h };
+      }
+    } else { MIR.ball = null; MIR.fresh = false; }
     var seen = {};
     if (s.f) for (var i = 0; i < s.f.length; i++) {
       var d = s.f[i], f = null;
@@ -854,6 +865,11 @@
   function startMirrorPlay() {
     RR = {}; M.lastVerdict = '';
     MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.last = 0;
+    /* 새 플레이의 첫 스냅샷은 보간하지 않고 그 자리에 그대로 놓는다.
+       전에는 직전 플레이의 공 위치(예: 홈런 뒤 담장 밖)에서 새 타구 위치로
+       보간해 공이 담장에서 홈으로 거꾸로 날아오는 장면이 생겼다 (2026-12-10.13). */
+    MIR.fresh = true;
+    P.ball = null;
     P.active = true; P.t = 0; P.phase = 'flight'; P.type = '';
     P.hit = P.hit || {}; P.chaser = null; P.throw = null; P.verdict = null;
     P.outsOnPlay = 0; P.endAt = 0; P.runners = [];
@@ -864,7 +880,7 @@
   }
   function endMirrorPlay() {
     P.active = false; P.runners = []; FSCENE.ball = null; RR = {};
-    MIR.f = {}; MIR.ball = null; MIR.t = 1;
+    MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.fresh = true;
     G.phase = 'ready'; G.view = 'bat';
     M.waitT = nowMs();
     try { updateHud(); } catch (e) { }
@@ -1244,7 +1260,19 @@
       }
       if (MIR.ball) {
         var b = MIR.ball;
-        P.ball = { x: b.x + (b.tx - b.x) * k, z: b.z + (b.tz - b.z) * k, h: b.h + (b.th - b.h) * k };
+        var tx = b.x + (b.tx - b.x) * k, tz = b.z + (b.tz - b.z) * k, th = b.h + (b.th - b.h) * k;
+        /* 스냅샷이 늦게 오면 보간이 한 프레임에 수십 ft 를 건너뛰어 공이 튀어 보였다 —
+           공 속도를 최대 210ft/s 로 제한해 따라가게 한다 (2026-12-10.13). */
+        if (P.ball) {
+          var dx = tx - P.ball.x, dz = tz - P.ball.z, dh = th - P.ball.h;
+          var step = Math.sqrt(dx * dx + dz * dz + dh * dh * 0.36);
+          var maxStep = 210 * (dt || 0.016);
+          if (step > maxStep && step > 0.001) {
+            var sc = maxStep / step;
+            tx = P.ball.x + dx * sc; tz = P.ball.z + dz * sc; th = P.ball.h + dh * sc;
+          }
+        }
+        P.ball = { x: tx, z: tz, h: th };
         FSCENE.ball = P.ball;
       }
       for (var j = 0; j < P.runners.length; j++) {
