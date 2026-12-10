@@ -201,6 +201,12 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .acts.pitchmode .act.p-break.on{border-left-color:#123a5e}
 .acts.pitchmode .act.p-off.on{border-left-color:#1b4a20}
 .acts.pitchmode .act.p-knuckle.on{border-left-color:#3a1a50}
+.acts.pitchmode .act.p-zig{border-left:4px solid #d4a017}
+.acts.pitchmode .act.p-zig.on{border-left-color:#a06a00}
+.acts.pitchmode .act.p-zig b{color:#6d4400}
+.acts.pitchmode .act.p-zig .tagx{color:#8a5a10;font-weight:700}
+.acts.pitchmode .act.p-zig.soldout{opacity:.5}
+.acts.pitchmode .act.p-zig.soldout .tagx{color:#7a5a24;font-weight:400}
 
 .juice{
   width:100%;height:30px;border-radius:7px;position:relative;
@@ -1853,7 +1859,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 
 /* ---- 팩 종류 선택 ---- */
 .pack-types{display:flex;gap:4px;margin:0 0 6px;flex-wrap:wrap}
-.ptype{flex:1 1 0;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 3px;border-radius:9px;
+.ptype{flex:1 1 30%;display:flex;flex-direction:column;align-items:center;gap:1px;padding:5px 3px;border-radius:9px;
   font-family:var(--ui);color:#4a3413;background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
 .ptype b{font-size:8.5px;font-weight:700;white-space:normal;line-height:1.12;text-align:center}
 .ptype i{font-style:normal;font-family:var(--disp);font-size:15px;line-height:1;color:#2a1c06}
@@ -1864,8 +1870,28 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ptype.p-silver.on{border-color:#4e657a;background:linear-gradient(#ffffff,#b3c3d1)}
 .ptype.p-gold.on{border-color:#7d5500;background:linear-gradient(#fffbe0,#e8b207)}
 /* 선택팩 — 원하는 선수 고르기 */
-.ptype.p-choice_bronze,.ptype.p-choice_silver,.ptype.p-choice_gold{flex:1 1 31%}
+.ptype.p-choice_bronze,.ptype.p-choice_silver,.ptype.p-choice_gold{flex:1 1 30%}
 .ptype.p-choice_bronze.on,.ptype.p-choice_silver.on,.ptype.p-choice_gold.on{background:linear-gradient(#e9f4ff,#9ecbf1);border-color:#2b5c8c}
+
+/* ---- 🛒 상점 ---- */
+.shop-list{display:flex;flex-direction:column;gap:7px;margin:2px 0}
+.shop-row{display:flex;align-items:center;gap:8px;padding:8px 9px;border-radius:11px;
+  background:rgba(74,52,19,.06);border:1.5px solid rgba(74,52,19,.22)}
+.shop-row .em{font-size:21px;line-height:1;flex:0 0 auto}
+.shop-row .info{flex:1 1 auto;min-width:0}
+.shop-row .info b{display:block;font-family:var(--ui);font-size:11px;color:#2a1c06;line-height:1.2}
+.shop-row .info span{display:block;font-size:8.3px;line-height:1.35;color:#6a4a1a;margin-top:1px}
+.shop-row .info u{display:block;text-decoration:none;font-size:8px;color:#8a6a22;margin-top:2px}
+.shop-row .buy{flex:0 0 auto;width:78px;min-height:34px;border-radius:9px;padding:2px 4px;
+  font-family:var(--ui);font-size:9.5px;font-weight:700;line-height:1.15;color:#3f2400;
+  background:linear-gradient(#ffeaa4,#ffc42e);border:2px solid #5e3d00;box-shadow:0 3px 0 #4a3000}
+.shop-row .buy:disabled{opacity:.5;filter:saturate(.35);box-shadow:0 3px 0 #6b5636}
+.shop-row .buy:active:not(:disabled){transform:translateY(1px);box-shadow:0 2px 0 #4a3000}
+.shop-row .buy i{display:block;font-style:normal;font-size:8px;font-weight:400;opacity:.85}
+.walletline{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:7px;font-family:var(--ui);font-size:9px;color:#f6e9c0}
+.walletline span{padding:3px 8px;border-radius:9px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28)}
+.walletline b{color:#ffe89a;font-size:10px}
+.pt-chip b.str{color:#8a5a12}
 .choice-hd{display:flex;flex-direction:column;gap:1px;margin:2px 0 5px;font-family:var(--ui);color:#2a1c06}
 .choice-hd b{font-size:11px}
 .choice-hd span{font-size:8.5px;color:#6d5320}
@@ -2411,9 +2437,11 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
     </div>
     <button class="luopen" id="lineBtnTitle">라인업 · 수비 위치</button>
     <div class="cardrow">
-      <button class="luopen" id="collBtn" type="button">🃏 선수 보관함 <i id="collCnt">13</i></button>
+      <button class="luopen" id="collBtn" type="button">🃏 보관함 <i id="collCnt">13</i></button>
       <button class="luopen" id="packBtn" type="button">🎁 카드 뽑기 <i id="packCnt">2</i></button>
+      <button class="luopen" id="shopBtn" type="button">🛒 상점</button>
     </div>
+    <div class="walletline" id="walletLine"></div>
     <div class="rotline" id="rotLine"></div>
     <button class="luopen" id="pracBtn">배팅 프랙티스 · 미스터 클랭키</button>
     <div class="ctarow">
@@ -2572,7 +2600,22 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">선수 카드 <b>610장</b> · 6등급(레전드·플래티넘·다이아·골드·실버·브론즈)<br>이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15% · 다이아 6% · 플래티넘 2% · 레전드 0.5%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드리고, 관리자 선물로는 <b>다이아·플래티넘·레전드 팩</b>과 <b>등급별 선수 선택팩</b> 6종을 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">선수 카드 <b>610장</b> · 6등급(레전드·플래티넘·다이아·골드·실버·브론즈)<br>이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15% · 다이아 6% · 플래티넘 2% · 레전드 0.5%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>🛒 <b>상점</b>에서 <b>1,000⭐</b>로 <b>브론즈·실버·골드 랜덤팩</b>을 살 수 있어요. 매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드리고, 관리자 선물로는 <b>다이아·플래티넘·레전드 팩</b>과 <b>등급별 선수 선택팩</b> 6종을 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+    </div>
+  </div>
+
+  <!-- 🛒 상점 -->
+  <div class="sheet" id="shopSheet" role="dialog" aria-modal="true" aria-labelledby="shopTitle">
+    <div class="sheet-card">
+      <div class="sh-hd">
+        <b id="shopTitle">🛒 상점</b>
+        <span class="sh-sub" id="shopWallet">0P · 0⭐</span>
+        <button class="sh-x" id="shopX" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="shop-list" id="shopList"></div>
+      <p class="sh-note" id="shopNext"></p>
+      <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타는 오류 신고·어려움 이상 승리·3시간 접속 보상으로 모읍니다.<br>브론즈·실버·골드 랜덤팩은 3시간마다 오는 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
+      <button class="sh-guest" id="shopClose" type="button">닫기</button>
     </div>
   </div>
 
@@ -7451,7 +7494,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.15';
+const BUILD = '2026-12-10.16';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8679,7 +8722,9 @@ const PITCH_DEF = {
   KN: { nm: '너클',   en: 'KNUCKLE',  base: 1.18, brk: 0.25, side: 'none',  arc: 0.15,  drop: 0.45, wob: 0.55, h0: 6.3,  ctl: 1.30, cost: 2.0, spotK: 1.20, tag: '회전 없이 흔들린다' },
   SB: { nm: '슬로볼', en: 'SLOWBALL', base: 1.14, brk: 0.05, side: 'none',  arc: 1.80,  drop: 0.45, wob: 0,    h0: 6.6,  ctl: 1.16, cost: 2.3, spotK: 1.12, tag: '느린 공' },
   LH: { nm: '레프트 훅', en: 'LEFT HOOK', base: 0.90, brk: 1.00, side: 'fixL', arc: -0.95, drop: 0.20, wob: 0,    h0: 6.3,  ctl: 1.06, cost: 2.9, spotK: 1.08, tag: '왼쪽으로 크게 휜다' },
-  RH: { nm: '라이트 훅', en: 'RIGHT HOOK', base: 0.90, brk: 1.00, side: 'fixR', arc: -0.95, drop: 0.20, wob: 0,    h0: 6.3,  ctl: 1.06, cost: 2.9, spotK: 1.08, tag: '오른쪽으로 크게 휜다' }
+  RH: { nm: '라이트 훅', en: 'RIGHT HOOK', base: 0.90, brk: 1.00, side: 'fixR', arc: -0.95, drop: 0.20, wob: 0,    h0: 6.3,  ctl: 1.06, cost: 2.9, spotK: 1.08, tag: '오른쪽으로 크게 휜다' },
+  /* 특수 지그재그 공 — 상점에서 사서 쓰는 특수구 (좌우로 크게 휜다) */
+  ZIGBALL: { nm: '지그재그 공', en: 'ZIGZAG', base: 0.84, brk: 0.60, side: 'none', arc: -0.70, drop: 0.10, wob: 0, h0: 6.2, ctl: 1.02, cost: 3.6, spotK: 1.16, tag: '좌우로 크게 갈지자로 휜다' }
 };
 /* 예전 세이브·테스트 훅의 이름도 계속 받는다 */
 const PITCH_ALIAS = { HEAT: 'FF', SLOWBALL: 'SB', LHOOK: 'LH', RHOOK: 'RH' };
@@ -8777,6 +8822,7 @@ function iconFor(k) {
   if (k === 'SB') return '<svg viewBox="0 0 24 24"><circle cx="12" cy="11" r="6" fill="#fff" stroke="#6f7f8f" stroke-width="1.5"/><path d="M6 11h12" stroke="#c33" stroke-width="1.1" stroke-dasharray="2 2.4"/><path d="M8 19h8" stroke="#6f7f8f" stroke-width="1.6" stroke-linecap="round"/></svg>';
   if (k === 'LH') return '<svg viewBox="0 0 24 24"><path d="M20 5C10 6 5 11 5 19" stroke="#2f6fc0" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="20" cy="5" r="2.5" fill="#fff" stroke="#2f6fc0" stroke-width="1.3"/></svg>';
   if (k === 'RH') return '<svg viewBox="0 0 24 24"><path d="M4 5c10 1 15 6 15 14" stroke="#2f6fc0" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="4" cy="5" r="2.5" fill="#fff" stroke="#2f6fc0" stroke-width="1.3"/></svg>';
+  if (k === 'ZIGBALL') return '<svg viewBox="0 0 24 24"><path d="M3 17l4-9 4 9 4-9 4 9" stroke="#d4a017" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="6" r="2.3" fill="#fff" stroke="#a06a00" stroke-width="1.3"/></svg>';
   return '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2" fill="#fff" stroke="#7a4a12" stroke-width="1.3"/><path d="M5 18h13" stroke="#7a4a12" stroke-width="2.2"/></svg>';
 }
 /* 구종 성격별 테두리 색 — 빠른 공(붉은) · 횡변화(파란) · 완급(초록) · 너클(보라) */
@@ -8784,6 +8830,7 @@ function pitchCls(k) {
   if (k === 'FF' || k === 'SI' || k === 'CT') return 'p-fast';
   if (k === 'SL' || k === 'SV' || k === 'LH' || k === 'RH') return 'p-break';
   if (k === 'KN') return 'p-knuckle';
+  if (k === 'ZIGBALL') return 'p-zig';
   if (k === 'CB' || k === 'CH' || k === 'FS' || k === 'SB') return 'p-off';
   return '';
 }
@@ -8792,18 +8839,31 @@ function buildActs() {
   if (!box) return;
   box.innerHTML = '';
   const pitching = G.off !== 'A';
-  const keys = pitching ? arsenalFor(G.pitcher).concat(['WALK']) : ['POWER', 'LINE', 'GROUND', 'BUNT'];
+  /* 특수 지그재그 공 — 상점에서 산 개수만큼 구종 패널에 버튼이 생긴다 */
+  let zigN = 0;
+  try { zigN = (window.CardGame && window.CardGame.zigzag) ? (window.CardGame.zigzag() | 0) : 0; } catch (e) { zigN = 0; }
+  let keys = pitching ? arsenalFor(G.pitcher).concat(['WALK']) : ['POWER', 'LINE', 'GROUND', 'BUNT'];
+  if (pitching) {
+    const w = keys.indexOf('WALK');
+    if (w >= 0) keys.splice(w, 0, 'ZIGBALL'); else keys.push('ZIGBALL');   /* 상점에서 산 특수 지그재그 공 */
+  }
+  if (pitching && G.pitchType === 'ZIGBALL' && zigN <= 0) G.pitchType = arsenalFor(G.pitcher)[0] || 'FF';
   if (pitching && keys.indexOf(G.pitchType) < 0) G.pitchType = arsenalFor(G.pitcher)[0] || 'FF';
   box.classList.toggle('pitchmode', pitching);
   for (const k of keys) {
     const b = document.createElement('button');
     const d = pitching && k !== 'WALK' ? pdefOf(k) : ACT_DEF[k];
-    const label = pitching && k !== 'WALK' ? d.nm : d.label;
-    const sub = pitching && k !== 'WALK' ? d.en : d.sub;
+    const isZig = k === 'ZIGBALL';
+    const label = isZig ? '지그재그 공' : (pitching && k !== 'WALK' ? d.nm : d.label);
+    const sub = isZig ? (zigN > 0 ? '보유 ' + zigN + '개' : '상점에서 구매') : (pitching && k !== 'WALK' ? d.en : d.sub);
     b.className = 'act' + (k === 'FF' || k === 'POWER' ? ' heat' : '') + (k === 'WALK' ? ' walk' : '') +
       (pitching ? ' ' + pitchCls(k) : '');
     b.dataset.k = k;
-    if (pitching && k !== 'WALK') b.title = d.nm + ' · ' + d.tag;
+    if (isZig) {
+      b.title = zigN > 0 ? '특수 지그재그 공 · 보유 ' + zigN + '개 · 투구 1회마다 1개 사용' : '특수 지그재그 공이 없어요 · 상점에서 200P에 살 수 있어요';
+      if (zigN <= 0) { b.disabled = true; b.classList.add('soldout'); }
+    }
+    else if (pitching && k !== 'WALK') b.title = d.nm + ' · ' + d.tag;
     b.innerHTML = '<span class="ic">' + iconFor(k) + '</span><b>' + label + '</b><span class="tagx">' + sub + '</span>';
     b.addEventListener('click', () => onAct(k));
     box.appendChild(b);
@@ -9657,6 +9717,14 @@ function releasePitch(x1, h1, type, spec) {
     u: 0, x: 0, h: h0, z: 57,
     inZone: false
   };
+  /* 특수 지그재그 공 — 실제로 던졌을 때만 1개 차감. 궤적은 type 으로 그리므로
+     PvP 에서도 pitch 패킷의 type 만으로 공격 측에 같은 지그재그가 재현된다. */
+  if (type === 'ZIGBALL' && G.off === 'B') {
+    G.pitch.zig = 1;
+    try { if (window.CardGame && window.CardGame.useZigzag) window.CardGame.useZigzag(1); } catch (e) { }
+    try { banner('특수 지그재그 공!', '좌우로 크게 휘며 날아갑니다', 'warn'); } catch (e) { }
+    try { buildActs(); } catch (e) { }
+  }
   if (stamBefore >= 30 && ps.stam < 30 && !ps.warned) {
     ps.warned = true;
     setTimeout(() => { if (!G.over && G.pitcher === pit) banner('스태미나 저하', pit.n + ' · 구위와 제구가 흔들린다', 'warn'); }, 900);
@@ -11055,14 +11123,21 @@ function showOverPanel(win, tie) {
 /* 결과 판에 붙는 포인트 내역 줄 — 승리·점수차·삼진·홈런을 항목별로 (계정 층이 window.__PTS_LAST 에 남긴다) */
 function ptsBreakdownLine() {
   var r = window.__PTS_LAST;
-  if (!r || !r.ok || !r.raw || !r.points) return '';
-  var parts = [];
-  if (r.base) parts.push('승리·점수차 ' + r.base.toLocaleString('ko-KR') + 'P');
-  if (r.ks) parts.push('삼진 ' + r.ks + '×20 +' + (r.ks * 20).toLocaleString('ko-KR') + 'P');
-  if (r.hr) parts.push('홈런 ' + r.hr + '×30 +' + (r.hr * 30).toLocaleString('ko-KR') + 'P');
-  if (!parts.length) return '';
-  return '<span>포인트 +' + r.points.toLocaleString('ko-KR') + 'P · ' + parts.join(' · ') +
-    (r.capped ? ' · 오늘 한도 적용' : '') + ' · 보유 ' + r.total.toLocaleString('ko-KR') + 'P</span>';
+  var out = [];
+  if (r && r.ok && r.raw && r.points) {
+    var parts = [];
+    if (r.base) parts.push('승리·점수차 ' + r.base.toLocaleString('ko-KR') + 'P');
+    if (r.ks) parts.push('삼진 ' + r.ks + '×20 +' + (r.ks * 20).toLocaleString('ko-KR') + 'P');
+    if (r.hr) parts.push('홈런 ' + r.hr + '×30 +' + (r.hr * 30).toLocaleString('ko-KR') + 'P');
+    if (parts.length) out.push('<span>포인트 +' + r.points.toLocaleString('ko-KR') + 'P · ' + parts.join(' · ') +
+      (r.capped ? ' · 오늘 한도 적용' : '') + ' · 보유 ' + r.total.toLocaleString('ko-KR') + 'P</span>');
+  }
+  var sl = window.__STAR_LAST;
+  if (sl && sl.n) {
+    out.push('<span>스타 +' + sl.n.toLocaleString('ko-KR') + '⭐ · ' +
+      ((sl.diff | 0) >= 3 ? '매우 어려움' : '어려움') + ' 승리 보상</span>');
+  }
+  return out.join('');
 }
 
 function saveRecord(win, tie) {
@@ -14233,6 +14308,13 @@ function pitchPos(p, u) {
   const lat = Math.sin(Math.PI * Math.pow(u, 0.72)) * (0.55 + 0.45 * u);
   let x = lerp(p.x0, p.x1, u) + (p.bend || 0) * lat;
   let h = lerp(p.h0, p.h1, u) + (p.arc === undefined ? -1.1 : p.arc) * Math.sin(Math.PI * u);
+  /* 특수 지그재그 공 — 홈으로 가는 동안 좌우로 크게 갈지자(사인파)로 휜다.
+     양 끝(u=0,1)에서는 0이라 릴리스 지점과 목표 지점은 그대로다. */
+  if (p.type === 'ZIGBALL') {
+    const ph = u * Math.PI * 2 * 2.5;
+    x += Math.sin(ph) * 1.85 * Math.sin(Math.PI * u);
+    h += Math.cos(ph * 0.5) * 0.30 * Math.sin(Math.PI * u);
+  }
   /* 구종별 낙차·너클 흔들림 — 커브·체인지업·스플리터가 홈 앞에서 떨어지고,
      너클은 회전 없이 좌우로 흔들린다 */
   if (p.drop) h -= p.drop * Math.pow(clamp((u - 0.40) / 0.60, 0, 1), 2);
@@ -14816,6 +14898,18 @@ window.__test = {
   newGame, playerSwing, playerPitchAt, beginWindup, runCommand,
   forcePitch: (x1, h1, type) => { if (G.phase === 'ready' || G.phase === 'windup') { G.pendingPitch = { x1: x1, h1: h1, type: type || 'FF' }; throwNow(); } },
   pitchNow: (x1, h1, type, spec) => { releasePitch(x1, h1, type || 'FF', spec); },
+  /* QA: 3시간 접속 보상 시각을 {@ms} 전으로 돌려 장기 미접속을 재현한다 (?debug=1 전용) */
+  setLoginRewardAt: (ago) => {
+    try { if (window.CardGame && window.CardGame.setLoginRewardAt) return window.CardGame.setLoginRewardAt(Date.now() - Math.max(0, +ago || 0)); } catch (e) { }
+    return null;
+  },
+  /* QA: 지금 떠 있는 공의 궤적 표본 (지그재그 확인용) */
+  pitchSamples: (n) => {
+    if (!G.pitch) return null;
+    const a = [];
+    for (let i = 0; i <= (n || 10); i++) { const q = pitchPos(G.pitch, i / (n || 10)); a.push([+q.x.toFixed(2), +q.h.toFixed(2)]); }
+    return a;
+  },
   perfectSwing: () => {
     const p = G.pitch; if (!p) return false;
     p.t = Math.max(0, p.dur - 0.055);
@@ -15046,7 +15140,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10k"></script>
+<script src="cards.js?v=2026-12-11a"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15080,7 +15174,9 @@ window.__test = {
     adminSheet: q('adminSheet'), adminBody: q('adminBody'), adminSub: q('adminSub'),
     adminX: q('adminX'), adminRefresh: q('adminRefresh'),
     masterSheet: q('masterSheet'), masterTitle: q('masterTitle'), masterBody: q('masterBody'), masterSub: q('masterSub'),
-    masterX: q('masterX'), masterClose: q('masterClose')
+    masterX: q('masterX'), masterClose: q('masterClose'),
+    shopSheet: q('shopSheet'), shopList: q('shopList'), shopWallet: q('shopWallet'),
+    shopX: q('shopX'), shopClose: q('shopClose'), shopNext: q('shopNext')
   };
 
   var st = { user: null, nick: '', mode: 'in', busy: false, saving: false, timer: 0, admin: false, qa: false, dirty: false, rankTab: 'normal', saveFail: 0, retryT: 0 };
@@ -15145,6 +15241,9 @@ window.__test = {
           s.masterPtsDay = mp2.day;
           s.masterPtsToday = mp2.today;
         }
+        if (window.CardGame.stars) s.stars = window.CardGame.stars();
+        if (window.CardGame.zigzag) s.zigzagBalls = window.CardGame.zigzag();
+        if (window.CardGame.loginRewardAt) s.lastLoginRewardAt = window.CardGame.loginRewardAt();
       }
     } catch (e) { }
     if (st.admin) s.admin = 1;
@@ -15736,6 +15835,7 @@ window.__test = {
     if (st.nick) lsSet(NICK_KEY, st.nick);
     renderAuth();                 /* 카드 쪽 signedIn 이 머저 켜져야 출석 보상이 들어간다 */
     claimDaily();
+    claimLoginReward();           /* 3시간 접속 보상 — 접속했을 때만 1회분 */
     pollGifts();
   }
 
@@ -15938,6 +16038,7 @@ window.__test = {
     if (open('bugSheet')) return ['bug', '오류 신고 작성 중'];
     if (open('lineup')) return ['lineup', '라인업 편집 중'];
     if (open('packSheet')) return ['pack', '카드팩 개봉 중'];
+    if (open('shopSheet')) return ['shop', '상점 보는 중'];
     if (open('collSheet')) return ['coll', '카드 보관함 보는 중'];
     if (open('cardSheet')) return ['card', '카드 상세 보는 중'];
     if (open('rankSheet')) return ['rank', '순위표 보는 중'];
@@ -15954,7 +16055,7 @@ window.__test = {
     title: '타이틀 화면', coll: '카드 보관함', card: '카드 상세', pack: '카드팩 개봉', lineup: '라인업 편집',
     game: '경기 중', master: '랭킹 마스터 대결', rank: '순위표', admin: '관리자 패널', record: '내 기록',
     bug: '오류 신고 작성', auth: '로그인 화면', player: '플레이어 정보', opp: '상대 라인업', over: '경기 결과',
-    login: '로그인 · 회원 전환'
+    shop: '상점', login: '로그인 · 회원 전환'
   };
   function activityLabel(a) {
     if (!a || !a.s) return '기록 없음';
@@ -16146,6 +16247,18 @@ window.__test = {
       ui.bugTtl.value = '';
       ui.bugBody.value = '';
       say('오류 신고 접수 완료');
+      /* 오류 신고 보상 — 정상 접수된 로그인 계정에만 200스타 (번 제출·실패는 지급 없음) */
+      var bugStars = 0;
+      try {
+        if (st.user && window.CardGame && window.CardGame.addStars) bugStars = window.CardGame.addStars(200);
+      } catch (e) { bugStars = 0; }
+      if (bugStars) {
+        ui.bugMsg.textContent += ' · +' + bugStars + '⭐';
+        setTimeout(function () { say('🐛 오류 신고 보상 · +' + bugStars + '⭐'); try { beep('safe'); } catch (e) { } }, 900);
+        pushSoon();
+      } else if (!st.user) {
+        ui.bugMsg.textContent += ' · 로그인하면 신고 보상 200⭐를 받을 수 있어요';
+      }
     } catch (e) {
       ui.bugMsg.className = 'bug-msg';
       ui.bugMsg.textContent = '보내지 못했어요 · ' + shortErr(e);
@@ -16154,6 +16267,95 @@ window.__test = {
       ui.bugGo.disabled = false;
       ui.bugGo.textContent = '신고 보내기';
     }
+  }
+
+  /* ---------- 🛒 상점 ----------
+     재분배권 500P · 특수 지그재그 공 200P · 브론즈·실버·골드 랜덤팩 1,000⭐ */
+  var shopBusy = false;
+  function openShop() {
+    if (!ui.shopSheet) return;
+    renderShop();
+    ui.shopSheet.classList.add('show');
+    beep('catch');
+  }
+  function closeShop() {
+    if (ui.shopSheet) ui.shopSheet.classList.remove('show');
+  }
+  function shopPriceText(it) {
+    return it.cur === 'stars' ? it.price.toLocaleString('ko-KR') + '⭐' : it.price.toLocaleString('ko-KR') + 'P';
+  }
+  function renderShop() {
+    var box = ui.shopList;
+    if (!box) return;
+    var s = null;
+    try { s = (window.CardGame && window.CardGame.shop) ? window.CardGame.shop() : null; } catch (e) { s = null; }
+    if (!s) { box.innerHTML = '<div class="rv-empty">상점을 불러오지 못했어요. 잠시 뒤 다시 열아 주세요.</div>'; return; }
+    if (ui.shopWallet) ui.shopWallet.textContent = s.points.toLocaleString('ko-KR') + 'P · ' + s.stars.toLocaleString('ko-KR') + '⭐';
+    if (ui.shopNext) {
+      var left = 0;
+      try { left = window.CardGame.loginRewardLeft ? window.CardGame.loginRewardLeft() : 0; } catch (e) { left = 0; }
+      if (!s.signedIn) ui.shopNext.textContent = '로그인하면 3시간마다 접속 보상 100⭐ + 300P를 받아요.';
+      else if (left > 0) {
+        var mm = Math.ceil(left / 60000);
+        ui.shopNext.textContent = '다음 접속 보상까지 ' + (mm >= 60 ? Math.floor(mm / 60) + '시간 ' + (mm % 60) + '분' : mm + '분') + ' · 접속한 때만 받고 안 하면 사라져요.';
+      } else ui.shopNext.textContent = '지금 접속 보상 1회분(100⭐ + 300P)을 받을 수 있어요 — 접속하면 자동 지급됩니다.';
+    }
+    box.innerHTML = s.items.map(function (it) {
+      var ownTxt = it.key === 'goldpack' ? '보유 랜덤팩 ' + it.own + '개' : '보유 ' + it.own + '개';
+      var why = it.can ? '구매' : (s.signedIn ? '잔액 부족' : '로그인 필요');
+      return '<div class="shop-row" data-k="' + it.key + '">' +
+        '<span class="em">' + it.em + '</span>' +
+        '<span class="info"><b>' + esc(it.nm) + '</b><span>' + esc(it.desc) + '</span><u>' + ownTxt + '</u></span>' +
+        '<button class="buy" id="buy_' + it.key + '" type="button"' + (it.can ? '' : ' disabled') + '>' +
+        shopPriceText(it) + '<i>' + why + '</i></button>' +
+        '</div>';
+    }).join('');
+    s.items.forEach(function (it) {
+      var b = q('buy_' + it.key);
+      if (b) b.addEventListener('click', function () { buyShopItem(it.key); });
+    });
+  }
+  function buyShopItem(key) {
+    if (shopBusy) return;
+    shopBusy = true;
+    var r = null;
+    try { r = (window.CardGame && window.CardGame.buyShop) ? window.CardGame.buyShop(key) : null; } catch (e) { r = null; }
+    shopBusy = false;
+    if (!r) { say('상점을 불러오지 못했어요'); return; }
+    if (!r.ok) { say('🛒 ' + (r.why || '구매하지 못했어요')); try { beep('out'); } catch (e) { } renderShop(); return; }
+    say('🛒 ' + r.text + ' · 보유 ' + r.points.toLocaleString('ko-KR') + 'P / ' + r.stars.toLocaleString('ko-KR') + '⭐');
+    try { beep('safe'); } catch (e) { }
+    renderShop();
+    pushSoon();
+  }
+
+  /* ---------- 스타 보상 — 어려움 승리 200 · 매우 어려움 승리 500 ---------- */
+  function awardStars(win, diff) {
+    try { window.__STAR_LAST = null; } catch (e) { }
+    if (!win || !st.user || !window.CardGame || !window.CardGame.addStars) return 0;
+    var d = diff | 0;
+    var n = d >= 3 ? 500 : d === 2 ? 200 : 0;
+    if (!n) return 0;
+    var got = 0;
+    try { got = window.CardGame.addStars(n); } catch (e) { got = 0; }
+    if (got) {
+      try { window.__STAR_LAST = { n: got, diff: d }; } catch (e) { }
+      say('⭐ ' + (d >= 3 ? '매우 어려움' : '어려움') + ' 승리 보상 · +' + got + '⭐');
+      try { beep('safe'); } catch (e) { }
+    }
+    return got;
+  }
+
+  /* ---------- 3시간 접속 보상 — 접속했을 때만 1회분 (100⭐ + 300P) ---------- */
+  function claimLoginReward() {
+    if (!st.user || !window.CardGame || !window.CardGame.claimLoginReward) return;
+    var r = null;
+    try { r = window.CardGame.claimLoginReward(); } catch (e) { r = null; }
+    if (!r || !r.ok) return;
+    say('⏱ 접속 보상 · +' + r.stars + '⭐ · +' + r.points + 'P');
+    try { beep('safe'); } catch (e) { }
+    if (ui.shopSheet && ui.shopSheet.classList.contains('show')) renderShop();
+    pushSoon();
   }
 
   /* ---------- 랭킹 (일반 · 랭킹 마스터) ---------- */
@@ -17361,6 +17563,8 @@ window.__test = {
       } catch (e) { }
       /* 승리 포인트: 400P + (점수 차 × 200P) — 로그인 회원만 */
       try { awardPoints(win, (typeof G !== 'undefined' ? (G.sc.A - G.sc.B) : 0), false, { ks: (typeof G !== 'undefined' && G.ks ? (G.ks.A | 0) : 0), hr: (typeof G !== 'undefined' ? (G.hr | 0) : 0) }); } catch (e) { }
+      /* 승리 스타: 어려움 +200⭐ · 매우 어려움 +500⭐ (기존 포인트·팩 보상은 그대로) */
+      try { awardStars(win, (typeof G !== 'undefined' ? (G.diff | 0) : 1)); } catch (e) { }
       if (st.user) pushSoon();
       else {
         /* 로그인 없이 플레이한 판도 상세히 남긴다 (지시 28·29) */
@@ -17390,6 +17594,9 @@ window.__test = {
   on(ui.oppX, 'click', function () { closeSheet(ui.oppSheet); });
   on(ui.oppClose, 'click', function () { closeSheet(ui.oppSheet); });
   on(ui.bugBtn, 'click', openBug);
+  on(q('shopBtn'), 'click', openShop);
+  on(ui.shopX, 'click', closeShop);
+  on(ui.shopClose, 'click', closeShop);
   on(ui.toBug, 'click', openBug);
   on(q('bugGame'), 'click', openBug);        // 경기 중 HUD의 🐛 신고
   on(ui.bugX, 'click', function () { closeBug(); });
@@ -17472,6 +17679,8 @@ window.__test = {
   /* 관리자 선물 — 8초마다 새 선물을 확인해 자동 수령 */
   setTimeout(function () { pollGifts(); }, 2500);
   setInterval(function () { pollGifts(); }, 8000);
+  /* 3시간 접속 보상 — 접속 중에도 3시간이 도래하면 한 번더 확인 */
+  setInterval(function () { if (st.user) claimLoginReward(); }, 60000);
   if (window.CardGame && window.CardGame.setSignedIn) window.CardGame.setSignedIn(false, false);
   (async function () {
     if (!BYBCloud.configured) { say('로그인 서버에 연결하지 못했어요 · 새로고침해 주세요'); return; }
