@@ -92,10 +92,10 @@
   }
   function applyStats(st) {
     if (!st) return;
-    var mine = myNames();
     try {
       Object.keys(st).forEach(function (n) {
-        if (mine[n]) return;                       /* 내 팀 선수 기록은 이 화면이 정본 */
+        /* 두 팀이 같은 이름의 카드를 쓸 수 있다(같은 610장 풀). 그때도 양쪽 화면이 같은 값을 보이도록
+           '내 것만 남기고 버리기' 대신 칸마다 큰 값으로 합친다 (.15) */
         var v = st[n]; if (!v || !v.length) return;
         var cur = (G.stats && G.stats[n]) || {};
         /* 늦게 도착한 옛 패킷이 방금 쌓은 기록을 되돌리지 않게 칸마다 큰 값을 남긴다 */
@@ -137,15 +137,8 @@
   function applyPstat(ps) {
     if (!ps) return;
     /* 내가 실제로 던진 투수만 내 정본 — 같은 이름의 카드가 벤치에 있어도 상대 투수 기록을 받는다 */
-    var mine = {};
-    try {
-      (G.pitOrder.A || []).forEach(function (n) { mine[n] = 1; });
-      var stf = MY_TEAM.staff || {};
-      (stf.start || []).concat(stf.bull || []).forEach(function (p) { if (p && p.n) mine[p.n] = 1; });
-    } catch (e) { }
     try {
       Object.keys(ps).forEach(function (n) {
-        if (mine[n]) return;
         var v = ps[n]; if (!v) return;
         var cur = (G.pstat && G.pstat[n]) || { stam: 70 };
         var mx = function (a, b) { return Math.max(a | 0, b | 0); };   /* 누적 기록은 큰 값 유지 */
