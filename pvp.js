@@ -1,0 +1,1030 @@
+/* 동네 뒷마당 야구 — 실시간 3이닝 PvP 대전
+ * ------------------------------------------------------------------
+ *  · 접속 목록/신청/수락: Supabase Realtime Presence + Broadcast (테이블 DDL 없음)
+ *  · 경기 동기화: 반이닝마다 '수비 팀' 클라이언트가 심판(호스트)이 된다.
+ *      - 공격(타격) 측 : 투구 파라미터를 받아 같은 공을 보고 스윙 → 결과(타구 속도·발사각·
+ *                        방향·스윙 종류 / 볼·스트라이크·파울)를 브로드캐스트. 주루 지시도 전송.
+ *      - 수비(투구) 측 : 구종·코스 선택 → 투구(pitch_start), 물리/아웃/득점 판정 권한,
+ *                        130ms 간격 + 핵심 이벤트마다 상태 브로드캐스트(스코어·아웃·주자·야수).
+ *    공격 측은 자기 팀 공격 반이닝 동안 로컬 물리를 돌리지 않고 호스트의 상태를 그대로 그린다
+ *    (지연·역할 분리). 수비 반이닝에는 호스트로서 CPU 타자 대신 상대 스윙 결과를 적용한다.
+ *
+ *  index.html 쪽 훅(전부 try/catch 로 감싸 게임이 멈추지 않게):
+ *    blockAutoPitch / pitchGrace / mirrorWaits / mirrorFreeze / mirrorTick
+ *    onPitch / afterSwing / takeContact / afterPlayStart / afterPlayEnd / afterHalfStart
+ *    afterGameOver / forwardRun / forwardSteal / pauseCpuAi
+ */
+(function () {
+  'use strict';
+
+  var CHNAME = 'byb-duel-v1';
+  var PITCH_WAIT_MS = 20000;      /* 상대 투구를 기다리는 한도 */
+  var PITCH_GRACE = 0.34;         /* 스윙 패킷을 기다리는 여유(초) — 투구 판정 지연 */
+  var SNAP_EVERY = 0.13;          /* 상태 브로드캐스트 주기(초) */
+  var CHAL_MS = 30000;            /* 대전 신청 유효 시간 */
+
+  var sb = null, ch = null, chState = 'off', retryT = 0;
+  var ME = { id: '', nick: '', ovr: 0, w: 0, l: 0, guest: true };
+  var M = {
+    active: false, matchId: '', oppId: '', oppNick: '', userTop: true, seq: 0,
+    pending: null, asks: [], incoming: 0, over: false, lastTx: 0, lastRx: 0,
+    waitT: 0, aborting: false, curSeq: 0, pi: 0, lastPi: 0, tx: {}, rx: {}
+  };
+  var RR = {};                    /* 미러 주자 캐시 */
+  var SNAP_ACC = 0;
+
+  /* ---------------- 작은 도우미 ---------------- */
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function byId(id) { return document.getElementById(id); }
+  function nowMs() { return Date.now(); }
+  function safe(fn, a, b, c) { try { return fn(a, b, c); } catch (e) { if (window.console) console.warn('[pvp]', e && e.message); } }
+  function say(t) { try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say(t); else toastText(t); } catch (e) { toastText(t); } }
+  function toastText(t) { try { banner('실시간 대전', t); } catch (e) { } }
+
+  /* ---------------- 내 정보 ---------------- */
+  function teamOvr() {
+    try {
+      var ps = (typeof MY_TEAM !== 'undefined' && MY_TEAM.players) || [];
+      if (!ps.length) return 0;
+      var s = 0;
+      for (var i = 0; i < ps.length; i++) {
+        var p = ps[i];
+        s += ((+p.bat || 0) + (+p.pow || 0) + (+p.spd || 0) + (+p.fld || 0)) / 4;
+      }
+      return Math.round(s / ps.length * 20);
+    } catch (e) { return 0; }
+  }
+  function refreshMe() {
+    var a = (window.BYBAcct && window.BYBAcct.me) ? window.BYBAcct.me() : { user: null, nick: '' };
+    ME.guest = !a.user;
+    var nk = String(a.nick || '').trim();
+    if (!nk) { try { nk = String(localStorage.getItem('byb.nick') || '').trim(); } catch (e) { } }
+    if (!nk) {
+      /* 익명 게스트도 목록에서 서로 구분되게 이름을 하나 붙여 둔다 */
+      try {
+        nk = sessionStorage.getItem('byb.pvp.nick') || '';
+        if (!nk) { nk = '게스트' + Math.random().toString(36).slice(2, 5).toUpperCase(); sessionStorage.setItem('byb.pvp.nick', nk); }
+      } catch (e) { nk = '게스트'; }
+    }
+    ME.nick = nk.slice(0, 14);
+    if (a.user && a.user.id) ME.id = 'u:' + a.user.id;
+    else {
+      try {
+        var g = sessionStorage.getItem('byb.pvp.gid');
+        if (!g) { g = 'g:' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('byb.pvp.gid', g); }
+        ME.id = g;
+      } catch (e) { ME.id = 'g:' + Math.random().toString(36).slice(2, 10); }
+    }
+    ME.ovr = teamOvr();
+    try { ME.w = +(localStorage.getItem('byb.wins') || 0); ME.l = +(localStorage.getItem('byb.losses') || 0); } catch (e) { ME.w = 0; ME.l = 0; }
+    return ME;
+  }
+
+  /* ---------------- 채널 ---------------- */
+  function connect() {
+    if (ch) return;
+    try {
+      if (!window.supabase) { setState('no-sdk'); return; }
+      var cfg = window.BYB_CONFIG || {};
+      if (!cfg.url || !cfg.anonKey) { setState('no-config'); return; }
+      sb = (window.BYBCloud && window.BYBCloud.client) ? window.BYBCloud.client
+        : window.supabase.createClient(cfg.url, cfg.anonKey, { auth: { persistSession: true, autoRefreshToken: true } });
+    } catch (e) { setState('error'); return; }
+    openChannel();
+  }
+  function openChannel() {
+    if (!sb) return;
+    refreshMe();
+    try { if (ch) { sb.removeChannel(ch); ch = null; } } catch (e) { }
+    try {
+      ch = sb.channel(CHNAME, {
+        config: { presence: { key: ME.id }, broadcast: { self: false } }
+      });
+      ch.on('presence', { event: 'sync' }, function () { renderPeers(); });
+      ch.on('presence', { event: 'join' }, function () { renderPeers(); });
+      ch.on('presence', { event: 'leave' }, function (p) {
+        renderPeers();
+        var left = [];
+        try {
+          var ks = p && p.left_presences ? p.left_presences : (p && p.leftPresences) ? p.leftPresences : [];
+          for (var i = 0; i < ks.length; i++) if (ks[i] && ks[i].id) left.push(ks[i].id);
+        } catch (e) { }
+        if (M.active && left.indexOf(M.oppId) >= 0) oppGone();
+        if (M.pending && left.indexOf(M.pending.to) >= 0) { M.pending = null; paintSheet(); say('상대가 나가서 신청이 취소됐어요'); }
+      });
+      ch.on('broadcast', { event: 'msg' }, function (m) { safe(onMsg, m && m.payload); });
+      ch.subscribe(function (status) {
+        if (status === 'SUBSCRIBED') {
+          setState('on');
+          track();
+          clearInterval(retryT);
+          retryT = setInterval(track, 25000);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+          setState('error');
+          setTimeout(function () { if (chState !== 'on') openChannel(); }, 3500);
+        }
+      });
+    } catch (e) { setState('error'); }
+  }
+  function track() {
+    if (!ch) return;
+    refreshMe();
+    try {
+      ch.track({ id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest, at: nowMs(), v: '2026-12-10.8' });
+    } catch (e) { }
+  }
+  function setState(s) {
+    chState = s;
+    var el = byId('duelNet');
+    if (el) {
+      el.className = 'duel-net ' + (s === 'on' ? 'on' : 'off');
+      el.textContent = s === 'on' ? '실시간 연결됨' : s === 'no-sdk' || s === 'no-config' ? '실시간 미지원' : '연결 중…';
+    }
+  }
+  function send(o) {
+    if (!ch || chState !== 'on') return false;
+    try {
+      o.from = ME.id;
+      if (M.matchId && !o.mid) o.mid = M.matchId;
+      ch.send({ type: 'broadcast', event: 'msg', payload: o });
+      M.tx[o.t] = (M.tx[o.t] || 0) + 1;
+      return true;
+    } catch (e) { return false; }
+  }
+  /* 실시간 broadcast 는 드물게 한 건이 빠질 수 있다 — 중요한 패킷은 같은 내용을 몇 번 더 보낸다.
+     받는 쪽은 seq 로 중복을 걸러 낸다. */
+  function sendR(o, extra, gap) {
+    send(o);
+    var cp = null;
+    try { cp = JSON.parse(JSON.stringify(o)); } catch (e) { return; }
+    for (var i = 1; i <= (extra || 0); i++) {
+      setTimeout(function () { if (M.active) send(cp); }, (gap || 200) * i);
+    }
+  }
+
+  /* ---------------- 접속 목록 ---------------- */
+  function peers() {
+    var out = [], seen = {};
+    try {
+      var st = ch && ch.presenceState ? ch.presenceState() : {};
+      Object.keys(st).forEach(function (k) {
+        (st[k] || []).forEach(function (m) {
+          if (!m || !m.id || m.id === ME.id || seen[m.id]) return;
+          seen[m.id] = 1;
+          out.push(m);
+        });
+      });
+    } catch (e) { }
+    out.sort(function (a, b) {
+      if (!!a.guest !== !!b.guest) return a.guest ? 1 : -1;      /* 로그인 계정 먼저 */
+      return (b.ovr || 0) - (a.ovr || 0);
+    });
+    return out;
+  }
+  function renderPeers() {
+    var box = byId('duelList');
+    if (!box) return;
+    var list = peers();
+    var h = '';
+    if (!list.length) {
+      h = '<div class="duel-empty">지금 접속 중인 다른 플레이어가 없어요.<br>같은 주소를 다른 기기·브라우저에서 열면 여기에 뜹니다.</div>';
+    } else {
+      h += '<div class="duel-row duel-hd"><span>플레이어</span><span>OVR</span><span>전적</span><span></span></div>';
+      list.forEach(function (p, i) {
+        var busy = (M.pending && M.pending.to === p.id);
+        h += '<div class="duel-row">' +
+          '<b>' + esc(p.nick || '익명') + (p.guest ? '<i class="duel-g">게스트</i>' : '') + '</b>' +
+          '<span>' + (p.ovr || 0) + '</span>' +
+          '<span>' + (+p.w || 0) + '-' + (+p.l || 0) + '</span>' +
+          '<button class="duel-go" data-i="' + i + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '신청함' : '대전 신청') + '</button>' +
+          '</div>';
+      });
+      h += '<p class="duel-hint">3이닝 · 양쪽 현재 라인업으로 바로 시작합니다. 상대가 수락하면 자동으로 경기에 들어갑니다.</p>';
+    }
+    box.innerHTML = h;
+    Array.prototype.forEach.call(box.querySelectorAll('.duel-go'), function (b) {
+      b.addEventListener('click', function () {
+        var p = list[+b.getAttribute('data-i')];
+        if (p) challenge(p);
+      });
+    });
+  }
+
+  /* ---------------- 신청 / 수락 ---------------- */
+  function challenge(peer) {
+    if (M.active) { say('이미 경기 중이에요'); return; }
+    if (M.pending) { say('이미 신청을 보냈어요'); return; }
+    var id = 'c' + nowMs().toString(36) + Math.random().toString(36).slice(2, 5);
+    M.pending = { id: id, to: peer.id, nick: peer.nick || '상대', at: nowMs() };
+    if (!send({ t: 'challenge', id: id, to: peer.id, me: meCard() })) { M.pending = null; say('연결이 아직 준비되지 않았어요'); return; }
+    paintSheet();
+    var t0 = nowMs();
+    clearInterval(M.pendT);
+    M.pendT = setInterval(function () {
+      if (!M.pending) { clearInterval(M.pendT); return; }
+      if (nowMs() - t0 > CHAL_MS) {
+        clearInterval(M.pendT);
+        var to = M.pending.to;
+        M.pending = null;
+        send({ t: 'cancel', to: to });
+        paintSheet();
+        say('30초 안에 수락하지 않아 신청을 취소했어요');
+      } else paintPendingLeft(t0);
+    }, 500);
+  }
+  function paintPendingLeft(t0) {
+    var el = byId('duelPendT');
+    if (!el) return;
+    var left = Math.max(0, Math.ceil((CHAL_MS - (nowMs() - t0)) / 1000));
+    el.textContent = left + '초';
+  }
+  function cancelPending() {
+    if (!M.pending) return;
+    var to = M.pending.to;
+    M.pending = null;
+    clearInterval(M.pendT);
+    send({ t: 'cancel', to: to });
+    paintSheet();
+  }
+
+  function showAsk(payload) {
+    if (!payload || !payload.from) return;
+    M.asks.push({ id: payload.id, from: payload.from, me: payload.me || { id: payload.from, nick: '상대', ovr: 0, w: 0, l: 0 } });
+    paintAsk();
+  }
+  function meCard() {
+    return { id: ME.id, nick: ME.nick, ovr: teamOvr(), w: +ME.w || 0, l: +ME.l || 0, guest: !!ME.guest };
+  }
+  function paintAsk() {
+    var box = byId('duelAsk');
+    if (!box) return;
+    var q = M.asks[0];
+    if (!q) { box.classList.remove('show'); return; }
+    var f = q.me || {};
+    byId('duelAskTxt').innerHTML = '<b>' + esc(f.nick || '상대') + '</b>님이 3이닝 실시간 대전을 신청했습니다!';
+    byId('duelAskSub').textContent = 'OVR ' + (+f.ovr || 0) + ' · ' + (+f.w || 0) + '-' + (+f.l || 0) + (f.guest ? ' · 게스트' : '') + ' · 20초 안에 답해 주세요';
+    box.classList.add('show');
+    clearTimeout(M.askT);
+    var qq = q;
+    M.askT = setTimeout(function () {
+      if (M.asks[0] === qq) { answerAsk(false, true); }
+    }, 20000);
+  }
+  function answerAsk(ok, silent) {
+    var q = M.asks.shift();
+    clearTimeout(M.askT);
+    if (!q) { paintAsk(); return; }
+    if (!ok) {
+      send({ t: 'reply', id: q.id, to: q.from, ok: false });
+      if (!silent) say('대전 신청을 거절했어요');
+      paintAsk();
+      return;
+    }
+    if (M.active) {
+      send({ t: 'reply', id: q.id, to: q.from, ok: false, why: 'busy' });
+      paintAsk();
+      return;
+    }
+    send({ t: 'reply', id: q.id, to: q.from, ok: true, lineup: myLineup(), me: meCard() });
+    paintAsk();
+    banner('수락!', '상대 라인업을 받는 중…');
+  }
+
+  /* ---------------- 라인업 교환 ---------------- */
+  function packPlayer(p) {
+    return {
+      n: p.n, pos: p.pos, hand: p.hand, arm: p.arm, ht: p.ht, build: p.build,
+      hairStyle: p.hairStyle, glasses: !!p.glasses, capBack: !!p.capBack, chair: !!p.chair,
+      cap: p.cap, hair: p.hair, skin: p.skin, tee: p.tee, jean: p.jean, sleeve: p.sleeve,
+      cv: p.cv || null, bat: p.bat, pow: p.pow, spd: p.spd, fld: p.fld,
+      vel: p.vel, ctl: p.ctl, brk: p.brk, num: p.num, grade: p.grade, cardId: p.cardId, trait: p.trait
+    };
+  }
+  function myLineup() {
+    var lu = { nick: ME.nick, ovr: teamOvr(), name: (typeof MY_TEAM !== 'undefined' ? MY_TEAM.name : '나') };
+    try {
+      lu.players = (MY_TEAM.players || []).map(packPlayer);
+      lu.bench = (MY_TEAM.bench || []).map(packPlayer);
+      var s = MY_TEAM.staff || { start: [], bull: [] };
+      lu.start = (s.start || []).map(packPlayer);
+      lu.bull = (s.bull || []).map(packPlayer);
+    } catch (e) { }
+    return lu;
+  }
+  function applyOpp(lu) {
+    if (!lu || !lu.players || lu.players.length < 9) return false;
+    try {
+      OP_TEAM.players = lu.players.map(function (p) { return Object.assign({}, p); });
+      OP_TEAM.bench = (lu.bench || []).map(function (p) { return Object.assign({}, p); });
+      var st = lu.start && lu.start.length ? lu.start : lu.players.filter(function (p) { return p.pos === 'P'; });
+      var bl = lu.bull || [];
+      OP_TEAM.staff = { start: st.map(function (p) { return Object.assign({}, p); }), bull: bl.map(function (p) { return Object.assign({}, p); }) };
+      OP_TEAM.pitcher = OP_TEAM.staff.start[0] || OP_TEAM.staff.bull[0] || null;
+      if (lu.name) OP_TEAM.name = String(lu.name).slice(0, 14);
+      var all = OP_TEAM.players.concat(OP_TEAM.bench, OP_TEAM.staff.start, OP_TEAM.staff.bull);
+      for (var i = 0; i < all.length; i++) if (all[i] && all[i].n && typeof ALL_PLAYERS !== 'undefined') ALL_PLAYERS[all[i].n] = all[i];
+      return true;
+    } catch (e) { return false; }
+  }
+
+  /* ---------------- 경기 시작 ---------------- */
+  function beginMatch(o) {
+    /* o: {matchId, nick, id, lineup, top(내가 초 공격 여부)} */
+    if (M.active) return;
+    M.active = true; M.over = false; M.aborting = false;
+    M.matchId = o.matchId; M.oppId = o.id; M.oppNick = o.nick || '상대';
+    M.userTop = !!o.top; M.seq = 0; M.lastRx = nowMs(); M.waitT = nowMs();
+    closeSheet();
+    byId('over') && byId('over').classList.remove('show');
+    try {
+      /* 내 라인업을 엔진에 다시 반영한 뒤 상대 라인업을 주입한다 */
+      if (window.CardGame && window.CardGame.refreshTeam) { try { window.CardGame.refreshTeam(); } catch (e) { } }
+      MY_TEAM.name = (ME.nick || '나').slice(0, 14);
+      applyOpp(o.lineup);
+      G.userTop = M.userTop;
+      G.innings = 3; G.diff = 1; G.batPop = 100; G.errOn = true;
+      G.opStart = null; G.opPlan = null;
+      G.gameNo = 0;
+      newGame();
+      /* newGame 이 CPU 로스터로 덮어썼으므로 다시 주입 */
+      applyOpp(o.lineup);
+      MY_TEAM.name = (ME.nick || '나').slice(0, 14);
+      OP_TEAM.name = (M.oppNick || '상대').slice(0, 14);
+      G.opStart = { starter: '', plan: { nm: '', tag: '' } };
+      buildFielders();
+      updateHud();
+      patchHudNames();
+      /* 나의 반이닝인지에 따라 시작 안내 */
+      G.phase = 'ready';
+      G.pitch = null;
+      banner('실시간 대전', (M.userTop ? '초' : '말') + ' 공격 · vs ' + OP_TEAM.name + ' · 3이닝', '');
+      say('실시간 3이닝 대전 시작! 상대 ' + OP_TEAM.name + ' · 라인업을 교환했습니다');
+      paintChip();
+      startNet();
+    } catch (e) {
+      M.active = false;
+      say('경기를 시작하지 못했어요: ' + (e && e.message));
+    }
+  }
+  function patchHudNames() {
+    try {
+      var a = byId('tA'), b = byId('tB');
+      if (a) a.textContent = MY_TEAM.name;
+      if (b) b.textContent = OP_TEAM.name;
+    } catch (e) { }
+  }
+
+  function startNet() {
+    M.lastRx = nowMs();
+    clearInterval(M.hbT);
+    M.hbT = setInterval(function () {
+      if (!M.active) return;
+      send({ t: 'hb', st: stateTag() });
+      /* 안전망: 수비(호스트)는 2초마다 현재 상태를 다시 흘려보내 어긋남을 되돌린다 */
+      if (G.off === 'B' && !P.active) sendState();
+      /* 공수가 바뀌면 투구 대기 시계도 새로 시작한다 (기권 오판 방지) */
+      if (G.off !== M.lastOff) { M.lastOff = G.off; M.waitT = nowMs(); }
+      /* 공격 측이 5초 넘게 투구를 못 받으면 상태를 다시 달라고 한다 */
+      if (G.off === 'A' && G.phase === 'ready' && !P.active && nowMs() - M.waitT > 5000 &&
+          nowMs() - (M.lastSync || 0) > 3500) {
+        M.lastSync = nowMs();
+        send({ t: 'sync', to: M.oppId });
+      }
+      if (nowMs() - M.lastRx > 16000) { abortMatch('상대 연결이 끊긴 것 같아요'); return; }
+      /* 공격 중인데 상대(투수)의 투구가 오지 않는다 */
+      if (G.off === 'A' && G.phase === 'ready' && !G.over && nowMs() - M.waitT > PITCH_WAIT_MS) {
+        abortMatch('상대가 투구하지 않아 경기를 마칩니다 (상대 입력 없음)');
+      }
+    }, 2000);
+    M.waitT = nowMs();
+  }
+
+  function stateTag() { try { return G.inning + (G.top ? '초' : '말'); } catch (e) { return ''; } }
+
+  /* ---------------- 메시지 처리 ---------------- */
+  function onMsg(m) {
+    if (!m || !m.t) return;
+    if (m.from && m.from === ME.id) return;
+    if (m.to && m.to !== ME.id && m.t !== 'hb') return;    /* 나에게 온 것만 (hb는 무시) */
+    if (!m.to || m.to === ME.id) M.lastRx = nowMs();       /* 상대 하트비트도 살아 있음의 증거 */
+
+    if (m.t === 'hello') { if (M.active && m.mid === M.matchId) { send({ t: 'hb' }); } return; }
+
+    if (m.t === 'challenge') {
+      if (M.active || M.asks.length >= 3) { send({ t: 'reply', id: m.id, to: m.from, ok: false, why: 'busy' }); return; }
+      showAsk(m);
+      try { beep('catch'); } catch (e) { }
+      return;
+    }
+    if (m.t === 'reply') {
+      if (!M.pending || M.pending.id !== m.id) return;
+      var pend = M.pending;
+      M.pending = null; clearInterval(M.pendT); paintSheet();
+      if (!m.ok) { say(pend.nick + '님이 대전 신청을 거절했어요'); return; }
+      /* 수락 → 내 라인업을 보내고 경기 시작(신청자가 초 공격) */
+      var mid = 'm' + nowMs().toString(36);
+      var lu = myLineup();
+      send({ t: 'start', to: pend.to, id: mid, lineup: lu, top: true, me: meCard() });
+      beginMatch({ matchId: mid, id: pend.to, nick: (m.me && m.me.nick) || pend.nick, lineup: m.lineup, top: true });
+      return;
+    }
+    if (m.t === 'cancel') {
+      if (M.pending && M.pending.id === m.id) { M.pending = null; clearInterval(M.pendT); paintSheet(); say('상대가 신청을 취소했어요'); }
+      var i = M.asks.findIndex(function (x) { return x.id === m.id; });
+      if (i >= 0) { M.asks.splice(i, 1); paintAsk(); }
+      return;
+    }
+    if (m.t === 'start') {
+      if (M.active) return;
+      beginMatch({ matchId: m.id, id: m.from, nick: (m.me && m.me.nick) || '상대', lineup: m.lineup, top: false });
+      return;
+    }
+
+    /* ---- 경기 중 메시지 ---- */
+    if (!M.active || m.mid !== M.matchId) return;
+    if (m.t === 'hb') {
+      if (M.pending) return;
+      return;
+    }
+    if (m.t === 'bye') { oppGone(); return; }
+    if (m.t === 'pitch') { onPitchMsg(m); return; }
+    if (m.t === 'swing') { onSwingMsg(m); return; }
+    if (m.t === 'snap') { onSnap(m); return; }
+    if (m.t === 'state') { onState(m); return; }
+    if (m.t === 'playend') { onPlayEndMsg(m); return; }
+    if (m.t === 'cmd') { onCmdMsg(m); return; }
+    if (m.t === 'sync') { if (G.off === 'B' && !P.active) sendState(); return; }
+    if (m.t === 'end') { onEndMsg(m); return; }
+    if (m.t === 'resign') { onResign(m); return; }
+  }
+
+  /* ---------------- 투구(수비 → 공격) ---------------- */
+  function pitchOut(p) {
+    return {
+      dur: p.dur, x0: p.x0, z0: p.z0, h0: p.h0, x1: p.x1, z1: p.z1, h1: p.h1,
+      bend: p.bend, type: p.type, arc: p.arc, drop: p.drop, wob: p.wob,
+      arm: p.arm, hand: p.hand, special: p.special || null, specPow: p.specPow === undefined ? 1 : p.specPow,
+      stam: p.stam, wild: !!p.wild, inZone: !!p.inZone
+    };
+  }
+  function onPitch() {                    /* 훅: 수비 측 투구 직후 */
+    if (!M.active || G.off !== 'B' || !G.pitch) return;
+    M.seq++;
+    G.pitch.__seq = M.seq;
+    sendR({ t: 'pitch', to: M.oppId, seq: M.seq, p: pitchOut(G.pitch), cnt: [G.balls, G.strikes] }, 2, 220);
+  }
+
+  function onPitchMsg(m) {
+    M.rx.pitch = (M.rx.pitch || 0) + 1;
+    if (G.off !== 'A') return;            /* 내가 공격일 때만 받는다 */
+    if (!m.p || !m.p.dur) return;
+    if (G.over) return;
+    if (m.seq && m.seq <= (M.curSeq || 0)) return;      /* 중복·지난 투구 */
+    if (P.active || G.phase === 'play' || G.phase === 'contact') return;
+    /* 같은 투구를 내 엔진에도 만든다 (파라미터가 같으면 궤적·판정이 같다) */
+    var p = m.p;
+    G.pitch = {
+      t: 0, dur: p.dur, x0: p.x0, z0: p.z0, h0: p.h0, x1: p.x1, z1: p.z1, h1: p.h1,
+      bend: p.bend, type: p.type, arc: p.arc, drop: p.drop, wob: p.wob,
+      arm: p.arm, hand: p.hand,
+      fire: false, special: p.special || null, specPow: p.specPow, freezeT: 0, frozen: false,
+      wild: !!p.wild, wildKind: null, stam: p.stam,
+      resolved: false, cpuSwing: false, cpuSwingAt: 0,
+      u: 0, x: 0, h: p.h0, z: p.z0, inZone: !!p.inZone, __seq: m.seq
+    };
+    G.phase = 'pitch';
+    G.swingAt = undefined;
+    G.aim = null;
+    G.view = 'bat';
+    P.active = false;
+    M.curSeq = m.seq;
+    M.waitT = nowMs();
+    if (m.cnt) { G.balls = m.cnt[0] | 0; G.strikes = m.cnt[1] | 0; }
+    try { updateHud(); } catch (e) { }
+    try {
+      if (p.special === 'LAUGH') beep('laugh');
+      else beep('pitch');
+    } catch (e) { }
+  }
+
+  /* ---------------- 스윙(공격 → 수비) ---------------- */
+  function afterSwing(info) {             /* 훅: 내 스윙 판정 직후 */
+    if (!M.active || G.off !== 'A') return;
+    if (!info) return;
+    var msg = { t: 'swing', to: M.oppId, seq: M.curSeq || 0, tau: +info.tau || 0, st: info.st || 'POWER', k: 'miss' };
+    if (info.pending) {
+      msg.k = 'hit';
+      msg.hit = {
+        speed: info.pending.speed, ang: info.pending.ang, dir: info.pending.dir,
+        swing: info.pending.swing, under: !!info.pending.under, cbunt: !!info.pending.cbunt,
+        crazy: !!info.pending.crazy, award: info.pending.award || null, alu: !!info.pending.alu
+      };
+    } else if ((info.strikes | 0) > (info.st0 | 0)) msg.k = 'miss';
+    else msg.k = 'foul';
+    send(msg);
+  }
+
+  function onSwingMsg(m) {
+    if (G.off !== 'B') return;            /* 내가 수비(투구)일 때만 적용 */
+    var p = G.pitch;
+    if (!p || p.resolved) return;
+    if (m.seq && p.__seq && m.seq !== p.__seq) return;
+    p.resolved = true;
+    G.swingAt = G.clock;
+    try { markTiming(m.tau); } catch (e) { }
+    if (m.k === 'hit' && m.hit) {
+      var bat = batterOf('B');
+      G.pendingHit = {
+        speed: m.hit.speed, ang: m.hit.ang, dir: m.hit.dir, batter: bat, who: 'B',
+        swing: m.hit.swing || 'POWER', under: !!m.hit.under, cbunt: !!m.hit.cbunt,
+        award: m.hit.award || null, crazy: !!m.hit.crazy, steal: null
+      };
+      G.swingT = 0;
+      G.contactHold = m.hit.swing === 'POWER' ? 0.56 : m.hit.swing === 'LINE' ? 0.50 : m.hit.swing === 'GROUND' ? 0.44 : 0.40;
+      G.hitFx = null;
+      G.phase = 'contact';
+      try { beep('hit', 0.8); } catch (e) { }
+      return;
+    }
+    if (m.k === 'miss') {
+      try { swingMiss('B', m.tau); } catch (e) { }
+      return;
+    }
+    try { foulBall('B', m.st, m.tau, '아쉬운 타구'); } catch (e) { }
+  }
+
+  /* ---------------- 상태(수비 → 공격) ---------------- */
+  function snapOut() {
+    var f = [], r = [];
+    try {
+      for (var i = 0; i < G.fielders.length; i++) {
+        var x = G.fielders[i];
+        f.push({ p: x.p.pos, x: Math.round(x.x * 10) / 10, z: Math.round(x.z * 10) / 10, po: x.pose, r: Math.round(x.run || 0), c: x.chase ? 1 : 0, co: x.cover ? 1 : 0 });
+      }
+      for (var j = 0; j < P.runners.length; j++) {
+        var rr = P.runners[j];
+        r.push({
+          f: rr.from | 0, b: (rr.base | 0) || 0, u: Math.round((rr.u || 0) * 100) / 100,
+          o: rr.out ? 1 : 0, d: rr.done ? 1 : 0, s: rr.scored ? 1 : 0,
+          n: rr.p ? rr.p.n : '', k: rr.id || ('r' + j)
+        });
+      }
+    } catch (e) { }
+    var b = null;
+    try {
+      if (P.throw) { var tp = throwPos(); b = { x: tp.x, z: tp.z, h: tp.h || 1 }; }
+      else if (P.ball) b = { x: P.ball.x, z: P.ball.z, h: P.ball.h };
+      else if (P.loose) b = { x: P.loose.x, z: P.loose.z, h: P.loose.h };
+    } catch (e) { }
+    return {
+      t: Math.round((P.t || 0) * 100) / 100, ph: P.phase, ty: P.type,
+      b: b, f: f, r: r, v: (P.verdict && P.verdict.txt) ? P.verdict.txt : '',
+      outs: G.outs, sc: [G.sc.A, G.sc.B], cnt: [G.balls, G.strikes]
+    };
+  }
+  function sendSnap() {
+    if (!M.active || G.off !== 'B') return;
+    send({ t: 'snap', to: M.oppId, s: snapOut() });
+  }
+  function snapTick(dt) {                  /* 훅: 프레임마다(호스트) */
+    if (!M.active) return;
+    if (G.off !== 'B' || !P.active) { SNAP_ACC = 0; return; }
+    SNAP_ACC += dt;
+    if (SNAP_ACC >= SNAP_EVERY) { SNAP_ACC = 0; sendSnap(); }
+  }
+  function onSnap(m) {
+    if (!m.s || G.off !== 'A') return;
+    if (!P.active) startMirrorPlay();
+    var s = m.s;
+    P.t = s.t || 0;
+    P.phase = 'flight';
+    if (s.ty) P.type = s.ty;
+    if (s.b) { P.ball = { x: s.b.x, z: s.b.z, h: s.b.h }; FSCENE.ball = P.ball; }
+    if (s.f) for (var i = 0; i < s.f.length; i++) {
+      var d = s.f[i], f = null;
+      for (var k = 0; k < G.fielders.length; k++) if (G.fielders[k].p.pos === d.p) { f = G.fielders[k]; break; }
+      if (!f) continue;
+      f.x = d.x; f.z = d.z; f.pose = d.po || 'idle'; f.run = d.r || 0;
+      f.chase = !!d.c; f.cover = !!d.co; f.flip = d.x > 0;
+    }
+    if (s.r) {
+      var list = [];
+      for (var j = 0; j < s.r.length; j++) {
+        var q = s.r[j], key = q.k || ('x' + j);
+        var run = RR[key];
+        if (!run) {
+          run = { id: key, p: findRunner(q.n), base: q.b || 0, from: q.f || 0, u: q.u || 0, dir: 1, run: 0 };
+          RR[key] = run;
+        }
+        run.from = q.f; run.base = q.b; run.u = q.u; run.out = !!q.o; run.done = !!q.d; run.scored = !!q.s;
+        if (!run.out && !run.done && !run.scored) list.push(run);
+      }
+      P.runners = list;
+    }
+    if (s.outs != null && s.outs !== G.outs) G.outs = s.outs;
+    if (s.cnt) { G.balls = s.cnt[0] | 0; G.strikes = s.cnt[1] | 0; }
+    if (s.sc) { G.sc.A = s.sc[1]; G.sc.B = s.sc[0]; }
+    if (s.v && s.v !== M.lastVerdict) {
+      M.lastVerdict = s.v;
+      try { banner('판정', s.v); } catch (e) { }
+    }
+    try { updateHud(); } catch (e) { }
+  }
+  function findRunner(name) {
+    try {
+      var ps = MY_TEAM.players || [];
+      for (var i = 0; i < ps.length; i++) if (ps[i].n === name) return ps[i];
+      var b = (MY_TEAM.bench || []);
+      for (var j = 0; j < b.length; j++) if (b[j].n === name) return b[j];
+      return batterOf('A');
+    } catch (e) { return null; }
+  }
+  function startMirrorPlay() {
+    RR = {}; M.lastVerdict = '';
+    P.active = true; P.t = 0; P.phase = 'flight'; P.type = '';
+    P.hit = P.hit || {}; P.chaser = null; P.throw = null; P.verdict = null;
+    P.outsOnPlay = 0; P.endAt = 0; P.runners = [];
+    G.phase = 'play';
+    G.view = 'field'; G.viewFade = 1;
+    FSCENE.trail = []; FSCENE.dust = []; FSCENE.sparks = [];
+    try { showThrowPad(false); } catch (e) { }
+  }
+  function endMirrorPlay() {
+    P.active = false; P.runners = []; FSCENE.ball = null; RR = {};
+    G.phase = 'ready'; G.view = 'bat';
+    M.waitT = nowMs();
+    try { updateHud(); } catch (e) { }
+  }
+
+  /* 경기 상태 패킷 — 스코어·아옷·카운트·주자·타순·이닝 */
+  function stateOut() {
+    var bases = [];
+    try { for (var i = 0; i < G.runners.length; i++) bases.push(G.runners[i].base | 0); } catch (e) { }
+    return {
+      t: 'state', to: M.oppId,
+      st: {
+        inn: G.inning, top: G.top ? 1 : 0, outs: G.outs, b: G.balls, s: G.strikes,
+        scA: G.sc.A, scB: G.sc.B, iA: G.idx.A, iB: G.idx.B,
+        bases: bases, over: G.over ? 1 : 0, ending: G.ending ? 1 : 0,
+        ph: G.phase, bat: (function () { try { return batterOf(G.off).n; } catch (e) { return ''; } })()
+      }
+    };
+  }
+  function sendState() {
+    if (!M.active) return;
+    if (G.off === 'B') sendR(stateOut(), 3, 240);     /* 호스트만 상태를 보낸다 */
+  }
+  function onState(m) {
+    if (G.off !== 'A' && !nearlyOver()) return;
+    var s = m.st;
+    if (!s) return;
+    adoptState(s);
+  }
+  function nearlyOver() { return false; }
+
+  function adoptState(s) {
+    var halfChanged = (s.inn !== G.inning) || ((s.top ? 1 : 0) !== (G.top ? 1 : 0));
+    var overChanged = !!s.over && !G.over;
+    G.inning = s.inn | 0; G.top = !!s.top;
+    G.outs = s.outs | 0;
+    G.sc.A = s.scB | 0; G.sc.B = s.scA | 0;
+    G.idx.A = s.iB | 0; G.idx.B = s.iA | 0;
+    var newOff = (G.top === G.userTop) ? 'A' : 'B';
+    var offChanged = (newOff !== G.off);
+    G.off = newOff;
+    G.halfClosed = false;
+    /* 카운트 */
+    if (s.b || s.s || halfChanged) { G.balls = s.b | 0; G.strikes = s.s | 0; }
+    else { G.balls = s.b | 0; G.strikes = s.s | 0; }
+    /* 주자 */
+    if (!P.active && G.off === 'A') buildMirrorRunners(s.bases || []);
+    if (halfChanged || offChanged) {
+      endMirrorPlay();
+      G.runners = [];
+      G.balls = 0; G.strikes = 0; G.outs = 0;
+      G.steal = null; G.stealPlans = [];
+      G.halfBase = G.sc[G.off];
+      beginRemoteHalf(s);
+      return;
+    }
+    if (s.over && !G.over) { finishRemote(); return; }
+    /* 반이닝 진행 중 카운트/아웃/타순 반영 — 날아오는 공은 건드리지 않는다 */
+    if (P.active && s.ph !== 'play') endMirrorPlay();
+    if (!P.active && G.phase !== 'pitch' && G.phase !== 'contact') {
+      G.phase = 'ready'; G.pitch = null; G.view = 'bat';
+    }
+    if (s.bat && s.bat !== M.lastBat) { M.lastBat = s.bat; M.waitT = nowMs(); }
+    try { updateHud(); } catch (e) { }
+  }
+  function buildMirrorRunners(bases) {
+    var out = [];
+    for (var i = 0; i < bases.length; i++) {
+      var b = bases[i] | 0;
+      if (b < 1 || b > 3) continue;
+      out.push({ id: 'm' + b + '-' + i, base: b, from: b, u: 1, done: true, p: findRunnerAtBase(b) });
+    }
+    G.runners = out;
+  }
+  function findRunnerAtBase(b) {
+    try {
+      var ps = MY_TEAM.players || [];
+      for (var i = 0; i < ps.length; i++) if (ps[i].pos === 'DH') continue;
+      return ps[(b - 1) % ps.length] || ps[0];
+    } catch (e) { return null; }
+  }
+  function selfHalfChange() {
+    if (!M.active || G.over) return;
+    if (G.top) G.top = false;
+    else { G.inning++; G.top = true; }
+    G.outs = 0; G.balls = 0; G.strikes = 0; G.runners = [];
+    G.off = (G.top === G.userTop) ? 'A' : 'B';
+    G.halfBase = G.sc[G.off]; G.halfClosed = false;
+    beginRemoteHalf({ inn: G.inning, top: G.top ? 1 : 0 });
+  }
+  function beginRemoteHalf(s) {
+    /* 상대(호스트)가 알려 준 반이닝 시작 상태로 내 판을 맞춘다 */
+    try {
+      G.phase = 'ready'; G.view = 'bat'; G.pitch = null;
+      P.active = false; P.runners = [];
+      M.waitT = nowMs();
+      buildFielders();
+      updateHud();
+      patchHudNames();
+      banner('공수 교대', G.inning + '회 ' + (G.top ? '초' : '말') + ' · ' + (G.off === 'A' ? '우리 공격' : '우리 수비'), '');
+      if (G.off === 'B') {
+        setTimeout(function () { try { banner('수비!', '존을 끌어 조준 · 떼면 투구 · 야수를 탭해 대시'); } catch (e) { } }, 700);
+      }
+    } catch (e) { }
+  }
+  function finishRemote() {
+    /* 상대가 보낸 최종 스코어로 내 결과 판을 띄운다 */
+    try {
+      if (G.over) return;
+      G.phase = 'over';
+      try { gameOver(); } catch (e) { }
+    } catch (e) { }
+  }
+
+  /* ---------------- 이벤트 훅 ---------------- */
+  function afterPlayStart() {              /* 훅: startPlay 끝 */
+    if (!M.active) return;
+    if (G.off !== 'B') return;
+    SNAP_ACC = 0;
+    sendSnap();
+  }
+  function afterPlayEnd(info) {            /* 훅: endPlay 끝 */
+    if (!M.active) return;
+    if (G.off !== 'B') return;
+    M.pi++;
+    sendR({
+      t: 'playend', to: M.oppId, pi: M.pi,
+      ty: (P && P.type) || '', runs: (info && info.runs) | 0, outs: G.outs,
+      sc: [G.sc.A, G.sc.B], hr: G.hr | 0, hsA: G.hs.A | 0, hsB: G.hs.B | 0
+    }, 1, 300);
+    sendSnap();
+    sendState();
+  }
+  function onPlayEndMsg(m) {
+    M.rx.playend = (M.rx.playend || 0) + 1;
+    if (G.off !== 'A') return;
+    if (m.pi && m.pi <= M.lastPi) return;      /* 중복 수신 */
+    if (m.pi) M.lastPi = m.pi;
+    /* 공격 측: 타구 결과를 내 기록에 반영하고 안내 */
+    try {
+      var ty = m.ty || '';
+      var isHit = ty === 'hr' || ty === 'single' || ty === 'double' || ty === 'triple';
+      if (isHit) { G.hs.A = (G.hs.A | 0) + 1; }
+      if (ty === 'hr') G.hr = (G.hr | 0) + 1;
+      var txt = ty === 'hr' ? '홈런!' : ty === 'single' ? '안타' : ty === 'double' ? '2루타' : ty === 'triple' ? '3루타'
+        : ty === 'flyout' ? '뜬공 아웃' : ty === 'ground' ? '땅볼 아웃' : ty === 'out' ? '아웃' : '';
+      if (m.runs) banner(txt + ' ' + m.runs + '점', '스코어 ' + m.sc[1] + ' : ' + m.sc[0]);
+      else if (txt) banner(txt, '');
+      beep(m.runs ? 'cheer' : isHit ? 'safe' : 'out');
+    } catch (e) { }
+    M.lastVerdict = '';
+    setTimeout(function () { if (M.active && P.active) endMirrorPlay(); }, 900);
+    if ((m.outs | 0) >= 3) {
+      /* 3아웃이면 양쪽이 같은 규칙으로 반이닝을 넘긴다 (상태 패킷이 빠져도 어긋나지 않게) */
+      setTimeout(function () { if (M.active) selfHalfChange(); }, 1500);
+    }
+  }
+  function afterHalfStart() {              /* 훅: startHalf 끝(호스트) */
+    if (!M.active) return;
+    M.waitT = nowMs(); M.lastOff = G.off; M.lastBat = '';
+    if (G.off !== 'B') return;
+    setTimeout(function () { if (M.active) sendState(); }, 60);
+  }
+  function afterGameOver() {               /* 훅: gameOver 안에서 */
+    if (!M.active) return;
+    send({ t: 'end', to: M.oppId, sc: [G.sc.A, G.sc.B] });
+    finishLocalMatch();
+  }
+  function onEndMsg(m) {
+    if (G.over) return;
+    try {
+      G.sc.A = m.sc[1] | 0; G.sc.B = m.sc[0] | 0;
+      G.phase = 'over';
+      gameOver();
+    } catch (e) { }
+  }
+  function finishLocalMatch() {
+    /* 결과 판이 뜬 뒤 칩을 정리 */
+    setTimeout(function () {
+      M.active = false;
+      clearInterval(M.hbT);
+      paintChip();
+    }, 1200);
+  }
+  function onResign(m) { abortMatch(M.oppNick + '님이 기권했습니다'); }
+
+  /* ---------------- 기권/연결 끊김 ---------------- */
+  function oppGone() {
+    /* Presence 'leave' 는 같은 키가 잠깐 재등록될 때도 뜰 수 있다.
+       바로 끊지 않고 6초 동안 실제 메시지(하트비트)가 오는지 확인한 뒤에 끝낸다. */
+    if (!M.active || M.goneT) return;
+    M.goneT = setTimeout(function () {
+      M.goneT = 0;
+      if (!M.active) return;
+      if (nowMs() - M.lastRx < 3000) return;         /* 계속 살아 있음 */
+      abortMatch('상대가 경기를 나갔습니다');
+    }, 6000);
+  }
+  function abortMatch(reason) {
+    if (!M.active || M.aborting) return;
+    M.aborting = true;
+    M.abortReason = reason;
+    try { if (window.console) console.log('[pvp] abort:', reason); } catch (e) { }
+    clearInterval(M.hbT);
+    send({ t: 'resign', to: M.oppId, why: reason });
+    M.active = false;
+    paintChip();
+    try {
+      G.over = true; G.phase = 'over';
+      P.active = false;
+      var ttl = byId('overTtl'), fin = byId('overFin'), box = byId('overBox'), lines = byId('overLines'), tabs = byId('ovTabs');
+      if (byId('over')) {
+        byId('over').classList.add('show');
+        if (ttl) { ttl.textContent = '경기 중단'; ttl.style.color = '#ffd08a'; }
+        if (fin) fin.textContent = reason;
+        if (tabs) tabs.classList.add('hide');
+        if (box) box.innerHTML = '<div style="font-family:var(--ui);font-size:11px;line-height:1.7;color:#f3ecd2;text-align:center;padding:8px 4px">' +
+          '이 판은 기록에 남기지 않았어요.<br>다시 <b>실시간 대전</b>을 열어 새 상대와 시작할 수 있습니다.</div>';
+        if (lines) lines.innerHTML = '';
+      }
+      banner('경기 중단', reason, 'warn');
+      beep('out');
+    } catch (e) { }
+    M.matchId = '';
+  }
+
+  /* ---------------- 주루 지시 전달 ---------------- */
+  function forwardRun(cmd) {
+    if (!M.active || G.off !== 'A') return false;
+    send({ t: 'cmd', to: M.oppId, c: cmd });
+    return true;
+  }
+  function forwardSteal(to) {
+    if (!M.active || G.off !== 'A') return false;
+    send({ t: 'cmd', to: M.oppId, c: 'steal', to2: to | 0 });
+    return true;
+  }
+  function onCmdMsg(m) {
+    if (G.off !== 'B') return;
+    if (!P.active && m.c !== 'steal') return;
+    if (m.c === 'steal') {
+      if (G.stealPlans.length >= 3) return;
+      G.stealPlans.push({ id: 'p' + nowMs(), to: m.to2 | 0 });
+      try { banner('도루 예약', '상대 주자가 ' + (m.to2 === 2 ? '2루' : m.to2 === 3 ? '3루' : '홈') + '로 달립니다'); } catch (e) { }
+      return;
+    }
+    try { runCommand(m.c); } catch (e) { }
+  }
+
+  /* ---------------- 훅 ---------------- */
+  function inMatch() { return M.active; }
+  function blockAutoPitch() { return M.active; }
+  function pitchGrace() { return (M.active && G.off === 'B') ? PITCH_GRACE : 0; }
+  function mirrorWaits() { return M.active && G.off === 'A'; }
+  function mirrorFreeze() { return M.active && G.off === 'A' && P.active; }
+  function mirrorTick() { /* 스냅샷으로만 그린다 */ }
+  function takeContact(hit) {
+    if (!M.active || G.off !== 'A') return false;
+    /* 내 타구는 상대(수비)가 판정한다 — 로컬 플레이는 시작하지 않는다 */
+    setTimeout(function () {
+      if (!M.active) return;
+      startMirrorPlay();
+      P.hit = hit || {};
+    }, 120);
+    return true;
+  }
+  function pauseCpuAi() { return M.active; }
+
+  /* ---------------- UI ---------------- */
+  function closeSheet() {
+    var s = byId('duelSheet');
+    if (s) s.classList.remove('show');
+  }
+  function openSheet() {
+    var s = byId('duelSheet');
+    if (!s) return;
+    if (M.active) { say('이미 실시간 대전 중이에요'); return; }
+    refreshMe();
+    if (!ch || chState !== 'on') { if (!ch) connect(); else openChannel(); }
+    s.classList.add('show');
+    paintSheet();
+    try { beep('catch'); } catch (e) { }
+  }
+  function paintSheet() {
+    var s = byId('duelSheet');
+    if (!s) return;
+    var pend = byId('duelPending');
+    if (pend) {
+      if (M.pending) {
+        pend.style.display = '';
+        byId('duelPendTxt').innerHTML = '<b>' + esc(M.pending.nick) + '</b>님의 수락을 기다리는 중… <i id="duelPendT">30초</i>';
+        byId('duelPendCancel').style.display = '';
+      } else {
+        pend.style.display = 'none';
+      }
+    }
+    renderPeers();
+  }
+  function paintChip() {
+    var c = byId('duelChip');
+    if (!c) return;
+    if (!M.active) { c.classList.remove('show'); return; }
+    c.classList.add('show');
+    byId('duelChipTxt').innerHTML = '⚔ 실시간 대전 · vs <b>' + esc(M.oppNick) + '</b>';
+    byId('duelChipInn').textContent = stateTag();
+  }
+  function updateChipInn() {
+    var c = byId('duelChip');
+    if (!c || !c.classList.contains('show')) return;
+    var e = byId('duelChipInn');
+    if (e) e.textContent = stateTag() + ' · ' + G.sc.A + ':' + G.sc.B;
+  }
+
+  /* ---------------- 초기화 ---------------- */
+  function init() {
+    refreshMe();
+    var b = byId('duelBtn');
+    if (b) b.addEventListener('click', openSheet);
+    var x = byId('duelX');
+    if (x) x.addEventListener('click', closeSheet);
+    var rf = byId('duelRefresh');
+    if (rf) rf.addEventListener('click', function () { openChannel(); setTimeout(paintSheet, 400); });
+    var cc = byId('duelPendCancel');
+    if (cc) cc.addEventListener('click', cancelPending);
+    var ya = byId('duelAskYes');
+    if (ya) ya.addEventListener('click', function () { answerAsk(true); });
+    var na = byId('duelAskNo');
+    if (na) na.addEventListener('click', function () { answerAsk(false); });
+    var q = byId('duelQuit');
+    if (q) q.addEventListener('click', function () {
+      if (!M.active) return;
+      if (window.confirm && !window.confirm('실시간 대전을 기권할까요? 이 판은 기록에 남지 않습니다.')) return;
+      abortMatch('내가 기권했습니다');
+    });
+    var ov = byId('over');
+    if (ov) ov.addEventListener('click', function () { if (!M.active) paintChip(); });
+    setInterval(function () {
+      if (!M.active) return;
+      updateChipInn();
+      paintChip();
+    }, 900);
+    if (sb === null) connect();
+    document.addEventListener('byb:auth', function () { refreshMe(); if (ch) track(); });
+    setTimeout(function () { if (chState !== 'on') connect(); }, 1200);
+  }
+
+  window.BYB_PVP = {
+    connect: connect,
+    open: openSheet,
+    me: function () { return ME; },
+    inMatch: inMatch,
+    blockAutoPitch: blockAutoPitch,
+    pitchGrace: pitchGrace,
+    mirrorWaits: mirrorWaits,
+    mirrorFreeze: mirrorFreeze,
+    mirrorTick: mirrorTick,
+    onPitch: onPitch,
+    afterSwing: afterSwing,
+    takeContact: takeContact,
+    afterPlayStart: afterPlayStart,
+    afterPlayEnd: afterPlayEnd,
+    afterHalfStart: afterHalfStart,
+    afterGameOver: afterGameOver,
+    snapTick: snapTick,
+    forwardRun: forwardRun,
+    forwardSteal: forwardSteal,
+    pauseCpuAi: pauseCpuAi,
+    _debug: function () { return { me: ME, m: M, ch: chState, peers: peers() }; }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else setTimeout(init, 0);
+})();

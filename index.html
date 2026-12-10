@@ -2067,10 +2067,66 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   .wmiss .cta{height:17px;line-height:15px;font-size:8.5px;margin-top:2px}
 }
 .rec .wmini{display:inline-block;margin-top:2px;color:#ffe066}
+
+/* ============ 실시간 3이닝 대전 ============ */
+.title .duelbig{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  width:min(320px,94%);margin:8px auto 0;padding:6px 10px;border-radius:12px;color:#ffe9a8;
+  background:linear-gradient(#3a2f5c,#211a38);border:2.5px solid #ffd23f;
+  box-shadow:0 4px 0 #4a2c00,0 8px 16px rgba(0,0,0,.3);cursor:pointer}
+.title .duelbig b{font-family:var(--disp);font-weight:400;font-size:15px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.55);white-space:nowrap}
+.title .duelbig i{font-style:normal;font-family:var(--ui);font-size:7.5px;color:#ffd23f;display:flex;gap:5px;align-items:center;white-space:nowrap}
+.title .duelbig:active{transform:translateY(2px);box-shadow:0 2px 0 #4a2c00}
+.duel-net{font-style:normal;font-size:7px;padding:0 5px;border-radius:6px;border:1px solid;line-height:1.5}
+.duel-net.on{color:#b9f58a;border-color:#b9f58a}
+.duel-net.off{color:#ffb066;border-color:#ffb066}
+#duelSheet{z-index:48}
+.duel-list{display:flex;flex-direction:column;gap:3px;max-height:46vh;overflow-y:auto;margin:4px 0 4px}
+.duel-row{display:grid;grid-template-columns:minmax(0,1fr) 32px 50px 74px;gap:4px;align-items:center;
+  padding:5px 6px;border-radius:8px;background:rgba(255,250,235,.78);border:1px solid rgba(74,52,19,.18);
+  font-family:var(--ui);font-size:10px;color:#3b2405}
+.duel-row b{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;gap:4px;align-items:center}
+.duel-g{font-style:normal;font-size:7px;padding:0 3px;border-radius:4px;background:#e8dcc0;color:#6b5525}
+.duel-hd{background:none;border:none;padding:0 6px;font-size:8px;color:#6b5525}
+.duel-go{height:24px;border-radius:7px;border:1.5px solid #8a6a22;background:linear-gradient(#fff6cf,#f3d98a);
+  font-family:var(--ui);font-size:9px;font-weight:700;color:#3f2400;padding:0 4px;cursor:pointer}
+.duel-go[disabled]{opacity:.55;cursor:default}
+.duel-hint{font-family:var(--ui);font-size:8.5px;line-height:1.55;color:#6b5525;margin:5px 2px 0}
+.duel-empty{padding:16px 8px;text-align:center;font-family:var(--ui);font-size:10px;line-height:1.7;color:#6b5525}
+.duel-pend{display:flex;align-items:center;gap:6px;padding:6px 8px;margin:4px 0;border-radius:8px;
+  background:#2a2440;color:#ffe9a8;font-family:var(--ui);font-size:9.5px}
+.duel-pend i{font-style:normal;color:#ffd23f}
+.duel-pend button{margin-left:auto;height:22px;padding:0 8px;border-radius:6px;border:1px solid #ffd23f;
+  background:none;color:#ffd23f;font-family:var(--ui);font-size:9px;cursor:pointer}
+.duel-ft{display:flex;gap:6px;margin-top:4px}
+.duel-refresh{flex:1;height:26px;border-radius:8px;border:1.5px solid rgba(74,52,19,.3);
+  background:rgba(255,250,235,.8);font-family:var(--ui);font-size:9px;color:#5a4318;cursor:pointer}
+.duel-ask{position:absolute;inset:0;z-index:60;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(4,12,6,.62)}
+.duel-ask.show{display:flex}
+.duel-ask-card{width:100%;max-width:300px;border-radius:14px;padding:16px 14px 12px;text-align:center;
+  background:linear-gradient(#fff9e4,#f0e2bd);border:3px solid #ffd23f;box-shadow:0 8px 22px rgba(0,0,0,.5);
+  font-family:var(--ui);color:#3b2405}
+.duel-ask-card .t{font-family:var(--disp);font-size:15px;line-height:1.45;letter-spacing:.01em}
+.duel-ask-card .t b{color:#b8341f}
+.duel-ask-card .s{font-size:8.5px;color:#6b5525;margin-top:5px}
+.duel-ask-card .b{display:flex;gap:8px;margin-top:12px}
+.duel-ask-card button{flex:1;height:36px;border-radius:10px;font-family:var(--ui);font-size:11px;font-weight:700;cursor:pointer}
+#duelAskNo{border:2px solid #8a6a22;background:#efe4c6;color:#5a4318}
+#duelAskYes{border:2px solid #2f6b22;background:linear-gradient(#8fe07a,#3f9a2c);color:#123407}
+.duel-chip{position:absolute;left:7px;top:64px;z-index:30;display:none;align-items:center;gap:6px;
+  padding:3px 8px;border-radius:9px;background:rgba(24,34,20,.86);border:1.5px solid #ffd23f;
+  font-family:var(--ui);font-size:8.5px;color:#ffe9a8}
+.duel-chip.show{display:flex}
+.duel-chip b{color:#fff}
+.duel-chip i{font-style:normal;color:#b9f58a}
+.duel-chip button{border:none;background:none;color:#ffb066;font-family:var(--ui);font-size:8.5px;text-decoration:underline;cursor:pointer;padding:0}
+@media (max-height:700px){
+  .title .duelbig{margin-top:5px;padding:4px 8px}
+  .title .duelbig b{font-size:13px}
+}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10c"></script>
-<script src="byb-cloud.js?v=2026-12-10c"></script>
+<script src="config.js?v=2026-12-10h"></script>
+<script src="byb-cloud.js?v=2026-12-10h"></script>
 </head>
 <body>
 <div id="stage">
@@ -2345,6 +2401,10 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <b>⚔ 랭킹 마스터</b><i>9이닝 자동 대결 · 상대 선택</i>
       </button>
     </div>
+    <button class="duelbig" id="duelBtn" type="button">
+      <b>⚔ 실시간 대전</b>
+      <i>접속 중인 상대와 3이닝 <span id="duelNet" class="duel-net off">연결 중…</span></i>
+    </button>
     <div class="rec" id="titleRec"></div>
     <button class="wmiss" id="wmiss" type="button">
       <span class="hd">🎯 주간 미션 <i id="wmWeek"></i></span>
@@ -2397,6 +2457,40 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <div class="btns">
         <button id="againBtn">한 판 더</button>
         <button class="ghost" id="closeBtn">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 실시간 3이닝 대전 ===== -->
+  <div class="duel-chip" id="duelChip">
+    <span id="duelChipTxt">⚔ 실시간 대전</span><i id="duelChipInn">1회초 · 0:0</i>
+    <button id="duelQuit" type="button">기권</button>
+  </div>
+  <div class="sheet" id="duelSheet" role="dialog" aria-modal="true" aria-labelledby="duelTitle">
+    <div class="sheet-card">
+      <div class="sh-hd">
+        <b id="duelTitle">⚔ 실시간 대전</b>
+        <span class="sh-sub" id="duelSub">접속 중인 플레이어 · 3이닝</span>
+        <button class="sh-x" id="duelX" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="duel-pend" id="duelPending" style="display:none">
+        <span id="duelPendTxt">기다리는 중…</span>
+        <button id="duelPendCancel" type="button">취소</button>
+      </div>
+      <div class="duel-list" id="duelList"></div>
+      <div class="duel-ft">
+        <button class="duel-refresh" id="duelRefresh" type="button">접속 목록 새로고침</button>
+      </div>
+      <p class="duel-hint">상대를 골라 <b>대전 신청</b>을 누르면 상대 화면에 수락 창이 뜸니다. 수락하면 양쪽 현재 라인업으로 바로 3이닝이 시작됩니다.</p>
+    </div>
+  </div>
+  <div class="duel-ask" id="duelAsk">
+    <div class="duel-ask-card">
+      <div class="t" id="duelAskTxt">…</div>
+      <div class="s" id="duelAskSub"></div>
+      <div class="b">
+        <button id="duelAskNo" type="button">거절</button>
+        <button id="duelAskYes" type="button">수락</button>
       </div>
     </div>
   </div>
@@ -7321,7 +7415,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.7';
+const BUILD = '2026-12-10.8';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -8193,6 +8287,7 @@ function swapPitcherTo(who) {
 }
 /* CPU도 지친 투수를 내린다: 이닝 교대 또는 위기 상황 */
 function maybeCpuSwap(force) {
+  if (window.BYB_PVP && BYB_PVP.pauseCpuAi()) return false;   /* 실시간 대전: 상대 불펜은 상대가 쓸다 */
   if (G.off !== 'A' || P.active || G.over) return false;
   const cur = G.pitcher;
   if (!cur) return false;
@@ -9237,6 +9332,7 @@ function startHalf(first) {
     closeGameSay();
   }
   showWalkup();
+  if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterHalfStart(); } catch (e) { } }
   if (G.off === 'A') {
     setTimeout(() => { if (G.phase === 'ready') beginWindup(); }, 900);
     if (G.inning === 1) setTimeout(() => { if (G.phase === 'ready' || G.phase === 'windup') banner('공을 보고 탭!', '스윙 타이밍에 맞춰'); }, 400);
@@ -9283,6 +9379,7 @@ function settlePitcher(limit) {
   return true;
 }
 function beginWindup() {
+  if (window.BYB_PVP && BYB_PVP.blockAutoPitch()) return;   /* 실시간 대전: 상대 투구를 받는다 */
   if (G.phase !== 'ready' || G.off !== 'A') return;
   if (G.paused) { G.wantWindup = true; return; }   // TIME OUT 중이면 멈춰 두었다가 재개 뒤에
   /* 투수가 마운드에 도착하기 전에 투구하던 현상 — 자리에 닿을 때까지 잠깐 미룬다.
@@ -9461,7 +9558,7 @@ function releasePitch(x1, h1, type, spec) {
   maybeSqueezeStart();
 
   if (spec === 'LAUGH') setTimeout(() => { if (!G.over) beep('laugh'); }, 220);
-  if (G.off === 'B') {
+  if (G.off === 'B' && !(window.BYB_PVP && BYB_PVP.inMatch())) {   /* 실시간 대전: CPU 타자 없음 */
     const b = batterOf('B');
     const dc = DIFF();
     const inZ = G.pitch.inZone;
@@ -9486,6 +9583,7 @@ function releasePitch(x1, h1, type, spec) {
   /* 투구 전에 걸어 둔 도루: 이 순간 주자가 출발한다 (공격·수비 양쪽) */
   if (G.stealPlans.length && !G.steal) beginSteal(true);
   updateHud();
+  if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.onPitch(); } catch (e) { } }
 }
 
 function zoneFromTap(px, py) {
@@ -9598,6 +9696,9 @@ function canStealNow() {
 }
 function toggleStealTo(to) {
   if (!canStealNow()) return;
+  if (window.BYB_PVP && BYB_PVP.inMatch() && BYB_PVP.forwardSteal && BYB_PVP.forwardSteal(to)) {
+    banner('도루 예약', '이번 투구와 함께 ' + baseName(to) + '로 달립니다'); beep('catch'); return;
+  }
   const r = G.runners.find(x => x.base === to - 1);
   if (!r) { banner('도루 불가', baseName(to) + '로 갈 주자가 없다'); return; }
   const i = G.stealPlans.findIndex(p => p.id === r.id);
@@ -9651,6 +9752,7 @@ function toggleDoubleSteal() {
 /* 수비 시(CPU 공격) CPU 주자의 도루 시도 — 투구 직전에 확률로 걸어 둔다.
    리드는 원작처럼 없고(No leading off), 주자가 투구와 함께 출발한다. */
 function maybeCpuSteal() {
+  if (window.BYB_PVP && BYB_PVP.pauseCpuAi()) return false;
   if (G.off !== 'B' || G.over || G.ending || G.paused || P.active) return false;
   if (G.phase !== 'ready' || G.steal || (G.stealPlans && G.stealPlans.length)) return false;
   if (!G.runners.length) return false;
@@ -10011,7 +10113,12 @@ function playerSwing() {
     : q > 0.45 ? { txt: tag + stHit + ' · GOOD', col: '#b9f58a', t: 0.8 }
       : q > 0.25 ? { txt: tag + stHit + ' · OK', col: '#ffffff', t: 0.8 }
         : { txt: tag + stHit + ' · MISS', col: '#ff9a80', t: 0.8 };
+  const st0 = G.strikes;
   resolveContact(q, tau, 'A', bat);
+  /* 실시간 대전: 내 스윙 결과(타구 속도·발사각·방향 / 헛스윙 / 파울)를 수비 측에 보낸다 */
+  if (window.BYB_PVP && BYB_PVP.inMatch()) {
+    try { BYB_PVP.afterSwing({ tau: tau, st: G.swingType, pending: G.pendingHit, strikes: G.strikes, st0: st0 }); } catch (e) { }
+  }
 }
 
 function cpuSwingResolve() {
@@ -10453,6 +10560,7 @@ function finishAtBat(advance) {
 }
 /* 발야구형 상대는 주자가 있고 아웃이 2 미만이면 번트를 준비한다 (타석마다 한 번) */
 function planCpuBunt() {
+  if (window.BYB_PVP && BYB_PVP.pauseCpuAi()) { G.cpuBunt = false; return; }
   G.cpuBunt = false;
   if (G.off !== 'B' || G.over || G.ending) return;
   if (!G.runners.length || G.outs >= 2) return;
@@ -10702,6 +10810,7 @@ function gameOver() {
   if (bb) bb.className = 'banner';
   const win = G.sc.A > G.sc.B, tie = G.sc.A === G.sc.B;
   diag('gameOver', { sc: G.sc.A + ':' + G.sc.B, win: win ? 1 : 0, tie: tie ? 1 : 0, inn: G.inning });
+  if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterGameOver(); } catch (e) { } }
   saveRecord(win, tie);
   readRecord();
   startCelebration(win, tie);
@@ -11220,6 +11329,7 @@ function startPlay(hit) {
 
   G.phase = 'play';
   updateHud();
+  if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterPlayStart(); } catch (e) { } }
 }
 
 function runnerPos(r) {
@@ -13429,6 +13539,7 @@ function endPlay() {
     if (G.off === 'A') setTimeout(() => { if (G.phase === 'ready') beginWindup(); }, 550);
     else banner('수비!', '존을 끌어 조준 · 떼면 투구');
   }, P.closePlay ? 2500 : 500);
+  if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterPlayEnd({ runs: runs }); } catch (e) { } }
 }
 
 /* ---------------- 개별 주자 선택 (원작의 주자 하나씩 조작) ----------------
@@ -13512,6 +13623,7 @@ function toggleSqueeze() {
   paintStealPad();
 }
 function maybeSqueezeStart() {
+  if (window.BYB_PVP && BYB_PVP.pauseCpuAi()) { G.squeezeGo = null; return; }
   G.squeezeGo = null;
   if (G.off !== 'A' || !G.squeezeOn) return;
   if (G.swingType !== 'BUNT') return;
@@ -13526,6 +13638,8 @@ function maybeSqueezeStart() {
 
 function runCommand(cmd) {
   if (!P.active || G.off !== 'A') return;
+  /* 실시간 대전: 내 주루 지시는 수비(호스트) 측 시뮬레이션으로 전달한다 */
+  if (window.BYB_PVP && BYB_PVP.inMatch() && BYB_PVP.forwardRun && BYB_PVP.forwardRun(cmd)) return;
   /* 홈런은 주루 조작을 받지 않는다 — 멈춤·귀루를 누르면 트롯하던 주자가 서 버려
      득점과 타석 종료가 안 되고 경기가 멈췄다. 홈런 주자는 무조건 홈까지 달린다. */
   if (P.type === 'hr' || P.phase === 'trot') {
@@ -13617,7 +13731,10 @@ function frame(ts) {
   BSCENE.flash = 0; FSCENE.flash = 0;
   if (G.viewFade > 0.55) { BSCENE.flash = RM ? 0.14 : 0.55; FSCENE.flash = RM ? 0.14 : 0.55; }
 
-  if (!G.paused) {
+  /* 실시간 대전 공격 반이닝: 로컬 물리를 멈추고 수비(호스트)가 보내는 상태로만 그린다 */
+  const pvpFrozen = !!(window.BYB_PVP && BYB_PVP.mirrorFreeze && BYB_PVP.mirrorFreeze());
+  if (!G.paused && !pvpFrozen) {
+    if (window.BYB_PVP) { try { BYB_PVP.snapTick(dt); } catch (e) { } }
     if (G.phase === 'pitch' && G.pitch) updatePitch(dt);
     if (G.steal) updateSteal(dt);
     if (G.pickoffFx) { G.pickoffFx.t += dt; if (G.pickoffFx.t > 1.2) G.pickoffFx = null; }
@@ -13627,7 +13744,8 @@ function frame(ts) {
       if (G.swingT > (G.contactHold || 0.52)) {
         const h = G.pendingHit; G.pendingHit = null;
         G.hitFx = null;
-        if (h) startPlay(h);
+        /* 실시간 대전 공격 측: 내 타구의 수비·판정은 상대가 한다 → 로컬 플레이를 시작하지 않는다 */
+        if (h && !(window.BYB_PVP && BYB_PVP.takeContact && BYB_PVP.takeContact(h))) startPlay(h);
       }
     }
     if (G.phase === 'windup') {
@@ -13650,6 +13768,8 @@ function frame(ts) {
         if (fn) fn();
       }
     }
+  } else if (!G.paused && pvpFrozen) {
+    if (window.BYB_PVP && BYB_PVP.mirrorTick) { try { BYB_PVP.mirrorTick(dt); } catch (e) { } }
   }
 
   ctx.clearRect(0, 0, W, H);
@@ -13891,7 +14011,11 @@ function updatePitch(dt) {
   p.x = pos.x; p.h = pos.h; p.z = pos.z;
 
   if (G.off === 'B' && p.cpuSwing && !p.resolved && p.t >= p.cpuSwingAt) { cpuSwingResolve(); return; }
-  if (p.t >= p.dur + LATE_WIN && !p.resolved) {
+  /* 실시간 대전: 공격 측은 로컬 판정을 하지 않고 수비 측 판정을 기다린다.
+     수비 측은 타자 스윙 패킷이 늦게 도착할 수 있어 조금 더 기다린다. */
+  const pvpGrace = (window.BYB_PVP && BYB_PVP.pitchGrace) ? (+BYB_PVP.pitchGrace() || 0) : 0;
+  if (p.t >= p.dur + LATE_WIN + pvpGrace && !p.resolved) {
+    if (window.BYB_PVP && BYB_PVP.mirrorWaits && BYB_PVP.mirrorWaits()) { p.resolved = true; G.phase = 'ball'; G.pitch = null; return; }
     p.resolved = true;
     /* 도루가 걸려 있으면 포수가 공을 잡고 송구할 때까지 볼/스트라이크 판정을 미룬다 */
     if (G.steal && !G.steal.done) G.steal.taken = true;
@@ -14624,7 +14748,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10g"></script>
+<script src="cards.js?v=2026-12-10h"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16964,7 +17088,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10c"></script>
+<script src="chat.js?v=2026-12-10h"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
@@ -17151,5 +17275,6 @@ window.__test = {
   else bind();
 })();
 </script>
+<script src="pvp.js?v=2026-12-10h"></script>
 </body>
 </html>
