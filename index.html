@@ -10856,7 +10856,9 @@ function pickTopPitcher() {
       if (!p) continue;
       const q = pstatOf(p);
       if (!q.pitches) continue;
-      const sc = (q.outs | 0) * 0.30 - (q.r | 0) * 0.90 + (q.k | 0) * 0.25
+      /* 아웃을 하나도 못 잡은 투수(이닝 0.0)가 승리 팀 보너스만으로 '최우수 투수'가 되지 않게 (.15) */
+      if (!(q.outs | 0)) continue;
+      const sc = (q.outs | 0) * 0.34 - (q.r | 0) * 0.90 + (q.k | 0) * 0.30
         - (q.bb | 0) * 0.40 + (k === winTeam ? 1.2 : 0);
       if (sc > bs + 1e-9 || (Math.abs(sc - bs) < 1e-9 && String(p.n) < bn)) { bs = sc; best = { p: p, ps: q, team: k }; bn = String(p.n); }
     }
