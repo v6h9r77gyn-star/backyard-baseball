@@ -1818,7 +1818,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .rm-hd{display:flex;align-items:baseline;gap:6px;margin:10px 2px 4px;font-family:var(--ui);font-size:8.5px;color:#7a5a24;letter-spacing:.04em;min-width:0}
 .rm-hd b{font-family:var(--disp);font-weight:400;font-size:11px;color:#4a3413;letter-spacing:0;flex:0 0 auto}
 .rm-hd span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:8px}
-.rm-row{display:grid;grid-template-columns:minmax(0,1fr) auto 40px;gap:4px;align-items:center;padding:5px 5px;border-radius:7px;
+.rm-row{display:grid;grid-template-columns:minmax(0,1fr) auto 34px 40px;gap:4px;align-items:center;padding:5px 5px;border-radius:7px;
   font-family:var(--ui);font-size:10.5px;color:#2a1c06;cursor:pointer}
 .rm-row:nth-child(odd){background:rgba(74,52,19,.06)}
 .rm-row:active{background:rgba(74,52,19,.13)}
@@ -1829,6 +1829,14 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   background:linear-gradient(#ffeaa4,#ffc42e);border:1.5px solid #5e3d00;box-shadow:0 2px 0 #4a3000}
 .rm-go:active{transform:translateY(1px);box-shadow:0 1px 0 #4a3000}
 .rm-go.off{background:rgba(74,52,19,.1);border-color:rgba(74,52,19,.3);color:#8a7350;box-shadow:none}
+.rm-cpu{height:24px;border-radius:7px;font-family:var(--ui);font-size:8px;font-weight:700;color:#20340f;
+  background:linear-gradient(#e6f6c8,#b6e070);border:1.5px solid #3f6a14;box-shadow:0 2px 0 #33540f;padding:0 2px;white-space:nowrap}
+.rm-cpu:active{transform:translateY(1px);box-shadow:0 1px 0 #33540f}
+.rm-cpu.off{background:rgba(74,52,19,.1);border-color:rgba(74,52,19,.3);color:#8a7350;box-shadow:none}
+/* 유저 덱 CPU 대전 난이도 버튼 */
+.deck-btns{display:flex;gap:6px;margin:2px 0 4px}
+.deck-btns .deckgo{flex:1 1 0;margin:0;font-size:10.5px;padding:9px 4px}
+.deck-btns .deckgo.h3{background:linear-gradient(#ffd9d2,#ff8f7a);box-shadow:0 4px 0 #7a1f0e;border-color:#7a1f0e;color:#3a0e04}
 
 /* ---- 팩 종류 선택 ---- */
 .pack-types{display:flex;gap:4px;margin:0 0 6px;flex-wrap:wrap}
@@ -2125,8 +2133,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10i"></script>
-<script src="byb-cloud.js?v=2026-12-10i"></script>
+<script src="config.js?v=2026-12-10j"></script>
+<script src="byb-cloud.js?v=2026-12-10j"></script>
 </head>
 <body>
 <div id="stage">
@@ -7415,7 +7423,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.9';
+const BUILD = '2026-12-10.10';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -9034,6 +9042,66 @@ function updateHud() {
   paintAux();
   paintRunnerSel();
   refreshSwapBtn();
+  HUD_SIG = hudFastSig();
+}
+
+/* 가벼운 HUD 갱신 — 실시간 대전의 미러(공격 측)가 상태 패킷마다 부른다.
+   얼굴 SVG 같은 무거운 DOM 은 값이 실제로 바뀔 때만 다시 그린다.
+   (전에는 스냅샷 4통/초마다 updateHud 전체를 다시 그려 모바일 Safari 에서 프레임이 끊겼다) */
+var HUD_SIG = '', HUD_FACE_B = '', HUD_FACE_P = '';
+function hudFastSig() {
+  try {
+    const bp = batterOf(G.off), pit = G.pitcher;
+    return [G.inning, G.top ? 1 : 0, G.sc.A, G.sc.B, G.outs, G.balls, G.strikes,
+      G.hs.A, G.hs.B, G.err.A, G.err.B, G.off, G.selRunner || '',
+      bp ? bp.n : '', bp ? bp.pos : '', pit ? pit.n : '', G.juice | 0, G.phase, G.steal ? 1 : 0,
+      G.runners.map(r => r.base).join('')].join('|');
+  } catch (e) { return ''; }
+}
+function updateHudFast() {
+  const sig = hudFastSig();
+  if (sig && sig === HUD_SIG) return;
+  HUD_SIG = sig;
+  try {
+    $('#innNum').textContent = G.inning;
+    $('#halfTop').textContent = G.top ? 'TOP' : 'BOT';
+    $('#halfBot').textContent = G.inning + '회';
+    $('#sA').textContent = G.sc.A;
+    $('#sB').textContent = G.sc.B;
+    $('#hA').textContent = G.hs.A; $('#hB').textContent = G.hs.B;
+    $('#eA').textContent = G.err.A; $('#eB').textContent = G.err.B;
+    $('#tA').textContent = MY_TEAM.name;
+    $('#tB').textContent = OP_TEAM.name;
+    const stEl = $('#stance');
+    if (stEl) stEl.classList.toggle('hide', G.off !== 'A');
+    const stg = $('#stage');
+    if (stg) stg.classList.toggle('coach', !!(G.started && !G.over && G.off === 'B'));
+    $('#rowA').className = 'trow' + (G.off === 'A' ? ' on' : '');
+    $('#rowB').className = 'trow' + (G.off === 'B' ? ' on' : '');
+    dots($('#dBalls'), G.balls, 4);
+    dots($('#dStrikes'), G.strikes, 2);
+    dots($('#dOuts'), G.outs, 3, true);
+    const bp = batterOf(G.off);
+    $('#batName').textContent = bp.n;
+    $('#batPos').textContent = bp.pos;
+    const chipsEl = $('#batChips');
+    if (chipsEl) chipsEl.innerHTML = '<i>파' + (bp.pow || 3) + '</i><i>정' + (bp.bat || 3) + '</i><i>주' + (bp.spd || 3) + '</i>';
+    const avgEl = $('#batAvg');
+    if (avgEl) avgEl.textContent = statLine(bp);
+    const tdEl = $('#batToday');
+    if (tdEl) tdEl.textContent = todayFor(bp);
+    if (HUD_FACE_B !== bp.n) { HUD_FACE_B = bp.n; $('#batFace').innerHTML = faceSVG(bp); }
+    const pit = G.pitcher || teamOf(other(G.off)).players[3];
+    const ps = pstatOf(pit);
+    $('#pName').textContent = pit.n;
+    if (HUD_FACE_P !== pit.n) { HUD_FACE_P = pit.n; $('#pFace').innerHTML = faceSVG(pit); }
+    $('#pLine').textContent = ps.pitches + 'P ' + ps.k + 'K ' + ps.bb + 'BB';
+    paintJug(clamp(ps.stam, 0, 100));
+    $('#juiceN').textContent = G.juice;
+    $('#juiceBtn').classList.toggle('off', G.juice <= 0 || G.off === 'A');
+    paintAux();
+    paintRunnerSel();
+  } catch (e) { }
 }
 
 /* JUICE 주전자: 액체 높이가 곧 투수 스태미나 (원작 수비뷰의 주전자) */
@@ -9694,11 +9762,20 @@ function canStealNow() {
   return G.off === 'A' && !P.active && !G.over && !G.ending && !G.steal &&
     (G.phase === 'ready' || G.phase === 'windup' || G.phase === 'pitch');
 }
+/* 실시간 대전: 예약한 도루는 내 화면에만 남긴다. 상대(수비)에게는 투구가 시작된 뒤에야
+   알린다 — 버튼을 누른 순간 보내면 상대 화면에 '다음 투구에 도루' 예고가 뜨는 누설이 된다.
+   pvpFlushSteals() 가 투구 시작(onPitchMsg) 때 한 번에 전달한다. */
+function pvpFlushSteals() {
+  if (!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch())) return false;
+  if (!G.stealPlans || !G.stealPlans.length) return false;
+  const list = G.stealPlans.map(p => p.to);
+  G.stealPlans = [];
+  try { if (BYB_PVP.forwardStealList) BYB_PVP.forwardStealList(list); } catch (e) { }
+  paintAux(); buildMini();
+  return true;
+}
 function toggleStealTo(to) {
   if (!canStealNow()) return;
-  if (window.BYB_PVP && BYB_PVP.inMatch() && BYB_PVP.forwardSteal && BYB_PVP.forwardSteal(to)) {
-    banner('도루 예약', '이번 투구와 함께 ' + baseName(to) + '로 달립니다'); beep('catch'); return;
-  }
   const r = G.runners.find(x => x.base === to - 1);
   if (!r) { banner('도루 불가', baseName(to) + '로 갈 주자가 없다'); return; }
   const i = G.stealPlans.findIndex(p => p.id === r.id);
@@ -9712,8 +9789,12 @@ function toggleStealTo(to) {
   if (stealTargetOccupied(to, r)) { banner('도루 불가', baseName(to) + '에 주자가 있다'); return; }
   G.stealPlans.push({ id: r.id, to: to });
   beep('catch');
+  const pvpOn = !!(window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch());
   if (G.phase === 'pitch' && G.pitch && !G.pitch.resolved) {
-    beginSteal();                        // 투구 중에 눌렀다: 곧바로 출발 (점프가 늦다)
+    if (pvpOn) {                         // 실시간 대전: 투구 중에 눌렀다 → 지금 전달(이미 출발 시점)
+      pvpFlushSteals();
+      beginSteal();
+    } else beginSteal();                 // 투구 중에 눌렀다: 곧바로 출발 (점프가 늦다)
   } else {
     banner('도루 예약', r.p.n + ' · ' + baseName(r.base) + ' → ' + baseName(to) + ' · 투구와 함께 출발');
     say('구치', '이번 투구에 ' + josa(r.p.n, 'i') + ' 달립니다! 포수가 잡으면 2루로 던질 거예요.');
@@ -9740,6 +9821,7 @@ function toggleDoubleSteal() {
   if (!pair) { banner('더블 스틸 불가', '연속한 두 루에 주자가 있어야 한다'); return; }
   G.stealPlans = pair.map(r => ({ id: r.id, to: r.base + 1 }));
   beep('catch');
+  if (window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch() && G.phase === 'pitch' && G.pitch && !G.pitch.resolved) pvpFlushSteals();
   if (G.phase === 'pitch' && G.pitch && !G.pitch.resolved) beginSteal();
   else {
     banner('더블 스틸 예약', pair.map(r => r.p.n + ' ' + baseName(r.base + 1)).join(' · '));
@@ -9802,12 +9884,12 @@ function beginSteal(force) {
   G.steal = S;
   S.jumpGrade = jumpGrade; S.jumpMul = jumpMul;
   const names = S.entries.map(e => e.r.p.n + ' ' + baseName(e.to) + (e.to >= 4 ? '으로' : '로')).join(' · ');
-  banner('도루!', names + ' · ' + jumpGrade);
+  /* 수비 측 화면에는 '도루'라는 말을 띄우지 않는다 — 주자가 실제로 출발한 뒤의 움직임만 보여 준다
+     (실시간 대전에서 공격 측이 미리 걸어 둔 작전이 상대에게 새지 않게). */
+  banner(G.off === 'A' ? '도루!' : '주자 출발!', names + ' · ' + jumpGrade);
   beep('cheer');
   crowdCheer(G.off === 'A' ? 'cheer' : 'sigh', 1.3);
-  say(G.off === 'A' ? '써니' : '구치', G.off === 'A'
-    ? '주자가 달립니다! ' + names + '!'
-    : '상대 주자가 달립니다! ' + names + ' · 포수가 잡아야 합니다.');
+  if (G.off === 'A') say('써니', '주자가 달립니다! ' + names + '!');
   paintAux();
 }
 function updateSteal(dt) {
@@ -9982,6 +10064,7 @@ function resolveStealVerdict() {
 function finishSteal() {
   const S = G.steal; if (!S) return;
   G.steal = null;
+  try { if (window.BYB_PVP && BYB_PVP.afterStealEnd) BYB_PVP.afterStealEnd(); } catch (e) { }
   if (G.view === 'field' && !P.active) { G.view = 'bat'; G.viewFade = 1; }
   paintAux();
   if (G.over || G.ending) return;
@@ -14401,7 +14484,14 @@ function bindUI() {
 setInterval(() => {
   const pad = $('#runPad');
   if (!pad) return;
-  const show = P.active && G.off === 'A' && P.type !== 'hr' && P.phase !== 'trot' && (P.phase === 'rolling' || P.phase === 'caught' || P.phase === 'thrown' || !!P.throw || P.type === 'flyout');
+  let show = P.active && G.off === 'A' && P.type !== 'hr' && P.phase !== 'trot' && (P.phase === 'rolling' || P.phase === 'caught' || P.phase === 'thrown' || !!P.throw || P.type === 'flyout');
+  /* 실시간 대전 공격 측: 타구는 상대(호스트)가 시뮬레이션하고 내 화면은 스냅샷을 그리는 미러다.
+     미러의 phase 는 'flight' 라서 예전 조건에 걸리지 않아 주루·귀루 버튼이 아예 안 떴다.
+     공이 살아 있는 동안(P.active)은 항상 보여 준다 — 지시는 cmd 로 상대에게 전달된다. */
+  if (!show && window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch() &&
+      BYB_PVP.mirrorFreeze && BYB_PVP.mirrorFreeze() && P.active) {
+    show = P.type !== 'hr' && P.type !== 'steal' && P.phase !== 'trot' && P.phase !== 'contact';
+  }
   pad.classList.toggle('show', !!show);
   if ((P.active && G.off === 'A') || G.squeezeGo) { buildMini(false); paintRunnerSel(); }
   if (G.phase === 'ready' && G.off === 'B') {
@@ -14798,7 +14888,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10i"></script>
+<script src="cards.js?v=2026-12-10j"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16005,12 +16095,13 @@ window.__test = {
           html += '<div class="rm-row" data-fight="' + idx + '">' +
             '<span class="n">' + (r.admin ? '👑 ' : '') + esc(r.nick) + '</span>' +
             '<span class="m">' + stat + '</span>' +
+            '<button class="rm-cpu' + (can ? '' : ' off') + '" type="button" data-cpu="' + idx + '" title="이 사람의 실제 라인업과 3이닝 직접 대전">3이닝</button>' +
             '<button class="rm-go' + (can ? '' : ' off') + '" type="button" data-go="' + idx + '">' + (can ? '⚔' : '–') + '</button>' +
             '</div>';
         });
       }
       if (opps.length > shown.length) html += '<p class="rank-hint">상위 ' + shown.length + '명만 보여 줍니다.</p>';
-      html += '<p class="rank-hint">닉네임을 누르면 카드·라인업을 보고, ⚔ 를 누르면 바로 9이닝 자동 대결을 시작해요.</p>';
+      html += '<p class="rank-hint">닉네임을 누르면 카드·라인업을 보고, ⚔ 는 9이닝 자동 대결 · <b>3이닝</b> 버튼은 그 사람의 실제 선수단과 직접 3이닝 대전이에요.</p>';
     } else {
       if (!list.length) {
         ui.rankList.innerHTML = tabs + '<div class="rank-empty">아직 기록이 없어요.<br>첫 판을 이기고 1위를 차지해 보세요!</div>';
@@ -16026,7 +16117,7 @@ window.__test = {
           '<span>' + r.games + '</span><span>' + r.wins + '</span><span>' + r.losses + '</span>' +
           '<span>' + r.innings + '</span><span>' + r.hrs + '</span></div>';
       });
-      html += '<p class="rank-hint">닉네임을 누르면 그 플레이어의 카드·라인업과 전적을 보고, 9이닝 자동 대결을 걸 수 있어요.</p>';
+      html += '<p class="rank-hint">닉네임을 누르면 그 플레이어의 카드·라인업 · 3이닝 직접 대전을 볼 수 있어요.</p>';
     }
     ui.rankList.innerHTML = html;
     if (ui.rankNote) ui.rankNote.textContent = st.user
@@ -16044,6 +16135,12 @@ window.__test = {
         var row = RANK_ROWS[+b.getAttribute('data-fight')];
         if (!row) return;
         var go = ev.target && ev.target.closest ? ev.target.closest('[data-go]') : null;
+        var cpu = ev.target && ev.target.closest ? ev.target.closest('[data-cpu]') : null;
+        if (cpu) {
+          if (!row.roster) { openPlayer(row); return; }
+          askDeckGame(row);
+          return;
+        }
         if (go) {
           if (!row.roster) { openPlayer(row); return; }
           runMaster(row);
@@ -16258,11 +16355,25 @@ window.__test = {
       });
     }
     if (!sess.length) html += '<div class="ps-sec">플레이 시간대</div><div class="rv-empty">기록이 아직 없어요(이 기능이 들어간 뒤 플레이부터 쌓입니다).</div>';
-    if (!row.guest) html += '<button class="sh-go" id="playerFight" type="button" style="margin-top:10px">⚔ 9이닝 자동 대결</button>';
+    if (!row.guest) {
+      /* 유저 덱 CPU 대전 — 그 사람의 실제 선수단(훈련·강화 포함)과 3이닝 직접 대전 */
+      if (r) {
+        html += '<div class="ps-sec">유저 덱 CPU 대전 · 3이닝</div>' +
+          '<div class="deck-btns">' +
+          '<button class="sh-go deckgo" id="deckHard2" type="button">🎮 어려움</button>' +
+          '<button class="sh-go deckgo h3" id="deckHard3" type="button">😈 매우 어려움</button>' +
+          '</div>' +
+          '<p class="sh-note" style="margin:2px 4px 6px">상대의 타순 9 · 후보 3 · 선발 4 · 불펜 4를 훈련·강화 수치까지 그대로 불러와 겨룹니다. 기록·포인트는 일반 경기와 같게 정산됩니다.</p>';
+      }
+      html += '<button class="sh-go" id="playerFight" type="button" style="margin-top:10px">⚔ 9이닝 자동 대결</button>';
+    }
     html += '<button class="sh-guest" id="playerShut" type="button">닫기</button>';
     ui.playerBody.innerHTML = html;
     var f = q('playerFight');
     if (f) f.addEventListener('click', function () { runMaster(row); });
+    var d2 = q('deckHard2'), d3 = q('deckHard3');
+    if (d2) d2.addEventListener('click', function () { startDeckGame(row, 2); });
+    if (d3) d3.addEventListener('click', function () { startDeckGame(row, 3); });
     var sh = q('playerShut');
     if (sh) sh.addEventListener('click', function () { closeSheet(ui.playerSheet); });
     ui.playerSheet.classList.add('show');
@@ -16344,6 +16455,61 @@ window.__test = {
   }
 
   /* ---------- 랭킹 마스터 대결 ---------- */
+  /* ---------- 유저 덱 CPU 대전 (3이닝 실전) ----------
+     순위표에서 고른 사람의 rosterSummary(타순·후보·선발·불펜 + 훈련·강화)를
+     게임 엔진에 그대로 넣고, CPU 수준을 어려움/매우 어려움으로 올려 3이닝을 겨룹니다.
+     일반 경기와 같은 newGame → gameOver 흐름이라 전적·포인트(삼진 20P·홈런 30P)가 그대로 정산됩니다. */
+  function deckLineupOf(row) {
+    if (!window.CardGame || !window.CardGame.rosterLineup) return null;
+    try { return window.CardGame.rosterLineup(row && row.roster); } catch (e) { return null; }
+  }
+  function applyDeckOpp(lu, nick) {
+    if (!window.BYB_PVP || !BYB_PVP.applyLineup) return false;
+    if (!BYB_PVP.applyLineup(lu)) return false;
+    OP_TEAM.name = String(nick || '상대').slice(0, 14);
+    OP_TEAM.full = OP_TEAM.name;
+    OP_TEAM.tier = '유저 덱';
+    var sp = (OP_TEAM.staff && OP_TEAM.staff.start && OP_TEAM.staff.start[0]) || OP_TEAM.pitcher;
+    G.opStart = { starter: sp ? sp.n : '', plan: { nm: '같은 동네 라인업', tag: OP_TEAM.name + '님의 실제 선수단' } };
+    return true;
+  }
+  function startDeckGame(row, diff) {
+    if (!row || !row.roster) { say('상대 선수단 정보가 없어요'); return; }
+    if (typeof G !== 'undefined' && G.started && !G.over) {
+      say('이미 경기 중이에요 · 결과 판에서 타이틀로 돌아간 뒤 시작할 수 있어요'); return;
+    }
+    if (window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch()) {
+      say('실시간 대전 중에는 유저 덱 대전을 시작할 수 없어요'); return;
+    }
+    var lu = deckLineupOf(row);
+    if (!lu) { say('상대 선수단 정보가 부족해 대전을 열 수 없어요'); return; }
+    var d = (diff | 0) === 3 ? 3 : 2;
+    closeSheet(ui.playerSheet); closeSheet(ui.rankSheet);
+    window.__DECK = { nick: row.nick, diff: d, ovr: lu.ovr | 0, trained: !!lu.trained };
+    try { applyDiff(d, false); } catch (e) { }
+    try { applyInn(3, false); } catch (e) { }
+    G.errOn = true; G.userTop = true; G.batPop = 100;
+    newGame();
+    /* newGame(resetRosters→applyOpponent) 이 CPU 로스터로 덮어썼으므로 상대 덱을 다시 넣는다 */
+    applyDeckOpp(lu, row.nick);
+    buildFielders();
+    updateHud();
+    try {
+      var a = q('tA'), b = q('tB');
+      if (a) a.textContent = MY_TEAM.name;
+      if (b) b.textContent = OP_TEAM.name;
+    } catch (e) { }
+    banner('유저 덱 대전', row.nick + ' · 3이닝 · ' + (DIFF_NAMES[d] || '어려움'), 'safe');
+    say('구치', row.nick + '님의 실제 선수단입니다. 오늘 선발은 ' + (G.opStart && G.opStart.starter ? G.opStart.starter : '미정') + ' · ' + (DIFF_NAMES[d] || '어려움') + ' 난이도입니다.');
+    try { beep('cheer'); } catch (e) { }
+    try { if (window.CardGame && CardGame.refresh) CardGame.refresh(); } catch (e) { }
+  }
+  function askDeckGame(row) {
+    openPlayer(row);
+    setTimeout(function () {
+      try { say(row.nick + '님의 실제 선수단과 3이닝 대전 — 아래에서 난이도를 골라 주세요'); } catch (e) { }
+    }, 220);
+  }
   function runMaster(row) {
     if (!st.user) { closeSheet(ui.playerSheet); openAuth('in'); say('자동 대결 기록은 로그인 계정에 남습니다'); return; }
     if (!window.CardGame || !window.CardGame.simulateVs) { say('카드 시스템을 불러오지 못했어요'); return; }
@@ -17138,7 +17304,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10i"></script>
+<script src="chat.js?v=2026-12-10j"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
@@ -17325,6 +17491,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10i"></script>
+<script src="pvp.js?v=2026-12-10j"></script>
 </body>
 </html>
