@@ -2125,8 +2125,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10h"></script>
-<script src="byb-cloud.js?v=2026-12-10h"></script>
+<script src="config.js?v=2026-12-10i"></script>
+<script src="byb-cloud.js?v=2026-12-10i"></script>
 </head>
 <body>
 <div id="stage">
@@ -7415,7 +7415,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.8';
+const BUILD = '2026-12-10.9';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -11880,11 +11880,26 @@ function contestFor(base) {
   let best = null, bd = 1e9;
   for (const r of P.runners) {
     if (r.out || r.done) continue;
+    if (!runnerOnPathTo(r, base)) continue;
     const e = etaTo(r, base);
     if (e === null) continue;
     if (e < bd) { bd = e; best = r; }
   }
   return best ? { runner: best, eta: bd, forced: isForcedAt(best, base) } : null;
+}
+/* 주자가 지금 그 루를 두고 승부 중인가 — 달려오는 중이면 목표가 그 루, 귀루 중이면 출발한 루.
+   (송구가 날아가는 사이 목표가 바뀐 주자를 엉뚱한 루에서 아웃시키지 않기 위한 검사 · 신고 id 33) */
+function runnerOnPathTo(r, base) {
+  if (!r || r.out || r.done || !base) return false;
+  if (r.dir > 0 && r.target === base) return true;
+  if (r.dir < 0 && r.from === base) return true;
+  return false;
+}
+/* 그 베이스에 공을 쥔 야수가 있는가 (태그 대기 판정용 — 실제 태그 반경보다 넉넉하게) */
+function ballHeldAtBase(base, lim) {
+  if (!base) return false;
+  const t = baseTarget(base);
+  return !!(P.holder && Math.hypot(P.holder.x - t.x, P.holder.z - t.z) <= (lim || 14));
 }
 
 /* ============================================================
@@ -12116,13 +12131,15 @@ function updatePlay(dt) {  if (!P.active) return;
   if (P.t - P.recAt >= 0.06 || !P.rec.length) {
     P.recAt = P.t;
     const bp2 = P.throw ? throwPos() : P.ball;
-    const rl = [];
-    for (const r of P.runners) {
-      const pos = (r.done && r.scored) ? { x: 0, z: 0.3 } : runnerPos(r);
-      rl.push([Math.round(pos.x * 10) / 10, Math.round(pos.z * 10) / 10, r.out ? 1 : 0]);
+    if (bp2) {
+      const rl = [];
+      for (const r of P.runners) {
+        const pos = (r.done && r.scored) ? { x: 0, z: 0.3 } : runnerPos(r);
+        rl.push([Math.round(pos.x * 10) / 10, Math.round(pos.z * 10) / 10, r.out ? 1 : 0]);
+      }
+      P.rec.push({ t: P.t, b: [Math.round(bp2.x * 10) / 10, Math.round(bp2.z * 10) / 10], r: rl });
+      if (P.rec.length > 400) P.rec.shift();
     }
-    P.rec.push({ t: P.t, b: [Math.round(bp2.x * 10) / 10, Math.round(bp2.z * 10) / 10], r: rl });
-    if (P.rec.length > 400) P.rec.shift();
   }
   const ball = P.ball;
   const dDef = defDiff();
@@ -12833,6 +12850,23 @@ function updatePlay(dt) {  if (!P.active) return;
           }
           P.holder = cf;                 // 베이스에서 받은 야수가 공을 쥔다 (태그 접촉 판정)
           spawnDust(bt2.x, bt2.z, 5);
+        } else if (P.runners.some(r => r.tagPending && r.tagPending.base === P.throw.base)) {
+          /* 태그 대기 중인 베이스로 공이 왔는데 커버 야수 지정이 없었다면,
+             그 베이스에 가장 가까운 야수가 공을 잡는다 — 공이 바닥에 떨어진 것으로 보여
+             같은 루로 다시 던지며 태그아웃이 세이프로 뒤집히는 일을 막는다 (신고 id 32) */
+          const bt2 = baseTarget(P.throw.base);
+          let best = null, bd = 13;
+          for (const f of G.fielders) {
+            if (!f || !f.p) continue;
+            const d = Math.hypot(f.x - bt2.x, f.z - bt2.z);
+            if (d < bd) { bd = d; best = f; }
+          }
+          if (best) {
+            best.x = bt2.x; best.z = bt2.z; best.pose = 'catch'; best.spd = 0;
+            best.chase = false; best.cover = false; best.tx = best.x; best.tz = best.z;
+            P.holder = best;
+            spawnDust(bt2.x, bt2.z, 5);
+          }
         }
         if (P.verdict && !P.verdict.done) resolveVerdict();
         P.nextAt = P.t + (P.dpOut ? 0.10 : 0.40);
@@ -13179,7 +13213,10 @@ function startThrow(base, forced, ai) {
      공을 쥔 야수는 그 베이스에서(또는 주자 쪽으로 다가가) 태그한다. (지시 31 · 신고 20~24) */
   const pend = P.runners.filter(r => r.tagPending && !r.out && !r.scored);
   if (pend.length) {
-    if (holderAtTagBase()) {
+    const pendB = pend[0].tagPending.base;
+    /* 공을 쥔 야수가 그 베이스에 있거나, 같은 베이스로 다시 던지려 하면 무조건 기다린다.
+       (전에는 공을 놓친 것처럼 보이면 pending 을 지우고 같은 루로 재송구해 verdict 가 뒤집혔다 · 신고 id 32) */
+    if (holderAtTagBase() || ballHeldAtBase(pendB) || base === pendB) {
       P.holdEnd = false; P.autoThrowAt = 0; P.autoThrowBase = null;
       P.defReactAt = P.t + 0.25;              // 태그 판정을 기다린다
       return false;
@@ -13349,6 +13386,13 @@ function resolveVerdict() {
     out: v.out ? 1 : 0, base: v.base, forced: v.forced ? 1 : 0, runner: r.p.n,
     from: r.from, tgt: r.target, u: r2(r.u), margin: r2(v.margin)
   });
+  /* 송구가 도착한 루(v.base)와 주자의 실제 목표·경로가 어긋나면 아웃을 선언하지 않는다 (신고 id 33).
+     송구가 날아가는 사이 주자가 귀루로 돌아섰거나 목표를 바꿨는데, 그 먼 루에 아웃을 띄우면
+     '1루로 돌아가는데 3루 송구에 아웃' 같은 판정이 나온다. */
+  if (v.out && !runnerOnPathTo(r, v.base)) {
+    v.out = false;
+    diag('verdictStale', { base: v.base, from: r.from, tgt: r.target, dir: r.dir });
+  }
   /* 태그 아웃은 야수가 주자와 실제로 닿아야 한다.
      공이 먼저 도착했어도 주자가 베이스에서 멀면(3ft 초과) 그 자리에서 아웃을 선언하지 않고,
      야수가 베이스에서 기다렸다가 주자가 닿는 순간 태그한다. */
@@ -13362,6 +13406,10 @@ function resolveVerdict() {
         /* 공이 먼저 닿았다 — 야수는 그 베이스에서 주자를 기다리며 태그한다.
            이 표시가 있는 동안 startThrow 는 다른 베이스로 던지지 않는다 (신고 20~24). */
         r.tagPending = { base: v.base, at: P.t };
+        /* 태그를 기다리는 동안 예약된 자동 송구는 취소한다 —
+           같은 루로 또 던져 태그아웃을 뒤집던 원인 (신고 id 32) */
+        P.autoThrowAt = 0; P.autoThrowBase = null; P.holdDone = false;
+        try { showThrowPad(false); } catch (e) { }
         return;
       }
     }
@@ -14017,6 +14065,8 @@ function updatePitch(dt) {
   if (p.t >= p.dur + LATE_WIN + pvpGrace && !p.resolved) {
     if (window.BYB_PVP && BYB_PVP.mirrorWaits && BYB_PVP.mirrorWaits()) { p.resolved = true; G.phase = 'ball'; G.pitch = null; return; }
     p.resolved = true;
+    /* 실시간 대전: 판정 직전 상태를 남겨 두고, 늦게 도착한 타격 결과로 되돌릴 수 있게 한다 */
+    if (window.BYB_PVP && BYB_PVP.beforeResolve) { try { BYB_PVP.beforeResolve(); } catch (e) { } }
     /* 도루가 걸려 있으면 포수가 공을 잡고 송구할 때까지 볼/스트라이크 판정을 미룬다 */
     if (G.steal && !G.steal.done) G.steal.taken = true;
     else ballOrStrike();
@@ -14748,7 +14798,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10h"></script>
+<script src="cards.js?v=2026-12-10i"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -17088,7 +17138,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10h"></script>
+<script src="chat.js?v=2026-12-10i"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
@@ -17275,6 +17325,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-10h"></script>
+<script src="pvp.js?v=2026-12-10i"></script>
 </body>
 </html>
