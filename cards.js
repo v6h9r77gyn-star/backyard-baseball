@@ -426,6 +426,8 @@
     points: 0, retrain: 0, rtPaid: null, train: {},
     /* 카드 강화 — enh[카드ID] = { lv: 0~5, add: { 파워/정확/주루 | 구속/구위/변화 } } */
     enh: {},
+    /* 선발 로테이션 — rest[카드ID] = 남은 휴식 경기 수(0~3) */
+    rest: {},
     /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
     masterPtsDay: '', masterPtsToday: 0 };
 
@@ -646,6 +648,7 @@
     syncPacks();
     state.lineup = autoLineup();
     state.enh = {};               // 강화 단계는 보유 카드에만 붙는다
+    state.rest = {};              // 선발 로테이션 휴식 경기 수
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
   }
@@ -666,6 +669,7 @@
     state.rtPaid = (raw.rtPaid === undefined || raw.rtPaid === null) ? null : Math.max(0, Math.round(+raw.rtPaid || 0));
     state.train = sanitizeTrain(raw.train);
     state.enh = sanitizeEnh(raw.enh);
+    state.rest = sanitizeRest(raw.rest);
     /* 랭킹 마스터 일일 포인트 — 저장된 날짜가 오늘이 아니면 0부터 */
     state.masterPtsDay = String(raw.masterPtsDay || '').slice(0, 10);
     state.masterPtsToday = Math.max(0, Math.round(+raw.masterPtsToday || 0));
@@ -704,6 +708,8 @@
   var PT_DIFF = 200;          // 일반 경기: 점수 차 1점당 200P
   var PT_MASTER_DIFF = 10;    // 랭킹 마스터: 점수 차 1점당 10P (400 + 점수 차×10)
   var MASTER_DAY_CAP = 1000;  // 랭킹 마스터 포인트 하루(KST) 한도
+  var PT_K = 20;              // 우리 투수가 삼진 1개당 20P
+  var PT_HR = 30;             // 우리 타자 홈런 1개당 30P
 
   function trainPool(c) { return (c && c.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
   function statNm(k) { return ({ pow: '파워', acc: '정확', spd: '주루', velo: '구속', stuff: '구위', brk: '변화' })[k] || k; }
@@ -838,6 +844,7 @@
       delete state.owned[id];
       if (state.train) delete state.train[id];
       if (state.enh) delete state.enh[id];
+      if (state.rest) delete state.rest[id];
       var lu = state.lineup;
       if (lu) {
         /* 빠진 카드가 앉아 있던 자리(홀)를 모으고, 나머지로 '사용 중' 목록을 먼저 만든다
@@ -889,8 +896,7 @@
   }
 
   /* 강화 실행 — 성공하면 고른 능력치 +2·단계+1, 실패하면 카드 1장 삭제 */
-  function enhance(id, statKey) {
-    var c = byId(id);
+  function enhance(id, statKey) {    var c = byId(id);
     if (!c) return { ok: false, why: '카드를 찾을 수 없어요' };
     if (c.base) return { ok: false, why: '기본 13명 카드는 강화할 수 없어요 — 뽑기에서 얻은 카드부터' };
     if (!owned(id)) return { ok: false, why: '보유한 카드만 강화할 수 있어요' };
@@ -918,6 +924,76 @@
       deleted: lost.left <= 0, left: lost.left, name: lost.name, lineup: lost.lineup
     };
   }
+  /* ============================================================
+     3.7 선발 로테이션 — 선발로 한 경기 등판하면 다음 3경기 선발 불가
+     · 한 경기를 치를 때마다 기존 휴식 수가 1씩 줄어든다 (3 → 2 → 1 → 0)
+     · 라인업 선발진 순서대로 돌고, 휴식 중인 투수는 건넌다
+     · 네 명이 모두 휴식 중이면 남은 휴식이 가장 적은 투수가 임시 등판
+     ============================================================ */
+  var REST_GAMES = 3;
+  function sanitizeRest(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    Object.keys(raw).forEach(function (k) {
+      var c = byId(k);
+      var n = Math.round(+raw[k] || 0);
+      if (!c || c.kind !== 'pit' || c.cpu) return;
+      if (n > 0) out[k] = Math.min(REST_GAMES, n);
+    });
+    return out;
+  }
+  function restOf(id) { var r = state.rest && state.rest[id]; return cl(Math.round(+r || 0), 0, REST_GAMES); }
+  function setRest(id, n) {
+    if (!state.rest) state.rest = {};
+    var v = cl(Math.round(+n || 0), 0, REST_GAMES);
+    if (v > 0) state.rest[id] = v; else delete state.rest[id];
+  }
+  /* 이번 경기 선발 — 선발진 순서에서 휴식 없는 첫 투수. 전원 휴식이면 남은 휴식이 가장 적은 투수 */
+  function rotationPick(startIds) {
+    var ids = (startIds || (state.lineup && state.lineup.start) || []).filter(function (id) {
+      var c = byId(id); return c && c.kind === 'pit' && !c.cpu && owned(id) > 0;
+    });
+    if (!ids.length) return null;
+    var best = '', bestRest = 99;
+    for (var i = 0; i < ids.length; i++) {
+      var r = restOf(ids[i]);
+      if (r === 0) return { id: ids[i], rest: 0, fallback: false };
+      if (r < bestRest) { bestRest = r; best = ids[i]; }
+    }
+    return { id: best, rest: bestRest, fallback: true };
+  }
+  /* 선발진을 로테이션 순서로 — 뽑픈 선발이 맨 앞(이번 경기 마운드) */
+  function rotationOrder(startIds) {
+    var ids = (startIds || (state.lineup && state.lineup.start) || []).filter(function (id) {
+      var c = byId(id); return c && c.kind === 'pit' && owned(id) > 0;
+    });
+    var pick = rotationPick(ids);
+    if (!pick) return { ids: ids, pick: null };
+    return { ids: [pick.id].concat(ids.filter(function (x) { return x !== pick.id; })), pick: pick };
+  }
+  /* 경기 종료 정산 — 등판한 선발은 3경기 휴식, 나머지 휴식 중 투수는 1경기씩 회복 */
+  function finishGame(startId) {
+    if (!state.rest) state.rest = {};
+    var changed = false;
+    Object.keys(state.rest).forEach(function (k) {
+      var v = Math.round(+state.rest[k] || 0);
+      if (v <= 0) { delete state.rest[k]; return; }
+      if (v - 1 > 0) state.rest[k] = v - 1; else delete state.rest[k];
+      changed = true;
+    });
+    var c = startId ? byId(startId) : null;
+    var out = { id: startId || '', name: c ? c.short : '', rest: 0, left: 0 };
+    if (c && c.kind === 'pit' && !c.cpu && owned(startId) > 0) {
+      state.rest[startId] = REST_GAMES;
+      out.rest = REST_GAMES; changed = true;
+    }
+    out.left = out.rest ? restOf(out.id) : 0;
+    if (changed) saveLocal();
+    emit(); updateCounters();
+    try { if (typeof G === 'undefined' || !G.started || G.over) applyTeam(); } catch (e) { }
+    return out;
+  }
+
   /* 훈련 + 강화 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
   function effCard(c) {
     if (!c || c._trained) return c;
@@ -954,33 +1030,41 @@
     saveLocal(); emit(); updateCounters();
     return v;
   }
-  /* 경기 종료 — 로그인 회원만 포인트·재훈련권이 쌓인다 */
+  /* 경기 종료 — 로그인 회원만 포인트·재훈련권이 쌓인다.
+     · 포인트 = 승리 400P + 점수 차×200P(마스터 ×10P) + 삼진 1개×20P + 홈런 1개×30P
+     · 삼진·홈런 보너스는 승패·무승부와 관계없이 경기 완료 시 지급한다
+     · 랭킹 마스터는 세 항목을 합친 금액이 하루 1,000P 한도 안에서 지급된다 */
   function awardMatch(win, diff, opts) {
     var master = !!(opts && opts.master);
-    var res = { ok: false, points: 0, raw: 0, tickets: 0, total: pointsOf(), retrain: retrainOf(), master: master };
+    var ks = Math.max(0, Math.round(+(opts && opts.ks) || 0));
+    var hrs = Math.max(0, Math.round(+(opts && opts.hr) || 0));
+    var res = { ok: false, points: 0, raw: 0, base: 0, bonus: 0, ks: ks, hr: hrs,
+      tickets: 0, total: pointsOf(), retrain: retrainOf(), master: master };
     if (!state.signedIn) return res;
     res.ok = true;
+    var basePts = win ? (PT_WIN + Math.abs(Math.round(+diff || 0)) * (master ? PT_MASTER_DIFF : PT_DIFF)) : 0;
+    var bonusPts = ks * PT_K + hrs * PT_HR;
+    var raw = basePts + bonusPts;
+    res.base = basePts; res.bonus = bonusPts; res.raw = raw;
+    if (master) {
+      /* 하루(KST) 1,000P 한도 — 이미 지급된 포인트는 건드리지 않고, 넘는 만큼만 지급하지 않는다 */
+      var today = todayKST();
+      if (state.masterPtsDay !== today) { state.masterPtsDay = today; state.masterPtsToday = 0; }
+      var used = Math.max(0, Math.round(+state.masterPtsToday || 0));
+      var left = Math.max(0, MASTER_DAY_CAP - used);
+      var give = Math.min(raw, left);
+      state.masterPtsToday = used + give;
+      res.points = addPoints(give);
+      res.capped = raw > give;
+      res.masterToday = state.masterPtsToday;
+      res.masterLeft = Math.max(0, MASTER_DAY_CAP - state.masterPtsToday);
+      res.masterCap = MASTER_DAY_CAP;
+      res.masterDay = state.masterPtsDay;
+      saveLocal();
+    } else {
+      res.points = addPoints(raw);
+    }
     if (win) {
-      var raw = PT_WIN + Math.abs(Math.round(+diff || 0)) * (master ? PT_MASTER_DIFF : PT_DIFF);
-      res.raw = raw;
-      if (master) {
-        /* 하루(KST) 1,000P 한도 — 이미 지급된 포인트는 건드리지 않고, 넘는 만큼만 지급하지 않는다 */
-        var today = todayKST();
-        if (state.masterPtsDay !== today) { state.masterPtsDay = today; state.masterPtsToday = 0; }
-        var used = Math.max(0, Math.round(+state.masterPtsToday || 0));
-        var left = Math.max(0, MASTER_DAY_CAP - used);
-        var give = Math.min(raw, left);
-        state.masterPtsToday = used + give;
-        res.points = addPoints(give);
-        res.capped = raw > give;
-        res.masterToday = state.masterPtsToday;
-        res.masterLeft = Math.max(0, MASTER_DAY_CAP - state.masterPtsToday);
-        res.masterCap = MASTER_DAY_CAP;
-        res.masterDay = state.masterPtsDay;
-        saveLocal();
-      } else {
-        res.points = addPoints(raw);
-      }
       var wins = totalWins();
       var ms = Math.floor(wins / 5);
       if (state.rtPaid === undefined || state.rtPaid === null) state.rtPaid = ms;
@@ -1115,7 +1199,18 @@
     function staffOf(ids) {
       return (ids || []).map(function (id) { return makePlayer(id, 'P'); }).filter(Boolean);
     }
-    MY_TEAM.staff = { start: staffOf(lu.start), bull: staffOf(lu.bull) };
+    /* 선발 로테이션 — 휴식 중인 투수를 건너뛰고 이번 경기 선발을 선발진 맨 앞으로 */
+    var rot = rotationOrder(lu.start);
+    var startIds = rot.ids.slice();
+    var keepId = '';
+    try {
+      if (typeof G !== 'undefined' && G.started && !G.over && MY_TEAM.pitcher && MY_TEAM.pitcher.cardId) keepId = MY_TEAM.pitcher.cardId;
+    } catch (e) { }
+    if (keepId && startIds.indexOf(keepId) >= 0) {
+      startIds = [keepId].concat(startIds.filter(function (x) { return x !== keepId; }));
+    }
+    MY_TEAM.staff = { start: staffOf(startIds), bull: staffOf(lu.bull) };
+    MY_TEAM.rotPick = rot.pick;
     MY_TEAM.pitcher = MY_TEAM.staff.start[0] || MY_TEAM.staff.bull[0] || null;
     if (MY_TEAM.pitcher) MY_TEAM.pitcher.pos = 'P';
     benchPlayers = MY_TEAM.staff.bull.slice();
@@ -1367,7 +1462,7 @@
     syncPacks();
     state.lineup = autoLineup();
     state.signedIn = false; state.admin = false;
-    state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {};
+    state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {}; state.rest = {};
     state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
     saveLocal(); refreshTeam(); updateCounters();
@@ -1386,6 +1481,23 @@
     var po = el('packOwn'); if (po) po.textContent = '보유 팩 ' + state.packs + (state.packs ? ' · ' + packSummary() : '');
     var cs = el('collSum');
     if (cs) cs.textContent = '보유 ' + poolOwn + ' / ' + POOL_TOTAL + (baseOwn ? ' (+기본 ' + baseOwn + ')' : '');
+    /* 타이틀 선발 로테이션 줄 — 이번 경기 선발과 휴식 중인 투수 */
+    var rl = el('rotLine');
+    if (rl) {
+      var ids = (state.lineup && state.lineup.start) || [];
+      var pick = rotationPick(ids);
+      var pc = pick ? byId(pick.id) : null;
+      if (!pc) {
+        rl.innerHTML = '';
+      } else {
+        var rest = ids.filter(function (id) {
+          var x = byId(id); return x && x.kind === 'pit' && restOf(id) > 0;
+        }).map(function (id) { return esc(byId(id).short) + '(' + restOf(id) + ')'; });
+        rl.innerHTML = '선발 로테이션 · 이번 경기 <b>' + esc(pc.short) + '</b>' +
+          (pick.fallback ? ' <span class="rt-rest">· 전원 휴식 · 임시 등판</span>' : '') +
+          (rest.length ? ' <span class="rt-rest">· 휴식 ' + rest.join(' ') + '</span>' : '');
+      }
+    }
   }
 
   /* ---------- 보관함 ---------- */
@@ -1684,25 +1796,45 @@
         return '<span>' + r[0].slice(0, 1) + ' <b>' + r[1] + '</b></span>';
       }).join('');
     }
-    return '<div class="lu-row bench g-' + (c ? c.g : 'B') + (c ? '' : ' empty') + '" data-slot="' + kind + ':' + i + '">' +
-      '<div class="lu-mv"><span class="badge">' + badge + '</span></div>' +
+    /* 선발 로테이션 — 이번 경기 선발 / 출전 가능 / 휴식 N경기 (좁은 칸에 맞춰 짧게) */
+    var now = false, rotTxt = '', badgeTxt = badge;
+    if (kind === 'start' && c) {
+      var pick = rotationPick(L2.start.length ? L2.start : (state.lineup.start || []));
+      now = !!(pick && pick.id === id);
+      var r = restOf(id);
+      rotTxt = now ? ' · 이번 경기 선발' : (r ? ' · 휴식 ' + r + '경기' : ' · 출전 가능');
+      badgeTxt = now ? '이번' : (r ? '휴식' + r : '가능');
+    }
+    return '<div class="lu-row bench g-' + (c ? c.g : 'B') + (c ? '' : ' empty') + (now ? ' now' : '') + '" data-slot="' + kind + ':' + i + '">' +
+      '<div class="lu-mv"><span class="badge' + (kind === 'start' && c ? (now ? ' now' : (restOf(id) ? ' rest' : ' ok')) : '') + '">' + badgeTxt + '</span></div>' +
       '<span class="lu-no">' + (i + 1) + '</span>' +
       '<span class="lu-pos">' + (posName || (c ? naturalPos(c) : '–')) + '</span>' +
       '<div class="lu-who">' + (c ? '<span class="f">' + faceSVG(visOf(c)) + '</span>' : '') +
         '<span class="t"><b>' + (c ? esc(c.short) : '＋ 비어 있음') + (c ? '<em class="ovrmini">' + ovrOf(c) + '</em>' : '') + '</b>' +
-        '<i>' + (c ? esc(posLabel(c)) : '눌러서 선수를 넣으세요') + '</i></span></div>' +
+        '<i>' + (c ? esc(posLabel(c)) + rotTxt : '눌러서 선수를 넣으세요') + '</i></span></div>' +
       '<div class="lu-st">' + tags + '</div>' +
     '</div>';
   }
 
+  /* 선발 섹션 머리말 — 이번 경기 선발과 휴식 상황 */
+  function startSecText() {
+    var ids = (L2.start && L2.start.length) ? L2.start : (state.lineup.start || []);
+    var pick = rotationPick(ids);
+    if (!pick) return '선발 4명 · 투수를 넣어 주세요';
+    var c = byId(pick.id);
+    var restN = ids.filter(function (id) { var x = byId(id); return x && x.kind === 'pit' && restOf(id) > 0; }).length;
+    var t = '선발 4명 · 이번 경기 <b>' + esc(c ? c.short : '') + '</b>';
+    if (pick.fallback) t += ' · 전원 휴식 → 남은 휴식이 가장 적은 투수';
+    else if (restN) t += ' · 휴식 ' + restN + '명은 건넌다';
+    return t;
+  }
   function renderLineup2() {
     var box = el('luList');
-    if (!box) return;
-    var html = '<div class="lu-sec"><b>타순</b><span>타자 9명 · ▲▼ 순서, 수비 칩으로 자리 변경</span></div>';
+    if (!box) return;    var html = '<div class="lu-sec"><b>타순</b><span>타자 9명 · ▲▼ 순서, 수비 칩으로 자리 변경</span></div>';
     html += L2.order.map(rowHTML).join('');
     html += '<div class="lu-sec"><b>후보</b><span>벤치 3명 · 경기 중 대타·수비로 투입</span></div>';
     for (var i = 0; i < 3; i++) html += slotRow('bench', i, L2.bench[i], '후보');
-    html += '<div class="lu-sec"><b>선발</b><span>선발 4명 · 첫 번째가 이번 경기 선발</span></div>';
+    html += '<div class="lu-sec"><b>선발</b><span>' + startSecText() + '</span></div>';
     for (var j = 0; j < 4; j++) html += slotRow('start', j, L2.start[j], '선발', L2.start[j] ? 'P' : '–');
     html += '<div class="lu-sec"><b>불펜</b><span>불펜 4명 · 경기 중 불펜 버튼으로 교체</span></div>';
     for (var k = 0; k < 4; k++) html += slotRow('bull', k, L2.bull[k], '불펜', L2.bull[k] ? 'P' : '–');
@@ -2208,6 +2340,39 @@
 
     /* 경기 시작 때 kid 로스터로 되돌린 뒤, 카드 라인업이 있으면 다시 카드 선수로 채린다
        (미니앱의 resetRosters는 대타·수비 교체를 다음 경기로 넘기지 않기 위한 것) */
+    /* ---------- 선발 로테이션 (경기 시작 때 선발 확정 · 종료 시 3경기 휴식) ---------- */
+    var pendingStarter = '';       /* 이번 경기에 실제로 등판한 우리 선발 카드 ID */
+    var pendingRotLine = '';       /* 결과 판에 붙일 로테이션 줄 */
+    function startRotation() {
+      var p = MY_TEAM.staff && MY_TEAM.staff.start && MY_TEAM.staff.start[0];
+      pendingStarter = p ? p.cardId : '';
+      if (!pendingStarter) return;
+      var pick = MY_TEAM.rotPick;
+      var restTxt = (state.lineup.start || []).filter(function (id) {
+        var c = byId(id); return c && c.kind === 'pit' && restOf(id) > 0;
+      }).map(function (id) { return byId(id).short + ' 휴식 ' + restOf(id) + '경기'; }).join(' · ');
+      var sub = (pick && pick.fallback)
+        ? '선발 전원 휴식 — 남은 휴식이 가장 적은 투수 임시 등판' + (restTxt ? ' (' + restTxt + ')' : '')
+        : (restTxt ? '휴식 중: ' + restTxt : '출전 가능한 다음 로테이션 투수');
+      /* 경기 시작 안내(조작 팁)가 먼저 뜨므로 살짝 뒤에 알린다 */
+      setTimeout(function () {
+        try { banner('선발 로테이션', p.n + ' 등판 · ' + sub); } catch (e) { }
+      }, 2400);
+      setTimeout(function () {
+        try { say('구치', '오늘 선발은 ' + p.n + '입니다.' + (restTxt ? ' (' + restTxt + ')' : ''), 'warn'); } catch (e) { }
+      }, 3000);
+    }
+    function endRotation() {
+      if (!pendingStarter) return;
+      var res = finishGame(pendingStarter);
+      pendingStarter = '';
+      if (!res.rest) return;
+      pendingRotLine = '선발 로테이션 · ' + res.name + ' 다음 ' + res.rest + '경기 휴식';
+      setTimeout(function () {
+        try { say('구치', res.name + '은 오늘 등판을 마쳤습니다. 다음 ' + res.rest + '경기 동안 선발로 나오지 않습니다.'); } catch (e) { }
+      }, 800);
+    }
+
     var baseResetRosters = W.resetRosters;
     if (typeof baseResetRosters === 'function') {
       W.resetRosters = function () {
@@ -2215,6 +2380,7 @@
         if (ready) {
           try { applyTeam(); } catch (e) { }
           try { applyOpponent(typeof G !== 'undefined' ? G.diff : 1); } catch (e) { }
+          try { startRotation(); } catch (e) { }
         }
         return r;
       };
@@ -2226,6 +2392,8 @@
     W.saveRecord = function (win, tie) {
       var r = typeof baseSaveRecord === 'function' ? baseSaveRecord.apply(this, arguments) : undefined;
       if (!ready) return r;
+      /* 선발 로테이션 정산 — 오늘 등판한 선발은 다음 3경기 휴식 */
+      try { endRotation(); } catch (e) { }
       if (!state.signedIn) {                       /* 게스트는 팩 보상 없음 */
         try { ctoast('로그인하면 경기 보상 카드팩을 받아요'); } catch (e) { }
         pendingRewardLine = '카드 보상은 로그인 계정에서 받을 수 있어요';
@@ -2267,6 +2435,16 @@
               ol.appendChild(s);
             }
             pendingRewardLine = '';
+          }
+          if (pendingRotLine) {
+            var ol2 = el('overLines');
+            if (ol2) {
+              var s2 = doc.createElement('span');
+              s2.className = 'cardrw rot';
+              s2.textContent = pendingRotLine;
+              ol2.appendChild(s2);
+            }
+            pendingRotLine = '';
           }
         } catch (e) { }
         return r;
@@ -2397,7 +2575,9 @@
 
   function myDeck() {
     var lu = state.lineup || defaultLineup();
-    return deckOf({ own: Object.keys(state.owned), order: lu.order.map(function (s) { return s.id + ':' + s.pos; }), start: lu.start, bull: lu.bull });
+    /* 랭킹 마스터도 선발 로테이션을 따른다 — 휴식 중인 선발은 건넌다 */
+    var rot = rotationOrder(lu.start);
+    return deckOf({ own: Object.keys(state.owned), order: lu.order.map(function (s) { return s.id + ':' + s.pos; }), start: rot.ids, bull: lu.bull });
   }
 
   function simPA(b, p) {
@@ -2515,8 +2695,9 @@
         lastCheckin: state.lastCheckin || '',
         points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
         enh: state.enh || {},
+        rest: state.rest || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
-        v: 6
+        v: 7
       }
     };
   }
@@ -2609,6 +2790,11 @@
         if (!state.enh) state.enh = {};
         state.enh[k] = ce[k];
       }
+    });
+    /* 선발 로테이션 — 남은 휴식이 큰 쪽을 남긴다(덜 쓰인 쪽으로 풀리지 않게) */
+    var cr = sanitizeRest(c.rest);
+    Object.keys(cr).forEach(function (k) {
+      if (restOf(k) < cr[k]) { if (!state.rest) state.rest = {}; state.rest[k] = cr[k]; }
     });
     saveLocal();
     refreshTeam();
@@ -2712,7 +2898,7 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest }; },
     points: pointsOf,
     retrain: retrainOf,
     addPoints: addPoints,
@@ -2741,6 +2927,11 @@
     },
     loseCard: loseCard,
     statName: statNm,
+    /* 선발 로테이션 — 카드 ID로 남은 휴식 경기 수 / 경기 종료 정산 */
+    restOf: restOf,
+    rotationPick: function () { return rotationPick(); },
+    finishGame: finishGame,
+    restAll: function () { return Object.assign({}, state.rest); },
     ovr: ovrOf,
     ovrById: ovrById,
     packs: PACKS,

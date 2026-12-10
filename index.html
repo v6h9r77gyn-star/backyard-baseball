@@ -334,9 +334,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 .parksel .hd i{font-style:normal;letter-spacing:0;color:#cfe6b6;font-size:8px}
 .parksel .cards{
-  display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;
-  padding:1px 2px 3px;scrollbar-width:none;-webkit-overflow-scrolling:touch;
-  scroll-snap-type:x proximity;scroll-padding-left:2px;
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;
+  padding:1px 2px 3px;overflow:visible;
 }
 .parksel .cards::-webkit-scrollbar{display:none}
 .parksel .hd .nav{
@@ -347,7 +346,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .parksel .hd .nav:active{transform:translateY(1px)}
 .parkbtn{
   position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;
-  flex:0 0 calc((100% - 15px) / 4);min-width:0;scroll-snap-align:start;
+  flex:0 1 auto;min-width:0;width:100%;
   border-radius:7px;overflow:hidden;padding:0 0 3px;
   background:linear-gradient(#f4ead0,#e2d0a4);border:2px solid #4a3413;
   box-shadow:0 2px 0 #3a280e;color:#2a1c06;text-align:center;
@@ -1597,6 +1596,15 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .lu-row .lu-who:active{opacity:.7}
 .lu-sec{display:flex;align-items:center;gap:5px;padding:4px 3px 1px;font-family:var(--ui);font-size:7.5px;letter-spacing:.04em;color:#a9d68e}
 .lu-sec b{font-family:var(--disp);font-weight:400;font-size:10px;color:var(--yellow)}
+.lu-sec span b{color:var(--yellow);font-weight:700}
+.lu-row .badge.ok{background:rgba(47,125,58,.85);color:#eaffdd}
+.lu-row .badge.rest{background:rgba(150,40,20,.85);color:#ffe4d8}
+.lu-row .badge.now{background:linear-gradient(#ffd77a,#f0a63c);color:#3b1d00}
+.lu-row.now{box-shadow:inset 3px 0 0 #f0a63c}
+.rotline{margin:4px 0 2px;text-align:center;font-family:var(--ui);font-size:8.6px;color:#cfe4b8;line-height:1.4}
+.rotline b{color:var(--yellow);font-weight:700}
+.rotline .rt-rest{color:#ffb08a}
+.over .lines .cardrw.rot{color:#ffd9a8}
 .bp-sec{padding:4px 8px 3px;font-family:var(--ui);font-size:8px;letter-spacing:.06em;color:#a9d68e}
 .posmenu{
   position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;width:min(300px,88%);
@@ -2272,7 +2280,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
     <h1>동네<em>뒷마당 야구</em></h1>
     <button class="sub" id="subLine" type="button">동네 꼬마 9명(+벤치 3)과 3이닝 한판 승부</button>
     <div class="parksel" id="parkSel">
-      <div class="hd"><button class="nav" id="parkPrev" aria-label="이전 구장">‹</button>구장 선택<i>좌우로 넘겨 보세요</i><button class="nav" id="parkNext" aria-label="다음 구장">›</button></div>
+      <div class="hd"><button class="nav" id="parkPrev" aria-label="이전 구장">‹</button>구장 선택<i>8개 구장</i><button class="nav" id="parkNext" aria-label="다음 구장">›</button></div>
       <div class="cards" id="parkCards"></div>
       <div class="ptip" id="parkTip"></div>
       <div class="optlabel">GAME OPTIONS</div>
@@ -2329,6 +2337,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <button class="luopen" id="collBtn" type="button">🃏 선수 보관함 <i id="collCnt">13</i></button>
       <button class="luopen" id="packBtn" type="button">🎁 카드 뽑기 <i id="packCnt">2</i></button>
     </div>
+    <div class="rotline" id="rotLine"></div>
     <button class="luopen" id="pracBtn">배팅 프랙티스 · 미스터 클랭키</button>
     <div class="ctarow">
       <button class="play" id="playBtn">PLAY BALL</button>
@@ -7312,7 +7321,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-10.6';
+const BUILD = '2026-12-10.7';
 const DIAG = {
   build: BUILD,
   max: 110,                     /* 보관할 최근 이벤트 수 */
@@ -9197,6 +9206,7 @@ function newGame() {
 }
 
 function startHalf(first) {
+  G.shake = 0;
   G.outs = 0; G.balls = 0; G.strikes = 0;
   G.runners = [];
   G.off = (G.top === G.userTop) ? 'A' : 'B';   // 선공이면 초에 우리 팀, 후공이면 초에 상대 팀 공격
@@ -10759,10 +10769,24 @@ function showOverPanel(win, tie) {
   if (lines) lines.innerHTML =
     '<span>' + PARK().name + ' · ' + PARK().tip + '</span>' +
     '<span>팀 안타 ' + G.hs.A + ' · 홈런 ' + G.hr + ' · 실책 ' + G.err.A + ' (상대 ' + G.err.B + ')</span>' +
-    (G.opStart && G.opStart.starter ? '<span>상대 선발 ' + G.opStart.starter + ' · ' + G.opStart.plan.nm + ' · ' + G.opStart.plan.tag + '</span>' : '');
+    (G.opStart && G.opStart.starter ? '<span>상대 선발 ' + G.opStart.starter + ' · ' + G.opStart.plan.nm + ' · ' + G.opStart.plan.tag + '</span>' : '') +
+    ptsBreakdownLine();
   $('#over').classList.add('show');
   const scEl = $('#over');
   if (scEl) scEl.scrollTop = 0;
+}
+
+/* 결과 판에 붙는 포인트 내역 줄 — 승리·점수차·삼진·홈런을 항목별로 (계정 층이 window.__PTS_LAST 에 남긴다) */
+function ptsBreakdownLine() {
+  var r = window.__PTS_LAST;
+  if (!r || !r.ok || !r.raw || !r.points) return '';
+  var parts = [];
+  if (r.base) parts.push('승리·점수차 ' + r.base.toLocaleString('ko-KR') + 'P');
+  if (r.ks) parts.push('삼진 ' + r.ks + '×20 +' + (r.ks * 20).toLocaleString('ko-KR') + 'P');
+  if (r.hr) parts.push('홈런 ' + r.hr + '×30 +' + (r.hr * 30).toLocaleString('ko-KR') + 'P');
+  if (!parts.length) return '';
+  return '<span>포인트 +' + r.points.toLocaleString('ko-KR') + 'P · ' + parts.join(' · ') +
+    (r.capped ? ' · 오늘 한도 적용' : '') + ' · 보유 ' + r.total.toLocaleString('ko-KR') + 'P</span>';
 }
 
 function saveRecord(win, tie) {
@@ -11045,6 +11069,12 @@ function startPlay(hit) {
   }
   /* 공을 만날 수 있는 야수가 정해졌으면 그가 쫓는다 (실제 수비 그대로) */
   if (meet && meet.f) { best = meet.f; bestT = meet.score; }
+  /* 깊은 외야(z>140)로 가는 타구는 내야수가 아니라 외야수가 쫓는다 (신고 26) */
+  if (best && isInfPos(best) && tgt.z > DEEP_Z + 20) {
+    const of = G.fielders.filter(f => isOutPos(f) && f.p.pos !== 'C')
+      .map(f => ({ f: f, d: Math.hypot(f.x - tgt.x, f.z - tgt.z) })).sort((x, y) => x.d - y.d)[0];
+    if (of) { best = of.f; bestT = of.d / (13.4 + of.f.p.fld * 2.0); }
+  }
   P.chaser = best;
   if (best) { best.chase = true; best.role = 'chase'; }
 
@@ -11071,7 +11101,7 @@ function startPlay(hit) {
   /* 담장을 넘어간 타구는 홈런이다 — 아래 2루타·3루타 판정이 이걸 덮어쓰면
      공이 담장 밖으로 계속 날아가 플레이가 멈춘 것처럼 보였다 */
   else if (pred.over) type = 'hr';
-  else if (!grounder && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
+  else if (!grounder && !pred.wall && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
   else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 3) type = 'triple';
   else if (!grounder && dist > fenceR(hit.dir) * 0.80) type = 'double';
   if (P.under && !pred.over) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
@@ -11218,10 +11248,14 @@ function tagContactOut() {
   const h = P.holder;
   if (!h || !h.p || P.throw) return;
   if (P.phase !== 'caught' && P.phase !== 'thrown') return;   // 악송구 뒤 백업이 줍고 쥔 공도 산 공
+  /* 홈은 포수가 베이스 뒤(약 4ft)에 서서 미트를 뻗어 태그한다 — 판정 반경을 넓게 (신고 27) */
+  const bt4 = baseTarget(4);
+  const hAtHome = Math.hypot(h.x - bt4.x, h.z - bt4.z) <= 8;
+  const reach = hAtHome ? 6.4 : 3.4;
   for (const r of P.runners) {
     if (r.out || r.scored) continue;
     const rp = runnerPos(r);
-    if (Math.hypot(h.x - rp.x, h.z - rp.z) > 3.4) continue;   // 글러브가 닿는 거리 (달리면서 스쳐도 포함해 3.4ft)
+    if (Math.hypot(h.x - rp.x, h.z - rp.z) > reach) continue;   // 글러브가 닿는 거리 (홈은 포수 스윕 6.4ft)
     if (runnerSafeOnBase(r)) continue;
     /* 타구가 허락한 정상 1루 도달(안타)만 예외 — 그 외에는 그 자리에서 아웃 */
     if (r.isBatter && r.from === 1 && r.target === 1 && r.u >= 0.94) continue;
@@ -11375,6 +11409,8 @@ function assignDefence(o) {
       cut.chase = true; cut.role = 'cut';
       cut.tx = bt.x - (dx / L) * back;
       cut.tz = bt.z - (dz / L) * back;
+      /* 중계수도 내야 깊이를 넘어 외야까지 나가지 않는다 (신고 26) */
+      if (isInfPos(cut)) cut.tz = Math.min(cut.tz, DEEP_Z + 10);
       P.cutF = cut; P.cutBase = leadBase;
     }
     if (cover2) {
@@ -11490,6 +11526,13 @@ function pickThrowTarget() {
   if (!ch) return { base: 0 };
   /* 야수가 베이스를 지키며 주자를 기다리는 중이면 더 던지지 않는다 (지시 27) */
   if (P.runners.some(r => r.tagPending && !r.out)) return { base: 0 };
+  /* ⓪ 중계수가 방금 받은 공 — 원래 겨냥했던 루로 이어 던진다 (신고 28).
+     홈으로 가던 주자가 아직 달리고 있으면 2루 등으로 방향을 돌리지 않는다. */
+  if (P.relayBase && P.relayBase >= 1 && P.relayBase <= 4) {
+    const rb = P.relayBase;
+    P.relayBase = 0;
+    if (!throwerTooClose(rb) && contestFor(rb)) return { base: rb, late: true };
+  }
   const hitPlay = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
   const arrive = (base) => {
     const tg = baseTarget(base);
@@ -11933,9 +11976,17 @@ function catcherNear(ball, radius, forFly) {
   }
   return best ? { f: best, d: bd } : null;
 }
+/* 깊은 외야 공은 내야수가 끝없이 쫓지 않는다 (신고 26 — 유격수가 z 179ft 까지 따라가 포구).
+   내야수(1B/2B/SS/3B)는 이 깊이를 넘는 공을 가로채지 않고, 쫓고 있었다면 외야수에게 넘긴다. */
+const DEEP_Z = 120;
+const INF_POS = { '1B': 1, '2B': 1, 'SS': 1, '3B': 1 };
+function isInfPos(f) { return !!(f && f.p && INF_POS[f.p.pos]); }
+function isOutPos(f) { return !!(f && f.p && (f.p.pos === 'LF' || f.p.pos === 'CF' || f.p.pos === 'RF')); }
 /* 공을 잡을 수 있는 야수로 갈아탄다 — 원래 쫓던 야수는 제자리로 돌아간다 */
 function takeOverChase(f) {
   if (!f || f === P.chaser) return false;
+  /* 깊은 외야(z>120) 공은 내야수가 가로채지 않는다 — 외야수가 이미 쫓고 있으면 그대로 둔다 */
+  if (isInfPos(f) && P.ball && P.ball.z > DEEP_Z && P.chaser && !isInfPos(P.chaser)) return false;
   if (P.chaser) {
     P.chaser.chase = false; P.chaser.cover = false;
     if (P.chaser.role === 'chase') P.chaser.role = '';
@@ -12097,6 +12148,23 @@ function updatePlay(dt) {  if (!P.active) return;
         spawnSparks(ball.x, ball.z, ball.h, 30);
         P.wallHit = { x: ball.x, z: ball.z, h: ball.h, t: P.t };
         P.fenceRebound = true;
+        /* 담장을 맞고 튕긴 공은 잡힌 뜬공이 아니다 — 안타로 다시 매기고 주자를 풀어 준다 (신고 29).
+           (전에는 type 이 'flyout' 으로 남아 송구 도중 플레이가 끝나고 주자가 베이스 사이에 멈췄다) */
+        if (P.type === 'flyout' && !P.picked) {
+          const d0 = Math.hypot(ball.x, ball.z);
+          P.type = (d0 > fenceR(hit.dir) * 0.78) ? 'double' : 'single';
+          const tgtBase = (P.type === 'double') ? 2 : 1;
+          for (const r of P.runners) {
+            if (r.out || r.done) continue;
+            r.maxU = undefined;
+            if (r.isBatter) r.target = tgtBase;
+            else if (P.type === 'double') r.target = Math.min(4, r.from + 2);
+            else r.target = Math.min(4, Math.max(r.target, r.from + 1));
+            r.baseAdv = Math.max(r.baseAdv || 0, r.target - r.from);
+            r.done = false;
+          }
+          P.infieldFly = false;
+        }
         FSCENE.flash = Math.max(FSCENE.flash, 0.46);
         G.shake = Math.max(G.shake || 0, 8);
         beep('bounce');
@@ -12158,7 +12226,7 @@ function updatePlay(dt) {  if (!P.active) return;
         if (nearF.d + 0.30 < curD) takeOverChase(nearF.f);
       }
     }
-    if (P.type === 'flyout' && P.chaser && !P.errFly) {
+    if (P.type === 'flyout' && P.chaser && !P.errFly && !(isInfPos(P.chaser) && ball.z > DEEP_Z + 10)) {
       const d = Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z);
       const reachF = 3.05 + (((P.chaser.p && P.chaser.p.fld) || 3) * 0.13) - HITTUNE.reach + errFree() * 0.30;   // 수비 범위
       if (ball.h <= 7.5 && ball.h > -0.3 && d < reachF) {
@@ -12266,6 +12334,7 @@ function updatePlay(dt) {  if (!P.active) return;
       let best = null, bt = 1e9;
       for (const f of G.fielders) {
         if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
+        if (isInfPos(f) && ball.z > DEEP_Z) continue;      // 깊은 외야 공은 내야수가 받지 않는다 (신고 26)
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
         const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd;
         const tt = dd / sp;
@@ -12289,11 +12358,22 @@ function updatePlay(dt) {  if (!P.active) return;
       for (const f of G.fielders) {
         if (f === P.chaser) continue;
         if (f.p.pos === 'C' && !catcherCanField(ball.z, (P.hit && P.hit.speed) || 99)) continue;
+        if (isInfPos(f) && ball.z > DEEP_Z && !isInfPos(P.chaser)) continue;
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
         const lim = (f.role === 'cut') ? 12 : (f.cover ? 4.5 : 9);
         if (dd < lim && dd < nd) { nd = dd; near = f; }
       }
       if (near && (nd + 4 < curD2 || nd < 3.2)) takeOverChase(near);
+    }
+    /* 내야수가 깊은 외야까지 따라왔으면 외야수에게 넘긴다 (신고 26) */
+    if (P.chaser && !P.picked && isInfPos(P.chaser) && ball.z > DEEP_Z) {
+      let of = null, od = 1e9;
+      for (const f of G.fielders) {
+        if (!isOutPos(f) || f.cover) continue;
+        const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
+        if (dd < od) { od = dd; of = f; }
+      }
+      if (of && (!P.chaser || od < 90)) takeOverChase(of);
     }
     if (P.chaser && !P.picked && P.t - (P.cmdT || -9) > 1.2) {
       const ch0 = P.chaser;
@@ -12304,6 +12384,7 @@ function updatePlay(dt) {  if (!P.active) return;
       const ip = chaseIntercept(ch0, sp0 * 0.94);
       P.chaser.tx = clamp(ip.x, -170, 170);
       P.chaser.tz = clamp(ip.z, 2, fenceAt(ip.x, ip.z) - 3);
+      if (isInfPos(P.chaser)) P.chaser.tz = Math.min(P.chaser.tz, DEEP_Z + 6);   // 내야수 추격 깊이 상한 (신고 26)
       P.chaser.chase = true;
     }
     const damp = Math.pow(rollDamp(), dt);
@@ -12477,6 +12558,24 @@ function updatePlay(dt) {  if (!P.active) return;
          안타로 허락된 진루·포스가 아닌 경우에도, 공이 이미 그 베이스에 있으면 승부는 끝난 것이다. */
       const arriveBase = Math.min(4, r.from + 1);
       const holderF = P.holder;
+      /* 태그를 기다리는 주자가 홈에 닿으면 — 득점으로 넘기기 전에 포수 태그아웃을 먼저 본다 (신고 27) */
+      if (holderF && !P.throw && r.tagPending && r.tagPending.base === arriveBase) {
+        const bt = baseTarget(arriveBase);
+        const lim0 = arriveBase === 4 ? 6.8 : 5.0;
+        if (Math.hypot(holderF.x - bt.x, holderF.z - bt.z) <= lim0) {
+          r.u = 0; r.from += 1; r.base = r.from;
+          r.out = true; r.done = true; r.tagPending = null; r.scored = false;
+          addOut(); P.outsOnPlay++;
+          const rp0 = runnerPos(r);
+          G.callFx = { x: rp0.x, z: rp0.z, txt: 'OUT', at: G.clock };
+          spawnDust(rp0.x, rp0.z, 8);
+          P.closePlay = true;
+          banner('태그 아웃!', holderF.p.n + ' ' + baseName(arriveBase) + '에서 기다렸다');
+          beep('out'); updateHud();
+          if (G.outs >= 3) { P.thirdOutAt = P.t; P.endAt = Math.min(P.endAt || 1e9, P.t + 0.9); }
+          continue;
+        }
+      }
       if (holderF && !P.throw && !r.tagPending && r.dir > 0 &&
           (arriveBase === 4 || throwCanOut(r, arriveBase))) {
         const bt = baseTarget(arriveBase);
@@ -12528,7 +12627,9 @@ function updatePlay(dt) {  if (!P.active) return;
     if (!r.tagPending || r.out) continue;
     if (r.done && r.from === r.tagPending.base) {
       const tbp = baseTarget(r.tagPending.base);
-      const nearBase = !!(P.holder && Math.hypot(P.holder.x - tbp.x, P.holder.z - tbp.z) <= 3.5);
+      /* 홈은 포수가 베이스 뒤에 서서 태그한다 — 허용 반경을 6.8ft 로 (신고 27) */
+      const nearLim = (r.tagPending.base === 4) ? 6.8 : 3.5;
+      const nearBase = !!(P.holder && Math.hypot(P.holder.x - tbp.x, P.holder.z - tbp.z) <= nearLim);
       if (!nearBase) { r.tagPending = null; continue; }      // 공이 베이스에 없다 — 세이프
       r.out = true; r.done = true; r.tagPending = null; r.scored = false;   // 홈에서 막혔으면 득점은 취소
       addOut(); P.outsOnPlay++;
@@ -12598,6 +12699,8 @@ function updatePlay(dt) {  if (!P.active) return;
         /* 중계수 포구 — 여기서 다시 한 번 판단한다 */
         P.cutDone = true;
         P.cutJustCaught = true;          // 중계수는 잡자마자 다음 베이스로 던진다
+        /* 중계수가 이어 던질 목표 — 원래 겨냥한 루(특히 홈)를 유지한다 (신고 28) */
+        P.relayBase = P.throw.base || P.relayBase || 0;
         P.cutHoldAt = P.t;               // QA: 중계 뒤 지연 감지용
         P.throw.cut.pose = 'catch';
         P.throw.cut.spd = 0;
@@ -12785,6 +12888,12 @@ function updatePlay(dt) {  if (!P.active) return;
    주자가 없는 베이스(특히 1루)로는 절대 던지지 않는다 — 신고 25. */
 function pickLiveThrowTarget() {
   if (holderAtTagBase()) return 0;      // 태그 판정 전에는 던지지 않는다 (신고 20~24)
+  /* 중계수가 받은 공은 원래 목표 루로 — 홈 쇄도 주자가 있으면 홈을 유지한다 (신고 28) */
+  if (P.relayBase && P.relayBase >= 1 && P.relayBase <= 4) {
+    const rb = P.relayBase;
+    P.relayBase = 0;
+    if (!throwerTooClose(rb) && contestFor(rb)) return rb;
+  }
   let force = 0, fm = 1e9;              // ① 포스 아웃이 확실한 베이스
   let best = 0, bm = 1e9;               // ③ 그 밖에 아웃을 잡을 수 있는 베이스
   let home = false;                     // ② 홈으로 달리는 주자
@@ -13077,7 +13186,10 @@ function startThrow(base, forced, ai) {
   P.throwCount = (P.throwCount || 0) + 1;
   if (!cutTo && base) assignCoverForThrow(base, ch);
   P.thrownBases = P.thrownBases || {};
-  P.thrownBases[base] = P.t;
+  /* 중계(cut)로 던진 공은 목표 루에 아직 닿지 않았다 — '이미 던진 베이스'로 막지 않는다.
+     (전에는 홈으로 cut 송구한 뒤 중계수가 홈을 다시 못 보고 2루로 돌아섰다 — 신고 28) */
+  if (!cutTo) P.thrownBases[base] = P.t;
+  P.relayBase = cutTo ? base : 0;          // 중계수가 이어 던질 목표 루
   // is this the front half of a double play? (ground ball, first throw to 2루)
   P.dpTry = !!(base === 2 && P.type === 'ground' && P.throwCount === 1 && !cutTo);
   const c = contestFor(base);
@@ -13212,6 +13324,8 @@ function forceHomer() {
 function endPlay() {
   if (!P.active) return;
   P.active = false;
+  G.shake = 0;                      // 플레이가 끝나면 화면 흔들림도 끝 (신고 30)
+  FSCENE.flash = 0;
   FSCENE.ball = null;
   P.throw = null;
   P.holdDone = false;
@@ -13488,14 +13602,18 @@ function frame(ts) {
   if (!last) last = ts;
   let dt = (ts - last) / 1000;
   last = ts;
-  dt = Math.min(dt, 0.048) * (G.speed || 1);
+  /* 화면 흔들림은 '실제 시간'으로 줄인다 — 판이 멈춰 있어도 흔들림이 남지 않게 (신고 30) */
+  const rawDt = Math.min(dt, 0.048);
+  dt = rawDt * (G.speed || 1);
   if (G.paused) dt = 0;                 // TIME OUT: 판을 그대로 멈춘다
   /* 판이 살아 있는데 상태가 어긋나면 되돌린다 — 플레이가 중간에 멈춰 서는 것을 막는 안전장치 */
   if (P.active && G.phase !== 'play' && !G.over) G.phase = 'play';
   G.clock += dt;
 
   if (G.viewFade > 0) G.viewFade = Math.max(0, G.viewFade - dt * 3.2);
-  if (G.shake > 0) G.shake = Math.max(0, G.shake - dt * 1.1);
+  /* 흔들림은 멈춤·플레이 종료와 무관하게 실제 시간으로 식힌다 (신고 30 — 타석 대기 중 계속 흔들림) */
+  if (G.shake > 0) G.shake = Math.max(0, G.shake - rawDt * 1.8);
+  if (G.phase === 'ready' || (!P.active && !G.pitch)) G.shake = 0;
   BSCENE.flash = 0; FSCENE.flash = 0;
   if (G.viewFade > 0.55) { BSCENE.flash = RM ? 0.14 : 0.55; FSCENE.flash = RM ? 0.14 : 0.55; }
 
@@ -14506,7 +14624,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-10f"></script>
+<script src="cards.js?v=2026-12-10g"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15994,19 +16112,29 @@ window.__test = {
   }
 
   /* ---------- 포인트 지급 (일반 경기 · 랭킹 마스터 공통) ----------
-     일반 경기: 400P + 점수 차×200P · 랭킹 마스터: 400P + 점수 차×10P (하루 1,000P 한도) */
-  function awardPoints(win, diff, master) {
+     일반 경기: 400P + 점수 차×200P · 랭킹 마스터: 400P + 점수 차×10P (하루 1,000P 한도)
+     여기에 삼진 1개당 20P · 홈런 1개당 30P 가 승패와 관계없이 더해진다 */
+  var PTS_LAST = null;
+  function awardPoints(win, diff, master, bonus) {
     if (!st.user || !window.CardGame || !window.CardGame.awardMatch) return null;
-    var res = window.CardGame.awardMatch(!!win, diff | 0, { master: !!master });
+    var o = { master: !!master };
+    if (bonus) { o.ks = Math.max(0, Math.round(+bonus.ks || 0)); o.hr = Math.max(0, Math.round(+bonus.hr || 0)); }
+    var res = window.CardGame.awardMatch(!!win, diff | 0, o);
     if (!res || !res.ok) return res;
+    PTS_LAST = res;
+    try { window.__PTS_LAST = res; } catch (e) { }
     var dd = Math.abs(diff | 0);
+    var bonusTxt = (res.ks || res.hr)
+      ? ' · 삼진 ' + res.ks + '×20 +' + (res.ks * 20) + 'P · 홈런 ' + res.hr + '×30 +' + (res.hr * 30) + 'P'
+      : '';
     var how = master ? (400 + (dd ? ' + ' + dd + '×10' : '')) : (400 + (dd ? ' + ' + dd + '×200' : ''));
     if (res.points) {
-      say('💰 ' + (master ? '마스터 ' : '') + '승리 포인트 +' + res.points.toLocaleString('ko-KR') + 'P (' + how + ')' +
+      say('💰 ' + (master ? '마스터 ' : '') + '포인트 +' + res.points.toLocaleString('ko-KR') + 'P (' +
+        (win ? how : '승리 0') + bonusTxt +
         (res.capped ? ' · 오늘 한도 때문에 ' + (+res.raw || 0).toLocaleString('ko-KR') + 'P 중 일부만' : '') +
         ' · 보유 ' + res.total.toLocaleString('ko-KR') + 'P');
       try { beep('safe'); } catch (e) { }
-    } else if (master && win && res.raw) {
+    } else if (master && res.raw) {
       say('💰 오늘 마스터 포인트 한도(' + (res.masterCap || 1000).toLocaleString('ko-KR') + 'P)를 모두 받았어요 · 이번 판 포인트는 없습니다');
     }
     if (res.tickets) {
@@ -16026,7 +16154,14 @@ window.__test = {
     var line = mp.left <= 0
       ? '오늘 마스터 포인트 한도(' + capTxt + ') 달성'
       : '오늘 마스터 포인트 <b>' + nowTxt + ' / ' + capTxt + '</b>';
-    if (pr && pr.ok && win && pr.raw) line = '이번 판 <b>+' + pr.points.toLocaleString('ko-KR') + 'P</b> · ' + line;
+    if (pr && pr.ok && pr.raw) {
+      var bd = [];
+      if (pr.base) bd.push('승리·점수차 ' + pr.base.toLocaleString('ko-KR') + 'P');
+      if (pr.ks) bd.push('삼진 ' + pr.ks + '×20 +' + (pr.ks * 20).toLocaleString('ko-KR') + 'P');
+      if (pr.hr) bd.push('홈런 ' + pr.hr + '×30 +' + (pr.hr * 30).toLocaleString('ko-KR') + 'P');
+      line = '이번 판 <b>+' + pr.points.toLocaleString('ko-KR') + 'P</b>' + (bd.length ? ' (' + bd.join(' · ') + ')' : '') +
+        (pr.capped ? ' · 오늘 한도 적용' : '') + '<br>' + line;
+    }
     return '<div class="ms-note ms-pts">' + line + '</div>';
   }
   function totalWinsSafe() {
@@ -16059,9 +16194,11 @@ window.__test = {
         a: res.me.runs, b: res.op.runs, op: row.nick
       });
     } catch (e) { }
-    /* 랭킹 마스터 승리 포인트 — 400P + 점수 차×10P, 하루(KST) 1,000P 한도 */
+    /* 선발 로테이션 — 이번 대결에 등판한 선발은 다음 3경기 휴식 */
+    try { if (window.CardGame.finishGame) window.CardGame.finishGame(res.me.pitcher && res.me.pitcher.id); } catch (e) { }
+    /* 랭킹 마스터 포인트 — 400P + 점수 차×10P + 삼진·홈런 보너스, 하루(KST) 1,000P 한도 */
     var pr = null;
-    try { pr = awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0), true); } catch (e) { }
+    try { pr = awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0), true, { ks: res.op.k | 0, hr: res.me.hr | 0 }); } catch (e) { }
     pushSoon();
     showMaster(row, res, delta, m, pr);
   }
@@ -16694,7 +16831,7 @@ window.__test = {
         });
       } catch (e) { }
       /* 승리 포인트: 400P + (점수 차 × 200P) — 로그인 회원만 */
-      try { awardPoints(win, (typeof G !== 'undefined' ? (G.sc.A - G.sc.B) : 0)); } catch (e) { }
+      try { awardPoints(win, (typeof G !== 'undefined' ? (G.sc.A - G.sc.B) : 0), false, { ks: (typeof G !== 'undefined' && G.ks ? (G.ks.A | 0) : 0), hr: (typeof G !== 'undefined' ? (G.hr | 0) : 0) }); } catch (e) { }
       if (st.user) pushSoon();
       else {
         /* 로그인 없이 플레이한 판도 상세히 남긴다 (지시 28·29) */
