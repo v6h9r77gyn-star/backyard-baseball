@@ -1414,6 +1414,10 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ps-line em{font-style:normal;color:#4a3413;font-size:9px;white-space:nowrap}
 .ps-line b{font-weight:700}
 .ps-line .no{color:#a08a5a;font-size:8px}
+.ps-line.wide em{white-space:normal;text-align:right;line-height:1.3;max-width:150px}
+.ps-line.wide .enh{color:#7a3ec8;font-weight:700}
+.ps-line.wide .rest{color:#b0442a;font-weight:700}
+.ps-line.wide .addt{color:#3c6b1f;font-weight:600}
 .ps-sum{display:flex;gap:4px;flex-wrap:wrap;margin:2px 0 6px}
 .ps-sum span{padding:3px 7px;border-radius:7px;background:rgba(74,52,19,.08);font-size:9px;color:#4a3413}
 .ps-sum b{color:#2a1c06}
@@ -1864,6 +1868,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ptype b{font-size:8.5px;font-weight:700;white-space:normal;line-height:1.12;text-align:center}
 .ptype i{font-style:normal;font-family:var(--disp);font-size:15px;line-height:1;color:#2a1c06}
 .ptype em{font-style:normal;font-size:6.6px;color:#7a5a24;white-space:nowrap}
+/* 확률 문구가 긴 팩(실버·골드·다이아)은 타일 안에서 두 줄로 접어 넘치지 않게 한다 */
+.ptype.p-silvergold em{white-space:normal;line-height:1.12;text-align:center}
 .ptype.on{border-color:#8a6a22;background:linear-gradient(#fffdf6,#f5dfa6);box-shadow:0 2px 0 rgba(74,52,19,.22)}
 .ptype.off{opacity:.55}
 .ptype.p-bronze.on{border-color:#5f3210;background:linear-gradient(#fbe0c0,#c07c3f)}
@@ -1973,6 +1979,10 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .sess-row b{font-weight:700}
 .sess-row em{font-style:normal;color:#6d5320;font-size:8.5px;text-align:right}
 .sess-row u{grid-column:1/-1;text-decoration:none;font-size:8.5px;color:#7a6428}
+/* 관리자 상세 — 라벨은 한 줄로, 값은 여러 줄로 (긴 라벨이 한 글자씩 쪼개지지 않게) */
+.sess-row.adm-info{grid-template-columns:auto minmax(0,1fr)}
+.sess-row.adm-info b{white-space:nowrap}
+.sess-row.adm-info em{text-align:right;white-space:normal;word-break:break-word;line-height:1.35}
 .bug-kind{display:flex;gap:4px;margin-bottom:7px}
 .bug-kind button{flex:1 1 0;height:29px;border-radius:8px;font-family:var(--ui);font-size:10px;color:#4a3413;
   background:rgba(74,52,19,.07);border:1.5px solid rgba(74,52,19,.25)}
@@ -2074,6 +2084,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .wmiss .bar{flex:1 1 auto;height:6px;border-radius:3px;background:rgba(0,0,0,.42);box-shadow:inset 0 1px 2px rgba(0,0,0,.4);overflow:hidden}
 .wmiss .bar u{display:block;height:100%;width:0;border-radius:4px;background:linear-gradient(90deg,#8fd45a,#ffe066);transition:width .3s}
 .wmiss .rt{flex:0 0 auto;font-weight:700;color:#ffe680}
+.wmiss .body.w2{margin-top:2px;color:#dbe9ff}
+.wmiss .w2 .bar u{background:linear-gradient(90deg,#8fc6ff,#ffe066)}
 .wmiss .cta{display:block;margin-top:4px;height:20px;line-height:18px;text-align:center;border-radius:7px;font-size:9.5px;font-weight:700;
   color:#2c1a02;background:linear-gradient(#ffe08a,#e8b93c);border:1.5px solid #8a6413;box-shadow:0 1px 0 #6b4c0c}
 .wmiss.done .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#cfe0b8;border-color:rgba(255,255,255,.22);box-shadow:none}
@@ -2457,8 +2469,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
     <div class="rec" id="titleRec"></div>
     <button class="wmiss" id="wmiss" type="button">
       <span class="hd">🎯 주간 미션 <i id="wmWeek"></i></span>
-      <span class="body"><span id="wmTxt">15이닝 중 0이닝</span><span class="bar"><u id="wmBar"></u></span><span class="rt" id="wmRt">0/15</span></span>
-      <span class="cta" id="wmCta">이번 주 15이닝 플레이 → 브론즈·실버·골드 팩</span>
+      <span class="body"><span id="wmTxt">이번 주 0이닝 / 15</span><span class="bar"><u id="wmBar"></u></span><span class="rt" id="wmRt">0/15</span></span>
+      <span class="body w2"><span id="wmWinTxt">일반 0승 / 10</span><span class="bar"><u id="wmWinBar"></u></span><span class="rt" id="wmWinRt">0/10</span></span>
+      <span class="cta" id="wmCta">15이닝 → 브론즈·실버·골드 팩 · 10승 → ⭐1,000</span>
     </button>
     <div class="acctnote" id="acctNote" role="button" tabindex="0">로그인하면 전적·라인업이 계정에 저장돼요 · 3초 가입</div>
     <div class="hint">공격: 스윙 타입 고르고 공이 올 때 화면 탭<br>수비: 구종 고르고 존을 끌어 조준 · 떼면 투구</div>
@@ -2600,7 +2613,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="packOpen" type="button">팩 열기</button>
       <button class="sh-guest" id="packToColl" type="button">보관함에서 보기</button>
-      <p class="sh-note">선수 카드 <b>610장</b> · 6등급(레전드·플래티넘·다이아·골드·실버·브론즈)<br>이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(골드 15% · 다이아 6% · 플래티넘 2% · 레전드 0.5%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>🛒 <b>상점</b>에서 <b>1,000⭐</b>로 <b>브론즈·실버·골드 랜덤팩</b>을 살 수 있어요. 매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드리고, 관리자 선물로는 <b>다이아·플래티넘·레전드 팩</b>과 <b>등급별 선수 선택팩</b> 6종을 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
+      <p class="sh-note">선수 카드 <b>610장</b> · 6등급(레전드·플래티넘·다이아·골드·실버·브론즈)<br>이기면 난이도별 팩 1개 — 쉬움 <b>브론즈 팩</b>(브론즈만) · 보통·어려움 <b>브론즈·실버 팩</b>(실버 28%)<br>매우 어려움 <b>브론즈·실버·골드 팩</b>(브론즈 45% · 실버 35% · 골드 20%) · 보통·어려움·매우 어려움은 CPU 전용 카드로 나옵니다<br>🛒 <b>상점</b>에서 <b>1,000⭐</b>로 <b>브론즈·실버·골드 랜덤팩</b>, <b>2,000⭐</b>로 <b>실버·골드·다이아 랜덤팩</b>(실버 75% · 골드 20% · 다이아 5%)을 살 수 있어요. 매일 처음 접속하면 <b>브론즈·실버 팩</b> 1개를 드리고, 관리자 선물로는 <b>다이아·플래티넘·레전드 팩</b>과 <b>등급별 선수 선택팩</b> 6종을 받을 수 있어요.<br>패배·무승부는 보상 팩이 없습니다. 이미 가진 선수가 나오면 보관함 보유 수량이 올라갑니다.</p>
     </div>
   </div>
 
@@ -2614,7 +2627,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <div class="shop-list" id="shopList"></div>
       <p class="sh-note" id="shopNext"></p>
-      <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타는 오류 신고·어려움 이상 승리·3시간 접속 보상으로 모읍니다.<br>브론즈·실버·골드 랜덤팩은 3시간마다 오는 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
+      <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타(⭐)는 오류 신고·일반 승리(보통 100 · 어려움 200 · 매우 어려움 500)·랭킹 마스터 승리(1승 50, 하루 500)·3시간 접속 보상·주간 미션(일반 10승 1,000)으로 모읍니다.<br>브론즈·실버·골드 랜덤팩은 3시간 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
       <button class="sh-guest" id="shopClose" type="button">닫기</button>
     </div>
   </div>
@@ -2696,7 +2709,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
         <select id="giftPack" aria-label="팩 종류">
           <option value="bronze">브론즈 팩 · 브론즈만</option>
           <option value="silver" selected>브론즈·실버 팩 · 실버 28%</option>
-          <option value="gold">브론즈·실버·골드 팩 · 골드 15% · 다이아 6%</option>
+          <option value="gold">브론즈·실버·골드 팩 · 골드 20%</option>
+          <option value="silvergold">실버·골드·다이아 팩 · 다이아 5%</option>
           <option value="diamond">다이아 팩 · 다이아 78% · 플래티넘 20%</option>
           <option value="platinum">플래티넘 팩 · 플래티넘 88%</option>
           <option value="legend">레전드 팩 · 레전드만</option>
@@ -2707,6 +2721,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
           <option value="choice_platinum">플래티넘 선수 선택팩 · 원하는 플래티넘</option>
           <option value="choice_legend">레전드 선수 선택팩 · 원하는 레전드</option>
           <option value="points">포인트 · 1개 = 400P</option>
+          <option value="stars">스타(⭐) · 1개 = 100⭐</option>
           <option value="retrain">재훈련권 · 1개 = 1장</option>
         </select>
         <input id="giftMsg" type="text" maxlength="60" placeholder="함께 보낼 메시지 (선택)">
@@ -7511,7 +7526,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.3';
+const BUILD = '2026-12-11.4';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -11201,7 +11216,7 @@ function ptsBreakdownLine() {
   var sl = window.__STAR_LAST;
   if (sl && sl.n) {
     out.push('<span>스타 +' + sl.n.toLocaleString('ko-KR') + '⭐ · ' +
-      ((sl.diff | 0) >= 3 ? '매우 어려움' : '어려움') + ' 승리 보상</span>');
+      (DIFF_NAMES[(sl.diff | 0)] || (sl.diff | 0)) + ' 승리 보상</span>');
   }
   return out.join('');
 }
@@ -11241,6 +11256,8 @@ function saveRecord(win, tie) {
     localStorage.setItem('byb.byDiff', JSON.stringify(byDiff));
     /* 🎯 주간 미션 — 일반 경기 이닝 누적(랭킹 마스터는 따로 센다) */
     try { if (window.BYBWeekly && window.BYBWeekly.addInnings) window.BYBWeekly.addInnings(innPlayed); } catch (e) { }
+    /* 🎯 주간 미션 ② — 일반 경기 승리 누적 (10승 → ⭐1,000) */
+    try { if (win && window.BYBWeekly && window.BYBWeekly.addWin) window.BYBWeekly.addWin(1); } catch (e) { }
     let recent = [];
     try { recent = JSON.parse(localStorage.getItem('byb.recent') || '[]') || []; } catch (e) { recent = []; }
     recent.unshift({
@@ -15342,6 +15359,9 @@ window.__test = {
           var cs2 = window.CardGame.cloudState();
           s.train = cs2.train || {};
           s.rtPaid = cs2.rtPaid;
+          s.lastCheckin = cs2.lastCheckin || '';
+          s.masterStarDay = cs2.masterStarDay || '';
+          s.masterStarToday = Math.max(0, Math.round(+cs2.masterStarToday || 0));
         }
         if (window.CardGame.masterPoints) {
           var mp2 = window.CardGame.masterPoints();
@@ -15353,6 +15373,8 @@ window.__test = {
         if (window.CardGame.loginRewardAt) s.lastLoginRewardAt = window.CardGame.loginRewardAt();
       }
     } catch (e) { }
+    /* 주간 미션 진행도(이닝·일반 승리)도 관리자 조회용으로 함께 남긴다 */
+    try { if (window.BYBWeekly && window.BYBWeekly.state) s.weekly = window.BYBWeekly.state(); } catch (e) { }
     if (st.admin) s.admin = 1;
     if (st.qa) s.qa = 1;
     /* 순위표에서 다른 사람의 카드·라인업을 볼 수 있게 요약본을 stats(공개 뷰)에 함께 싣는다 */
@@ -15958,7 +15980,11 @@ window.__test = {
     } catch (e) { }
   }
 
-  /* ---------- 관리자 선물 수령 (8초마다) ---------- */
+  /* ---------- 관리자 선물 수령 (8초마다) ----------
+     선물 수량은 1~10개이고, 재화 선물은 1개마다 정해진 단위로 환산한다.
+       포인트 1개 = 400P · 스타(⭐) 1개 = 100⭐(3시간 접속 보상 1회분) · 재훈련권 1개 = 1장 */
+  var GIFT_POINT_UNIT = 400;
+  var GIFT_STAR_UNIT = 100;
   var giftBusy = false;
   var giftSkip = {};       /* 수령이 거절된 선물 — 8초마다 같은 요청(403)을 되풀이하지 않는다 */
   async function pollGifts() {
@@ -15996,6 +16022,11 @@ window.__test = {
           var pv = Math.max(0, Math.round(+r.amount || 0)) * 400;
           if (window.CardGame.addPoints) window.CardGame.addPoints(pv);
           nm = '포인트 ' + pv.toLocaleString('ko-KR') + 'P'; amtTxt = '';
+        } else if (r.pack_type === 'stars') {
+          /* 스타 선물 — 1개 = 100⭐ (3시간 접속 보상 1회분과 같은 단위) */
+          var sv = Math.max(1, Math.round(+r.amount || 1)) * GIFT_STAR_UNIT;
+          if (window.CardGame.addStars) window.CardGame.addStars(sv);
+          nm = '스타 ' + sv.toLocaleString('ko-KR') + '⭐'; amtTxt = '';
         } else if (r.pack_type === 'retrain') {
           if (window.CardGame.addRetrain) window.CardGame.addRetrain(Math.max(1, Math.round(+r.amount || 1)));
           nm = '재훈련권 ' + Math.max(1, Math.round(+r.amount || 1)) + '장'; amtTxt = '';
@@ -16003,7 +16034,7 @@ window.__test = {
           var info = window.CardGame.addPack(r.pack_type, r.amount);
           nm = (info && info.nm) || '카드팩';
         }
-        say('🎁 관리자로부터 ' + nm + ' ' + amtTxt + ' 선물받았습니다!' + (r.message ? ' · ' + String(r.message).slice(0, 40) : ''));
+        say('🎁 관리자로부터 ' + nm + (amtTxt ? ' ' + amtTxt : '') + ' 선물받았습니다!' + (r.message ? ' · ' + String(r.message).slice(0, 40) : ''));
         try { beep('safe'); } catch (e) { }
       }
       pushSoon();
@@ -16129,7 +16160,8 @@ window.__test = {
   function packLabel(t) {
     var CG = window.CardGame;
     if (CG && CG.packInfo) { try { var p = CG.packInfo(t); if (p) return p.nm; } catch (e) { } }
-    return t === 'gold' ? '브론즈·실버·골드 팩' : t === 'bronze' ? '브론즈 팩' : t === 'diamond' ? '다이아 팩'
+    return t === 'gold' ? '브론즈·실버·골드 팩' : t === 'silvergold' ? '실버·골드·다이아 팩'
+      : t === 'bronze' ? '브론즈 팩' : t === 'diamond' ? '다이아 팩'
       : t === 'platinum' ? '플래티넘 팩' : t === 'legend' ? '레전드 팩' : '브론즈·실버 팩';
   }
 
@@ -16377,7 +16409,8 @@ window.__test = {
   }
 
   /* ---------- 🛒 상점 ----------
-     재분배권 500P · 특수 지그재그 공 200P · 브론즈·실버·골드 랜덤팩 1,000⭐ */
+     재분배권 500P · 특수 지그재그 공 200P · 브론즈·실버·골드 랜덤팩 1,000⭐
+     · 실버·골드·다이아 랜덤팩 2,000⭐ (2026-12-11.4) */
   var shopBusy = false;
   function openShop() {
     if (!ui.shopSheet) return;
@@ -16408,7 +16441,7 @@ window.__test = {
       } else ui.shopNext.textContent = '지금 접속 보상 1회분(100⭐ + 300P)을 받을 수 있어요 — 접속하면 자동 지급됩니다.';
     }
     box.innerHTML = s.items.map(function (it) {
-      var ownTxt = it.key === 'goldpack' ? '보유 랜덤팩 ' + it.own + '개' : '보유 ' + it.own + '개';
+      var ownTxt = (it.key === 'goldpack' || it.key === 'sgpack') ? '보유 랜덤팩 ' + it.own + '개' : '보유 ' + it.own + '개';
       var why = it.can ? '구매' : (s.signedIn ? '잔액 부족' : '로그인 필요');
       return '<div class="shop-row" data-k="' + it.key + '">' +
         '<span class="em">' + it.em + '</span>' +
@@ -16436,18 +16469,18 @@ window.__test = {
     pushSoon();
   }
 
-  /* ---------- 스타 보상 — 어려움 승리 200 · 매우 어려움 승리 500 ---------- */
+  /* ---------- 스타 보상 — 보통 100 · 어려움 200 · 매우 어려움 500 (2026-12-11.4) ---------- */
   function awardStars(win, diff) {
     try { window.__STAR_LAST = null; } catch (e) { }
     if (!win || !st.user || !window.CardGame || !window.CardGame.addStars) return 0;
     var d = diff | 0;
-    var n = d >= 3 ? 500 : d === 2 ? 200 : 0;
+    var n = d >= 3 ? 500 : d === 2 ? 200 : d === 1 ? 100 : 0;
     if (!n) return 0;
     var got = 0;
     try { got = window.CardGame.addStars(n); } catch (e) { got = 0; }
     if (got) {
       try { window.__STAR_LAST = { n: got, diff: d }; } catch (e) { }
-      say('⭐ ' + (d >= 3 ? '매우 어려움' : '어려움') + ' 승리 보상 · +' + got + '⭐');
+      say('⭐ ' + DIFF_NAMES[d] + ' 승리 보상 · +' + got + '⭐');
       try { beep('safe'); } catch (e) { }
     }
     return got;
@@ -16477,7 +16510,11 @@ window.__test = {
         hrs: +(s.hrs || 0), best: +(s.best || 0), runs: +(s.runs || 0), innings: +(s.innings || 0),
         hits: +(s.hits || 0), ra: +(s.ra || 0), ks: +(s.ks || 0), errs: +(s.errs || 0), psec: +(s.psec || 0),
         points: +(s.points || 0), retrain: +(s.retrain || 0), train: s.train || {},
+        stars: +(s.stars || 0), zigzag: +(s.zigzagBalls || 0), lastCheckin: s.lastCheckin || '',
+        lastLoginRewardAt: +(s.lastLoginRewardAt || 0), weekly: s.weekly || null,
+        enh: s.enh || {},
         byDiff: s.byDiff || {}, masterPtsToday: +(s.masterPtsToday || 0), masterPtsDay: s.masterPtsDay || '',
+        masterStarToday: +(s.masterStarToday || 0), masterStarDay: s.masterStarDay || '',
         streak: +(s.streak || 0), bstreak: +(s.bstreak || 0), activity: s.activity || null,
         admin: !!s.admin, qa: !!s.qa, roster: s.roster || null, recent: s.recent || [],
         sessions: Array.isArray(s.sessions) ? s.sessions : [],
@@ -16626,6 +16663,7 @@ window.__test = {
   /* ---------- 다른 플레이어 카드·라인업 + 자동 대결 ---------- */
   var CUR_PLAYER = null;
   var VIEW_TRAIN = {};                 /* 보고 있는 플레이어의 훈련 배분(stats.train) */
+  var VIEW_ENH = {};                   /* 보고 있는 플레이어의 강화 기록(roster.enh) */
   function viewLv(id) {
     var rec = VIEW_TRAIN[id];
     var c = cardMap()[id];
@@ -16633,16 +16671,39 @@ window.__test = {
     var mx = (c && c.g !== 'B' && c.g !== 'S') ? 15 : 10;
     return Math.min(mx, rec.lv | 0);
   }
-  /* 그 플레이어의 훈련까지 반영한 OVR (관리자 자신의 훈련값을 쓰지 않는다) */
+  /* 강화 단계 (+0~+5) */
+  function viewEnh(id) {
+    var rec = VIEW_ENH[id];
+    if (!rec || !rec.lv) return 0;
+    return Math.max(0, Math.min(5, rec.lv | 0));
+  }
+  var STAT_NM = { velo: '구속', stuff: '구위', brk: '변화', pow: '파워', acc: '정확', spd: '주루' };
+  /* 훈련 + 강화로 올린 개별 스탯 (합산) */
+  function statAdds(id, c) {
+    var o = {};
+    var t = VIEW_TRAIN[id], e = VIEW_ENH_REC(id);
+    [t, e].forEach(function (rec) {
+      if (!rec || !rec.add) return;
+      Object.keys(rec.add).forEach(function (k) { o[k] = (o[k] || 0) + Math.round(+rec.add[k] || 0); });
+    });
+    return o;
+  }
+  function VIEW_ENH_REC(id) { return VIEW_ENH[id] || null; }
+  function statAddText(id, c) {
+    var add = statAdds(id, c);
+    var keys = (c && c.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd'];
+    return keys.filter(function (k) { return (add[k] | 0) > 0; })
+      .map(function (k) { return (STAT_NM[k] || k) + '+' + (add[k] | 0); }).join(' · ');
+  }
+  /* 그 플레이어의 훈련·강화까지 반영한 OVR (관리자 자신의 값을 쓰지 않는다) */
   function viewOvr(c, id) {
     if (!c) return 0;
-    var rec = VIEW_TRAIN[id || c.id];
-    var add = (rec && rec.add) ? rec.add : {};
+    var add = statAdds(id || c.id, c);
     var g = function (k) { return Math.min(110, Math.round((+c[k] || 0) + (+add[k] || 0))); };
     if (c.kind === 'pit') return Math.round((g('velo') + g('stuff') + g('brk')) / 3);
     return Math.round((g('pow') + g('acc') + g('spd')) / 3);
   }
-  function lineupRows(ids, posOf) {
+  function lineupRows(ids, posOf, restMap) {
     if (!ids || !ids.length) return '<div class="ps-line"><i>–</i><b>비어 있음</b><em></em></div>';
     return ids.map(function (x, i) {
       var id = String(x).split(':')[0];
@@ -16651,14 +16712,21 @@ window.__test = {
       var g = c ? c.g : 'B';
       var ovr = viewOvr(c, id);
       var tlv = viewLv(id);
+      var elv = viewEnh(id);
+      var addTxt = statAddText(id, c);
+      var rest = restMap ? Math.max(0, Math.round(+restMap[id] || 0)) : 0;
       var gname = gnameOf(g);
-      return '<div class="ps-line g-' + g + '"><i>' + esc(pos || String(i + 1) + '번') + '</i><b>' + esc(cname(id) || id) + '</b>' +
-        '<em><i class="gmark">' + gname + '</i>평균 <span class="ovrn">' + ovr + '</span>' + (tlv ? ' · <span class="trn">' + tlv + '훈</span>' : '') + '</em></div>';
+      return '<div class="ps-line wide g-' + g + '"><i>' + esc(pos || String(i + 1) + '번') + '</i><b>' + esc(cname(id) || id) + '</b>' +
+        '<em><i class="gmark">' + gname + '</i>평균 <span class="ovrn">' + ovr + '</span>' +
+        (tlv ? ' · <span class="trn">' + tlv + '훈</span>' : '') +
+        (elv ? ' · <span class="enh">+' + elv + '강</span>' : '') +
+        (rest ? ' · <span class="rest">휴식 ' + rest + '</span>' : '') +
+        (addTxt ? '<br><span class="addt">' + addTxt + '</span>' : '') + '</em></div>';
     }).join('');
   }
   /* 관리자 상세 — 라벨 한 줄 */
   function infoRow(label, value) {
-    return '<div class="sess-row"><b>' + esc(label) + '</b><em>' + value + '</em><u></u></div>';
+    return '<div class="sess-row adm-info"><b>' + esc(label) + '</b><em>' + value + '</em><u></u></div>';
   }
   /* 관리자 상세 — 보유 카드 전체(등급·OVR·훈련) */
   function ownCardChips(ids, quantities) {
@@ -16677,13 +16745,26 @@ window.__test = {
       var ovr = viewOvr(c, id);
       var tlv = viewLv(id);
       var q = quantities && quantities[id] > 1 ? ' ×' + quantities[id] : '';
+      var elv = viewEnh(id);
       return '<span class="ownchip g-' + c.g + '"><i class="gmark">' + gname + '</i><b>' + esc(c.short) + '</b>' +
-        '<em>OVR ' + ovr + (tlv ? ' · ' + tlv + '훈' : '') + q + '</em></span>';
+        '<em>OVR ' + ovr + (tlv ? ' · ' + tlv + '훈' : '') + (elv ? ' · +' + elv + '강' : '') + q + '</em></span>';
     }).join('') + '</div>';
   }
-  /* 관리자 — 플레이어 아주 상세 정보 (지시 31·32)
-     기본 정보 · 전적 상세 · 보유 카드 전체 · 팩 · 접속/플레이 시간대 · 보낸 신고까지 한 화면에 */
+  /* 관리자 — 플레이어 아주 상세 정보 (지시 31·32 · 2026-12-11.4 보강)
+     기본 정보 · 재화 전체 · 카드팩 종류별 · 오늘 진행도(출석·주간 미션·접속 보상·마스터 한도)
+     · 전적·최근 경기 · 라인업(휴식·훈련·강화·스탯) · 보유 카드 등급별 · 선물 · 신고 */
   var UIDMAP = {}, ADMIN_BUGS = [];
+  var PACK_SHORT = function (k) {
+    return packLabel(k).replace(' 선수 선택팩', ' 선택').replace(' 팩', '');
+  };
+  function adminKstToday() {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (e) {
+      var d = new Date(Date.now() + 9 * 3600 * 1000);
+      return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+    }
+  }
   function detailBlocks(row) {
     var rx = row.roster || {};
     var uid = UIDMAP[row.nick] || '';
@@ -16693,12 +16774,13 @@ window.__test = {
     });
     var email = '';
     bugs.forEach(function (b) { if (!email && b.email) email = b.email; });
-    var packNames = {};
     var pOrder = (window.CardGame && window.CardGame.packOrder) || ['bronze', 'silver', 'gold'];
-    pOrder.forEach(function (k) { packNames[k] = packLabel(k).replace(' 선수 선택팩', ' 선택').replace(' 팩', ''); });
     var pb = rx.packsBy || {};
-    var packTxt = Object.keys(packNames).filter(function (k) { return (pb[k] | 0) > 0; })
-      .map(function (k) { return packNames[k] + ' ' + (pb[k] | 0) + '개'; }).join(' · ') || '없음';
+    var packTxt = pOrder.filter(function (k) { return (pb[k] | 0) > 0; })
+      .map(function (k) { return PACK_SHORT(k) + ' ' + (pb[k] | 0) + '개'; }).join(' · ') || '없음';
+    var packAll = pOrder.filter(function (k) { return (pb[k] | 0) > 0; }).length
+      ? pOrder.map(function (k) { return PACK_SHORT(k) + ' ' + (pb[k] | 0); }).join(' · ')
+      : '없음';
     var own = rx.own || [];
     var sessions = row.sessions || [];
     var first = '';
@@ -16709,27 +16791,78 @@ window.__test = {
       if (!x || !(x.g | 0)) return '';
       return (DIFF_NAMES[d] || d) + ' ' + (x.g | 0) + '경기 ' + (x.w | 0) + '승 ' + (x.l | 0) + '패' + ((x.t | 0) ? ' ' + (x.t | 0) + '무' : '');
     }).filter(Boolean).join(' · ') || '기록 없음';
-    var mp = row.masterPtsToday | 0;
+    /* 접속 상태 — 마지막 저장 시각 기준 */
+    var upd = row.updated ? new Date(row.updated).getTime() : 0;
+    var ago = upd ? Math.round((Date.now() - upd) / 1000) : -1;
+    var liveTxt = ago < 0 ? '기록 없음'
+      : (ago <= 180 ? '🟢 접속 중' : (ago <= 900 ? '🟡 최근 접속' : '⚪ 오프라인')) + ' · ' + agoText(ago) + ' 저장';
+    /* 오늘(KST) 마스터 한도 */
+    var today = adminKstToday();
+    var mpDay = String(row.masterPtsDay || '').slice(0, 10) === today;
+    var msDay = String(row.masterStarDay || '').slice(0, 10) === today;
+    var mp = mpDay ? (row.masterPtsToday | 0) : 0;
+    var ms = msDay ? (row.masterStarToday | 0) : 0;
+    /* 주간 미션(이닝 15 · 일반 승리 10) */
+    var wk = row.weekly || null;
+    var wkTxt;
+    if (!wk) wkTxt = '아직 기록 없음';
+    else {
+      wkTxt = '이닝 ' + Math.min(15, +(wk.inn | 0)) + '/15 ' + (wk.claimed ? '✅' : '') +
+        ' · 일반 승리 ' + Math.min(10, +(wk.wins | 0)) + '/10 ' + (wk.wclaimed ? '⭐✅' : '') + ' (' + (wk.key || '') + ')';
+    }
+    /* 3시간 접속 보상 */
+    var lr = Math.max(0, Math.round(+row.lastLoginRewardAt || 0));
+    var lrTxt;
+    if (!lr) lrTxt = '아직 받은 적 없음';
+    else if (Date.now() - lr >= 3 * 3600 * 1000) lrTxt = '지금 받을 수 있음 · 마지막 ' + fmtDT(lr);
+    else lrTxt = '다음 ' + fmtDT(lr + 3 * 3600 * 1000) + ' · 마지막 ' + fmtDT(lr);
     var h = '';
     h += '<div class="ps-sec">기본 정보</div>';
     h += infoRow('닉네임', esc(row.nick) + (row.admin ? ' · 관리자 👑' : '') + (row.qa ? ' · QA봇' : ''));
     h += infoRow('UID', uid ? '<span class="mono">' + esc(uid) + '</span>' : '—');
     h += infoRow('이메일', email ? esc(email) : '—');
+    h += infoRow('접속 상태', liveTxt + (row.activity && row.activity.d ? ' · ' + esc(row.activity.d) : ''));
     h += infoRow('첫 기록', first ? fmtDT(first) : '—');
-    h += infoRow('최근 접속', row.updated ? fmtDT(row.updated) + (row.activity && row.activity.d ? ' · ' + esc(row.activity.d) : '') : '—');
-    h += infoRow('보유 포인트', (row.points | 0).toLocaleString('ko-KR') + 'P');
+    h += infoRow('최근 저장', row.updated ? fmtDT(row.updated) : '—');
+    h += '<div class="ps-sec">보유 재화</div>';
+    h += infoRow('포인트', (row.points | 0).toLocaleString('ko-KR') + 'P');
+    h += infoRow('스타', (row.stars | 0).toLocaleString('ko-KR') + '⭐');
+    h += infoRow('지그재그 공', (row.zigzag | 0) + '개');
     h += infoRow('재훈련권', (row.retrain | 0) + '장');
-    h += infoRow('보유 팩', esc(packTxt));
-    h += infoRow('플레이 시간', Math.round((row.psec | 0) / 60) + '분');
+    h += infoRow('보유 팩 합계', esc(packTxt));
+    h += infoRow('팩 종류별', esc(packAll));
+    h += '<div class="ps-sec">오늘 진행도 (KST ' + today + ')</div>';
+    h += infoRow('오늘 출석', (String(row.lastCheckin || '').slice(0, 10) === today) ? '✅ 받음' : '아직 안 받음');
+    h += infoRow('주간 미션', esc(wkTxt));
+    h += infoRow('접속 보상(3시간)', esc(lrTxt));
+    h += infoRow('마스터 한도 P', mp.toLocaleString('ko-KR') + ' / 1,000P');
+    h += infoRow('마스터 한도 ⭐', ms.toLocaleString('ko-KR') + ' / 500⭐ (1승 50⭐)');
     h += '<div class="ps-sec">전적 상세</div>';
     h += infoRow('일반 전적', row.games + '경기 ' + row.wins + '승 ' + row.losses + '패 ' + row.ties + '무 · 승률 ' + (row.games ? Math.round(row.wins / row.games * 100) : 0) + '%');
-    h += infoRow('누적', '최고 ' + row.best + '점 · ' + row.innings + '이닝 · 홈런 ' + row.hrs + ' · 득점 ' + row.runs + ' · 실점 ' + row.ra + ' · 안타 ' + row.hits + ' · 탈삼진 ' + row.ks + ' · 실책 ' + row.errs);
+    h += infoRow('누적', '최고 ' + row.best + '점 · ' + row.innings + '이닝 · 홈런 ' + row.hrs + ' · 득점 ' + row.runs + ' · 실점 ' + row.ra + ' · 안타 ' + row.hits + ' · 탈삼진 ' + row.ks + ' · 실책 ' + (+row.errs || 0) + ' · 플레이 ' + Math.round((row.psec | 0) / 60) + '분');
     h += infoRow('난이도별', esc(diffTxt));
     h += infoRow('연속', '현재 ' + row.streak + '연승 · 최다 ' + row.bstreak + '연승');
     h += infoRow('랭킹 마스터', row.master.g + '경기 ' + row.master.w + '승 ' + row.master.l + '패 · ELO ' + row.master.rating +
-      ' · 오늘 마스터 포인트 ' + mp.toLocaleString('ko-KR') + 'P');
-    h += '<div class="ps-sec">보유 선수 카드 ' + own.length + '종</div>';
+      ' · 오늘 ' + mp.toLocaleString('ko-KR') + 'P / ' + ms.toLocaleString('ko-KR') + '⭐');
+    /* 최근 경기 내역 (stats.recent) */
+    var rec = Array.isArray(row.recent) ? row.recent : [];
+    h += '<div class="ps-sec">최근 경기 (' + rec.length + '건)</div>';
+    if (!rec.length) h += '<div class="rv-empty">최근 경기 기록이 없어요.</div>';
+    else rec.slice(0, 6).forEach(function (g) {
+      var d = DIFF_NAMES[(g.diff | 0)] || '보통';
+      h += '<div class="sess-row"><b>' + (g.r === 'W' ? '승' : g.r === 'L' ? '패' : '무') + ' · ' + (g.a | 0) + ':' + (g.b | 0) + '</b>' +
+        '<em>' + fmtDT(g.t) + '</em><u>' + esc(d) + ' · ' + (g.inn || 3) + '이닝 · 홈런 ' + (g.hr | 0) +
+        ' · 안타 ' + (g.hs | 0) + '/' + (g.hsa | 0) + ' · 실책 ' + (g.e | 0) + ' · ' + Math.max(1, Math.round((g.sec | 0) / 60)) + '분' +
+        (g.op ? ' · ' + esc(g.op) : '') + '</u></div>';
+    });
+    h += '<div class="ps-sec">보유 카드 ' + own.length + '종</div>';
+    var gc = { L: 0, P: 0, D: 0, G: 0, S: 0, B: 0 };
+    own.forEach(function (id) { var c = cardMap()[id]; if (c) gc[c.g] = (gc[c.g] || 0) + 1; });
+    h += infoRow('등급별', ['L', 'P', 'D', 'G', 'S', 'B'].filter(function (g) { return gc[g]; })
+      .map(function (g) { return gnameOf(g) + ' ' + gc[g] + '장'; }).join(' · ') || '—');
     h += ownCardChips(own, rx.ownq);
+    h += '<div class="ps-sec">선물 (미수령·최근)</div>';
+    h += '<div id="psGifts"><div class="rv-empty">선물 내역 불러오는 중…</div></div>';
     h += '<div class="ps-sec">보낸 오류 신고·민원 (' + bugs.length + '건)</div>';
     if (!bugs.length) h += '<div class="rv-empty">보낸 신고가 없어요.</div>';
     else bugs.slice(0, 8).forEach(function (b) {
@@ -16738,9 +16871,37 @@ window.__test = {
     });
     return h;
   }
+  /* 그 플레이어가 받은 선물 — 선물 대상이 본인인 것 + 수령 여부(gift_claims) */
+  async function fillPlayerGifts(row) {
+    var box = q('psGifts');
+    if (!box || !BYBCloud.client || !st.admin) return;
+    var uid = UIDMAP[row.nick] || '';
+    if (!uid) { box.innerHTML = '<div class="rv-empty">UID를 찾지 못해 선물을 조회하지 못했어요.</div>'; return; }
+    try {
+      var g = await BYBCloud.client.from('gifts')
+        .select('id,pack_type,amount,message,recipient_id,created_at')
+        .eq('recipient_id', uid).order('id', { ascending: false }).limit(30);
+      if (g.error) throw g.error;
+      var rows = g.data || [];
+      if (!rows.length) { box.innerHTML = '<div class="rv-empty">받은 선물이 없어요.</div>'; return; }
+      var c = await BYBCloud.client.from('gift_claims').select('gift_id').eq('user_id', uid).limit(500);
+      var got = {};
+      ((c && c.data) || []).forEach(function (r) { got[r.gift_id] = 1; });
+      var un = rows.filter(function (r) { return !got[r.id]; }).length;
+      box.innerHTML = '<div class="sess-row"><b>받은 선물 ' + rows.length + '건</b><em>미수령 ' + un + '건</em><u></u></div>' +
+        rows.slice(0, 12).map(function (r) {
+          return '<div class="sess-row"><b>🎁 ' + esc(giftLabel(r.pack_type, r.amount)) + '</b>' +
+            '<em>' + (got[r.id] ? '✅ 수령' : '⏳ 미수령') + ' · ' + fmtDT(r.created_at) + '</em>' +
+            '<u>' + esc(String(r.message || '').slice(0, 50)) + '</u></div>';
+        }).join('');
+    } catch (e) {
+      box.innerHTML = '<div class="rv-empty">선물 내역을 불러오지 못했어요.<br>' + esc(shortErr(e)) + '</div>';
+    }
+  }
   function openPlayer(row) {
     CUR_PLAYER = row;
     VIEW_TRAIN = (row && row.train) || {};
+    VIEW_ENH = (row && row.roster && row.roster.enh) || {};
     if (!ui.playerSheet) return;
     ui.playerTitle.textContent = row.nick + (row.admin ? ' 👑' : '') + (row.guest ? ' · 익명' : '');
     var r = row.roster;
@@ -16794,10 +16955,19 @@ window.__test = {
         ? '<div class="rv-empty">로그인하지 않고 플레이 중인 게스트예요.<br>카드 선수단은 없고, 아래에 플레이 이닝과 최근 경기 결과가 나옵니다.</div>'
         : '<div class="rv-empty">아직 불러온 선수단 정보가 없어요.<br>본인이 로그인해 한 번 저장하면 여기에 보입니다.</div>';
     } else {
-      if (!st.admin) html += '<div class="ps-sec">보유 카드 ' + ((r.own || []).length) + '종</div>';
-      html += '<div class="ps-sec">타순 9명</div>' + lineupRows(r.order, cpos);
+      var restMap = r.rest || {};
+      var restN = 0;
+      (r.start || []).forEach(function (x) { if ((restMap[String(x).split(':')[0]] | 0) > 0) restN += 1; });
+      if (!st.admin) {
+        var gcnt = { L: 0, P: 0, D: 0, G: 0, S: 0, B: 0 };
+        (r.own || []).forEach(function (id) { var c = cardMap()[id]; if (c) gcnt[c.g] = (gcnt[c.g] || 0) + 1; });
+        html += '<div class="ps-sec">보유 카드 ' + ((r.own || []).length) + '종</div>' +
+          '<div class="ps-sum">' + ['L', 'P', 'D', 'G', 'S', 'B'].filter(function (g) { return gcnt[g]; })
+            .map(function (g) { return '<span>' + gnameOf(g) + ' <b>' + gcnt[g] + '</b></span>'; }).join('') + '</div>';
+      }
+      html += '<div class="ps-sec">현재 라인업 · 타순 9명</div>' + lineupRows(r.order, cpos);
       html += '<div class="ps-sec">후보 3명</div>' + lineupRows(r.bench, cpos);
-      html += '<div class="ps-sec">선발 4명</div>' + lineupRows(r.start);
+      html += '<div class="ps-sec">선발 4명' + (restN ? ' · 휴식 중 ' + restN + '명' : '') + '</div>' + lineupRows(r.start, null, restMap);
       html += '<div class="ps-sec">불펜 4명</div>' + lineupRows(r.bull);
     }
     /* 플레이 시간대 · 경기 결과 (관리자 전용) */
@@ -16844,6 +17014,8 @@ window.__test = {
     var sh = q('playerShut');
     if (sh) sh.addEventListener('click', function () { closeSheet(ui.playerSheet); });
     ui.playerSheet.classList.add('show');
+    /* 관리자 상세 — 그 플레이어가 받은 선물 내역은 따로 불러와 채운다 */
+    if (st.admin && !row.guest && q('psGifts')) { try { fillPlayerGifts(row); } catch (e) { } }
   }
 
   /* 관리자 — 익명 게스트 상세: 플레이 이닝·전적·최근 경기 결과 (회원 상세 시트를 그대로 쓴다) */
@@ -16913,6 +17085,19 @@ window.__test = {
       if (pr.hr) bd.push('홈런 ' + pr.hr + '×30 +' + (pr.hr * 30).toLocaleString('ko-KR') + 'P');
       line = '이번 판 <b>+' + pr.points.toLocaleString('ko-KR') + 'P</b>' + (bd.length ? ' (' + bd.join(' · ') + ')' : '') +
         (pr.capped ? ' · 오늘 한도 적용' : '') + '<br>' + line;
+    }
+    return '<div class="ms-note ms-pts">' + line + '</div>';
+  }
+  function masterStarLine(sr) {
+    var mp = (window.CardGame && window.CardGame.masterStars) ? window.CardGame.masterStars() : null;
+    if (!mp) return '';
+    var capTxt = mp.cap.toLocaleString('ko-KR') + '⭐';
+    var nowTxt = mp.today.toLocaleString('ko-KR');
+    var line = mp.left <= 0
+      ? '오늘 마스터 스타 한도(' + capTxt + ') 달성'
+      : '오늘 마스터 스타 <b>' + nowTxt + ' / ' + capTxt + '</b>';
+    if (sr && sr.ok && sr.raw) {
+      line = '이번 판 <b>+' + sr.stars.toLocaleString('ko-KR') + '⭐</b>' + (sr.capped ? ' · 오늘 한도 적용' : '') + '<br>' + line;
     }
     return '<div class="ms-note ms-pts">' + line + '</div>';
   }
@@ -17037,10 +17222,16 @@ window.__test = {
     /* 랭킹 마스터 포인트 — 400P + 점수 차×10P + 삼진·홈런 보너스, 하루(KST) 1,000P 한도 */
     var pr = null;
     try { pr = awardPoints(!!res.win, (res.me.runs | 0) - (res.op.runs | 0), true, { ks: res.op.k | 0, hr: res.me.hr | 0 }); } catch (e) { }
+    /* 랭킹 마스터 스타 — 1승 50⭐ · 하루(KST) 500⭐ 한도 */
+    var sr = null;
+    try { sr = (window.CardGame.awardMasterStars) ? window.CardGame.awardMasterStars(!!res.win) : null; } catch (e) { }
+    try { window.__STAR_MS = sr; } catch (e) { }
+    if (sr && sr.stars) say('⭐ 마스터 승리 보상 · +' + sr.stars + '⭐' + (sr.capped ? ' · 오늘 한도 적용' : '') + ' · 보유 ' + sr.total.toLocaleString('ko-KR') + '⭐');
+    else if (sr && res.win && sr.raw && !sr.stars) say('⭐ 오늘 마스터 스타 한도(' + (sr.masterCap || 500).toLocaleString('ko-KR') + '⭐)를 모두 받았어요 · 이번 판 스타는 없습니다');
     pushSoon();
-    showMaster(row, res, delta, m, pr);
+    showMaster(row, res, delta, m, pr, sr);
   }
-  function showMaster(row, res, delta, m, pr) {
+  function showMaster(row, res, delta, m, pr, sr) {
     closeSheet(ui.playerSheet);
     ui.masterTitle.textContent = '랭킹 마스터';
     ui.masterSub.textContent = '9이닝 자동 대결 · ' + (res.win ? '승리' : res.tie ? '무승부' : '패배');
@@ -17069,7 +17260,7 @@ window.__test = {
           fr.innerHTML = '<div class="ms-note">내 팀 안타 <b>' + aH + '</b> · 홈런 <b>' + res.me.hr + '</b> · 삼진 <b>' + res.me.k + '</b><br>' +
             '상대 안타 <b>' + bH + '</b> · 홈런 <b>' + res.op.hr + '</b> · 삼진 <b>' + res.op.k + '</b></div>' +
             '<div class="ms-note">레이팅 <b>' + m.rating + '</b> (' + (delta >= 0 ? '+' : '') + delta + ') · 마스터 ' + m.w + '승 ' + m.l + '패</div>' +
-            masterPtsLine(pr, res.win);
+            masterPtsLine(pr, res.win) + masterStarLine(sr);
         }
         return;
       }
@@ -17498,8 +17689,17 @@ window.__test = {
     }
   }
 
-  /* 관리자 패널 — 선물(카드팩) 보내기 */
+  /* 관리자 패널 — 선물(카드팩·포인트·스타·재훈련권) 보내기
+     수량 1~10개 · 단위는 GIFT_POINT_UNIT / GIFT_STAR_UNIT (수령 쪽과 같은 값) */
   var GIFT_MEMBERS = [];
+  /* (종류, 수량) → 화면에 쓰는 이름. 수량까지 붙여 한 줄로 보여 준다. */
+  function giftLabel(type, amount) {
+    var n = Math.max(1, Math.round(+amount || 1));
+    if (type === 'points') return '포인트 ' + (n * GIFT_POINT_UNIT).toLocaleString('ko-KR') + 'P';
+    if (type === 'stars') return '스타 ' + (n * GIFT_STAR_UNIT).toLocaleString('ko-KR') + '⭐';
+    if (type === 'retrain') return '재훈련권 ' + n + '장';
+    return packLabel(type) + ' ' + n + '개';
+  }
   async function fillGiftTargets() {
     var sel = q('giftTarget');
     if (!sel || !st.admin) return;
@@ -17535,9 +17735,8 @@ window.__test = {
       };
       var res = await BYBCloud.client.from('gifts').insert(row).select('id').maybeSingle();
       if (res.error) throw res.error;
-      var nm = pack.value === 'points' ? '포인트 ' + (amount * 400).toLocaleString('ko-KR') + 'P'
-        : pack.value === 'retrain' ? '재훈련권' : packLabel(pack.value);
-      out.textContent = (target ? (nick || '회원') + ' 님께' : '전체 회원에게') + ' ' + nm + (pack.value === 'points' || pack.value === 'retrain' ? '를' : ' ' + amount + '개를') + ' 보냈어요.';
+      var nm = giftLabel(pack.value, amount);
+      out.textContent = (target ? (nick || '회원') + ' 님께' : '전체 회원에게') + ' ' + nm + (/장$/.test(nm) ? '을' : '를') + ' 보냈어요.';
       if (msgEl) msgEl.value = '';
       renderAdminGifts();
     } catch (e) {
@@ -17545,7 +17744,7 @@ window.__test = {
       var emsg = String((e && (e.message || e.details)) || e || '');
       var chk = (e && e.code === '23514') || /pack_type_check|check constraint/i.test(emsg);
       out.textContent = chk
-        ? '보내지 못했어요 · DB의 선물 팩 종류 제약(gifts_pack_type_check)에 새 등급 팩이 아직 없어요. supabase/2026-12-10-packs.sql 을 Supabase SQL 편집기에서 실행한 뒤 다시 보내 주세요.'
+        ? '보내지 못했어요 · DB의 선물 종류 제약(gifts_pack_type_check)에 이 종류가 아직 없어요. supabase/gifts.sql 을 Supabase SQL 편집기에서 실행한 뒤 다시 보내 주세요.'
         : '보내지 못했어요 · ' + shortErr(e);
     } finally { if (go) go.disabled = false; }
   }
@@ -17571,9 +17770,9 @@ window.__test = {
         h += '<div class="rank-empty" style="padding:10px 6px">보낸 선물이 없어요.</div>';
       } else {
         h += rows.map(function (r) {
-          var nm = r.pack_type === 'points' ? '포인트' : r.pack_type === 'retrain' ? '재훈련권' : packLabel(r.pack_type);
+          var nm = giftLabel(r.pack_type, r.amount);
           var who = r.recipient_nick || (r.recipient_id ? '회원' : '전체');
-          return '<div class="bug-row"><div class="h"><b>🎁 ' + esc(nm) + ' ' + (r.amount | 0) + '개 → ' + esc(who) + '</b><span>' + fmtDT(r.created_at) + '</span></div>' +
+          return '<div class="bug-row"><div class="h"><b>🎁 ' + esc(nm) + ' → ' + esc(who) + '</b><span>' + fmtDT(r.created_at) + '</span></div>' +
             '<div class="w">수령 ' + (cnt[r.id] || 0) + '명' + (r.message ? ' · ' + esc(r.message) : '') + '</div></div>';
         }).join('');
       }
@@ -17812,15 +18011,18 @@ window.__test = {
 <script src="chat.js?v=2026-12-10k"></script>
 <script>
 /* ============================================================
-   🎯 주간 미션 — 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
-   · 이닝은 일반 경기(3/6/9이닝)를 끝낼 때 그 경기 이닝만큼 쌓인다(랭킹 마스터 제외).
+   🎯 주간 미션 (2026-12-11.4)
+     ① 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
+     ② 이번 주 일반 경기 10승 → 1,000⭐
+   · 이닝·승리는 일반 경기(3/6/9이닝)를 끝낼 때만 쌓인다(랭킹 마스터·PvP 제외).
    · 주간 키(ISO 주 · KST)로 나뉘고, 키가 바뀌면 진행도가 0으로 돌아간다.
-   · 받은 기록은 localStorage 와 player_saves.lineup.weeklyMission 양쪽에 남겨
+   · 받은 기록은 localStorage 와 player_saves.lineup.weeklyMission · stats.weekly 양쪽에 남겨
      기기를 바꾸거나 새로고침해도 한 주에 한 번만 받는다.
-   포인트·훈련 제도는 아직 정해지지 않아 여기서 다루지 않는다.
    ============================================================ */
 (function () {
-  var GOAL = 15;
+  var GOAL = 15;            /* ① 이닝 목표 */
+  var WGOAL = 10;           /* ② 일반 경기 승리 목표 */
+  var WSTAR = 1000;         /* ② 보상 스타 */
   var KEY = 'byb.weekly.v1';
 
   function kstDate() {
@@ -17847,14 +18049,17 @@ window.__test = {
     return f(mon) + '–' + f(sun);
   }
 
+  function blank(k) { return { key: k, inn: 0, claimed: false, claimedAt: 0, wins: 0, wclaimed: false, wclaimedAt: 0 }; }
   function load() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
     if (!o || typeof o !== 'object') o = {};
     var k = weekKey();
-    if (o.key !== k) o = { key: k, inn: 0, claimed: false, claimedAt: 0 };
+    if (o.key !== k) o = blank(k);
     o.inn = Math.max(0, Math.round(+o.inn || 0));
+    o.wins = Math.max(0, Math.round(+o.wins || 0));
     o.claimed = !!o.claimed;
+    o.wclaimed = !!o.wclaimed;
     return o;
   }
   function save(o) {
@@ -17867,13 +18072,16 @@ window.__test = {
     var cur = load();
     if (String(sv.key) !== cur.key) {
       if (String(sv.key) < cur.key) return false;      /* 지난 주 기록은 버린다 */
-      cur = { key: String(sv.key), inn: 0, claimed: false, claimedAt: 0 };
+      cur = blank(String(sv.key));
     }
     var merged = {
       key: cur.key,
       inn: Math.max(cur.inn, Math.max(0, Math.round(+sv.inn || 0))),
       claimed: cur.claimed || !!sv.claimed,
-      claimedAt: Math.max(+cur.claimedAt || 0, +sv.claimedAt || 0)
+      claimedAt: Math.max(+cur.claimedAt || 0, +sv.claimedAt || 0),
+      wins: Math.max(cur.wins, Math.max(0, Math.round(+sv.wins || 0))),
+      wclaimed: cur.wclaimed || !!sv.wclaimed,
+      wclaimedAt: Math.max(+cur.wclaimedAt || 0, +sv.wclaimedAt || 0)
     };
     save(merged);
     paint();
@@ -17895,6 +18103,21 @@ window.__test = {
     return o;
   }
 
+  /* 일반 경기 승리 누적 — 10승째에 안내 (랭킹 마스터·PvP는 부르지 않는다) */
+  function addWin(n) {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!n) return load();
+    var o = load();
+    o.wins += n;
+    save(o);
+    paint();
+    if (o.wins >= WGOAL && !o.wclaimed) {
+      try { banner('주간 미션 달성!', '🎯 일반 경기 10승 · ⭐1,000을 받으세요'); beep('safe'); } catch (e) { }
+      try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    }
+    return o;
+  }
+
   function signedIn() {
     try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; }
   }
@@ -17905,8 +18128,15 @@ window.__test = {
   function claim(quiet) {
     if (claiming) return false;
     var o = load();
-    if (o.claimed) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
-    if (o.inn < GOAL) { if (!quiet) toast('이번 주 ' + (GOAL - o.inn) + '이닝만 더 플레이하면 받을 수 있어요'); return false; }
+    var canPack = !o.claimed && o.inn >= GOAL;
+    var canStar = !o.wclaimed && o.wins >= WGOAL;
+    if (!canPack && !canStar) {
+      if (!quiet) toast(o.claimed && o.wclaimed ? '이번 주 보상은 모두 받았어요'
+        : (o.inn < GOAL && o.wins < WGOAL)
+          ? ('이번 주 ' + (GOAL - o.inn) + '이닝 · ' + (WGOAL - o.wins) + '승을 더 하면 받을 수 있어요')
+          : '이번 주 보상은 이미 받았어요');
+      return false;
+    }
     if (!signedIn()) {
       if (!quiet) {
         toast('로그인하면 주간 미션 보상을 받을 수 있어요');
@@ -17918,34 +18148,45 @@ window.__test = {
     claiming = true;
     var done = function (v) { claiming = false; return v; };
     /* 서버를 먼저 확인 — 이미 받은 기록이 있으면 팩을 더 주지 않는다 */
-    var give = function () { return grant(o); };
+    var give = function () { return grant(o, quiet); };
     try {
       if (window.BYBCloud && window.BYBCloud.load) {
         return window.BYBCloud.load().then(function (row) {
           var sv = row && row.lineup && row.lineup.weeklyMission;
-          if (sv && String(sv.key) === o.key && sv.claimed) {
-            o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now();
+          if (sv && String(sv.key) === o.key) {
+            if (sv.claimed) { o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now(); }
+            if (sv.wclaimed) { o.wclaimed = true; o.wclaimedAt = +sv.wclaimedAt || Date.now(); }
+            o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
+            o.wins = Math.max(o.wins, Math.round(+sv.wins || 0));
             save(o); paint();
-            if (!quiet) toast('이번 주 보상은 이미 받았어요');
-            return done(false);
           }
-          if (sv && String(sv.key) === o.key) o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
-          return done(grant(o));
-        }).catch(function () { return done(grant(o)); });
+          return done(grant(o, quiet));
+        }).catch(function () { return done(grant(o, quiet)); });
       }
     } catch (e) { }
     return done(give());
   }
 
-  function grant(o) {
-    if (o.inn < GOAL) { toast('이번 주 ' + (GOAL - o.inn) + '이닝만 더 플레이하면 받을 수 있어요'); return false; }
-    var info = window.CardGame.addPack('gold', 1);       /* 브론즈·실버·골드 팩 1개 */
-    o.claimed = true; o.claimedAt = Date.now();
+  /* 보상 지급 — 이닝(팩)과 승리(1,000⭐)를 각각 한 번만, 둘 다 되어 있으면 함께 준다 */
+  function grant(o, quiet) {
+    if (!window.CardGame) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    var got = [];
+    if (!o.claimed && o.inn >= GOAL) {
+      var info = window.CardGame.addPack ? window.CardGame.addPack('gold', 1) : null;   /* 브론즈·실버·골드 팩 1개 */
+      o.claimed = true; o.claimedAt = Date.now();
+      got.push(((info && info.nm) || '브론즈·실버·골드 팩') + ' 1개');
+    }
+    if (!o.wclaimed && o.wins >= WGOAL) {
+      var st = (window.CardGame.addStars ? window.CardGame.addStars(WSTAR) : 0) || WSTAR;
+      o.wclaimed = true; o.wclaimedAt = Date.now();
+      got.push('스타 ' + st.toLocaleString('ko-KR') + '⭐');
+    }
     save(o);
     paint();
-    var nm = (info && info.nm) || '브론즈·실버·골드 팩';
-    try { banner('주간 미션 완료!', '🎁 ' + nm + ' 1개 획득 · 카드 뽑기에서 열어 보세요'); beep('cheer'); } catch (e) { }
-    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🎯 주간 미션 보상 · ' + nm + ' 1개를 받았어요!'); } catch (e) { }
+    if (!got.length) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
+    var txt = got.join(' + ');
+    try { banner('주간 미션 완료!', '🎁 ' + txt + ' 획득' + (o.claimed ? ' · 카드 뽑기에서 열어 보세요' : '')); beep('cheer'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🎯 주간 미션 보상 · ' + txt + ' 획득!'); } catch (e) { }
     try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
     return true;
   }
@@ -17958,21 +18199,29 @@ window.__test = {
     var o = load();
     var box = document.getElementById('wmiss');
     if (!box) return;
-    var done = o.claimed, ready = o.inn >= GOAL && !o.claimed;
-    var inn = Math.min(o.inn, GOAL);
+    var doneP = o.claimed, doneW = o.wclaimed;
+    var readyP = o.inn >= GOAL && !doneP, readyW = o.wins >= WGOAL && !doneW;
+    var inn = Math.min(o.inn, GOAL), wins = Math.min(o.wins, WGOAL);
     var wk = document.getElementById('wmWeek'), txt = document.getElementById('wmTxt');
     var bar = document.getElementById('wmBar'), rt = document.getElementById('wmRt'), cta = document.getElementById('wmCta');
+    var wTxt = document.getElementById('wmWinTxt'), wBar = document.getElementById('wmWinBar'), wRt = document.getElementById('wmWinRt');
     if (wk) wk.textContent = '이번 주 ' + weekRange();
-    if (txt) txt.textContent = ready || done ? '15이닝 달성' : '이번 주 ' + inn + '이닝 / 15';
+    if (txt) txt.textContent = doneP ? '✅ 15이닝 달성' : (readyP ? '🎉 15이닝 달성!' : '이번 주 ' + inn + '이닝 / 15');
     if (bar) bar.style.width = Math.min(100, Math.round(inn / GOAL * 100)) + '%';
-    if (rt) rt.textContent = done ? '완료' : (inn + '/15');
+    if (rt) rt.textContent = doneP ? '완료' : (inn + '/15');
+    if (wTxt) wTxt.textContent = doneW ? '✅ 일반 10승 달성' : (readyW ? '🎉 일반 10승 달성!' : '일반 승리 ' + wins + ' / 10');
+    if (wBar) wBar.style.width = Math.min(100, Math.round(wins / WGOAL * 100)) + '%';
+    if (wRt) wRt.textContent = doneW ? '완료' : (wins + '/10');
     if (cta) {
-      cta.textContent = done ? '✅ 수령 완료 · 다음 주 미션을 기다려 주세요'
-        : ready ? (signedIn() ? '🎁 브론즈·실버·골드 팩 받기' : '로그인하고 보상 받기')
-          : '15이닝 플레이하면 브론즈·실버·골드 팩 1개';
+      var who = signedIn();
+      cta.textContent = (doneP && doneW) ? '✅ 이번 주 보상을 모두 받았어요'
+        : (readyP && readyW) ? (who ? '🎁 팩 + ⭐1,000 받기' : '로그인하고 보상 받기')
+          : readyP ? (who ? '🎁 브론즈·실버·골드 팩 받기' : '로그인하고 보상 받기')
+            : readyW ? (who ? '⭐1,000 스타 받기' : '로그인하고 보상 받기')
+              : '이번 주 15이닝 → 팩 · 일반 10승 → ⭐1,000';
     }
-    box.classList.toggle('done', done);
-    box.classList.toggle('ready', ready);
+    box.classList.toggle('done', doneP && doneW);
+    box.classList.toggle('ready', readyP || readyW);
   }
 
   function bind() {
@@ -17987,6 +18236,9 @@ window.__test = {
     reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } paint(); },
     state: function () { return load(); },
     addInnings: addInnings,
+    addWin: addWin,
+    winGoal: WGOAL,
+    starReward: WSTAR,
     merge: merge,
     claim: claim,
     paint: paint
