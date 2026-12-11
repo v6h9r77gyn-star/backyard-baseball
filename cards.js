@@ -279,8 +279,8 @@
     return h >>> 0;
   }
   function cl(v, a, b) { return v < a ? a : (v > b ? b : v); }
-  var STAT_CAP = 120;            /* 카드 능력치 상한 — 훈련(최대 +15)과 강화(최대 +10)를 모두 더해도 잘리지 않는 값.
-                                    레전드 97 + 15훈 + 10강 = 122 → 120, 골드 70 + 15 + 10 = 95.
+  var STAT_CAP = 120;            /* 카드 능력치 상한 — 훈련(15훈 × +2 = 최대 +30)과 강화(최대 +10)를 더해도 잘리지 않는 값.
+                                    레전드 97 + 15훈(+30) + 10강 = 137 → 120, 골드 70 + 30 + 10 = 110.
                                     엔진 매핑 rat() 도 이 상한까지 받는다 (BUILD 2026-12-10.6) */
 
   /* 영문 풀네임 → 화면용 짧은 이름 (Ohtani, Witt Jr., De La Cruz …) */
@@ -751,9 +751,10 @@
         var v = Math.max(0, Math.round(+(rec.add && rec.add[p]) || 0));
         if (v) { add[p] = v; sum += v; }
       });
-      /* 저장된 배분 합이 훈수×3 과 다르면(옛 저장·변조) 버린다 */
-      if (sum !== lv * 3) {
-        var re = rollAdd(c, lv * 3);
+      /* 저장된 배분 합이 훈수×2 ~ 훈수×3 범위를 벗어나면(변조·깨진 저장) 버리고 다시 굴린다.
+         훈수×3 은 2026-12-11.11 까지의 옛 훈련분 — 그대로 살려 둔다(BUILD 2026-12-11.12). */
+      if (sum < lv * TRAIN_UNIT || sum > lv * TRAIN_UNIT_OLD) {
+        var re = rollAdd(c, lv * TRAIN_UNIT);
         add = re;
       }
       out[k] = { lv: lv, add: add };
@@ -858,8 +859,8 @@
   /* ============================================================
      3.5 포인트 · 훈련(최대 15훈) · 재훈련권
      · 승리 400P + (점수 차 × 200P), 패배 0P
-     · 1훈 = (현재 훈수+1)×100P, 한 훈마다 총합 +3을 능력치에 무작위 배분
-     · 5승마다 재훈련권 1장 — 훈수는 그대로, 배분만 새로 굴린다
+     · 1훈 = (현재 훈수+1)×100P, 한 훈마다 총합 +2를 능력치에 무작위 배분 (BUILD 2026-12-11.12 · 이전은 +3)
+     · 5승마다 재훈련권 1장 — 훈수·총합은 그대로, 배분만 새로 굴린다
      ============================================================ */
   var TRAIN_MAX = 15;            // 골드·다이아·플래티넘·레전드 카드 훈련 상한
   var TRAIN_MAX_SILVER = 10;     // 브론즈·실버 카드 상한 (10훈)
@@ -868,7 +869,8 @@
     var card = (typeof c === 'string') ? byId(c) : c;
     return (card && card.g !== 'B' && card.g !== 'S') ? TRAIN_MAX : TRAIN_MAX_SILVER;
   }
-  var TRAIN_UNIT = 3;
+  var TRAIN_UNIT = 2;            /* 훈련 1회 성공 시 능력치 총 상승량 (+2, BUILD 2026-12-11.12) */
+  var TRAIN_UNIT_OLD = 3;        /* 2026-12-11.11 이전에 쌓인 훈련분의 1훈당 상승량 — 옛 저장값 검증용 */
   var PT_WIN = 400;
   var PT_DIFF = 200;          // 일반 경기: 점수 차 1점당 200P
   var PT_MASTER_DIFF = 10;    // 랭킹 마스터: 점수 차 1점당 10P (400 + 점수 차×10)
@@ -885,8 +887,14 @@
     if (t && t.add) Object.keys(t.add).forEach(function (k) { var v = Math.round(+t.add[k] || 0); if (v > 0) o[k] = v; });
     return o;
   }
+  /* 지금까지 훈련으로 오른 능력치 합 — 옛 훈련분(+3/훈)과 새 훈련분(+2/훈)이 섞여도 실제 값을 그대로 보여 준다 */
+  function trainSum(id) {
+    var a = trainAdd(id), s = 0;
+    Object.keys(a).forEach(function (k) { s += a[k]; });
+    return s;
+  }
   function trainNextCost(id) { var lv = trainLv(id); return lv >= trainMaxOf(id) ? 0 : (lv + 1) * 100; }
-  /* n점을 풀 안의 능력치에 무작위로 나눠 붙인다 (+3 몰뿙 · +2/+1 · +1/+1/+1 모두 가능) */
+  /* n점을 풀 안의 능력치에 무작위로 나눠 붙인다 (+2 몰빵 · +1/+1 모두 가능, 옛 훈련분은 +3 몰빵 · +2/+1 · +1/+1/+1) */
   function rollAdd(c, n) {
     var pool = trainPool(c), add = {};
     for (var i = 0; i < n; i++) {
@@ -1675,7 +1683,10 @@
     if (lv <= 0) return { ok: false, why: '아직 훈련하지 않은 카드예요' };
     if (retrainOf() <= 0) return { ok: false, why: '재훈련권이 없어요 (5승마다 1장)' };
     state.retrain = retrainOf() - 1;
-    var add = rollAdd(c, lv * TRAIN_UNIT);
+    /* 배분만 새로 굴린다 — 총합은 지금 카드에 쌓인 값 그대로 둔다.
+       (옛 훈련분(훈당 +3)을 재훈련해도 +2 로 깎이지 않게 · BUILD 2026-12-11.12) */
+    var curSum = trainSum(id), unit = lv * TRAIN_UNIT;
+    var add = rollAdd(c, curSum > unit ? curSum : unit);
     setTrain(id, lv, add);
     emit(); updateCounters();
     return { ok: true, lv: lv, add: add, retrain: retrainOf() };
@@ -2209,7 +2220,7 @@
       trBox =
         '<div class="trbox">' +
           '<div class="trhd"><span>훈련 <b>' + tlv + ' / ' + tmax + '훈</b></span>' +
-            '<em>' + (tlv ? '능력치 +' + (tlv * 3) : '아직 훈련 전') + '</em></div>' +
+            '<em>' + (tlv ? '능력치 +' + trainSum(id) : '아직 훈련 전') + '</em></div>' +
           (tlv ? '<div class="trgain">' + gainTxt + '</div>' : '') +
           '<div class="trnote">' + (tmax === TRAIN_MAX ? '골드·다이아·플래티넘·레전드 카드는 15훈까지' : '브론즈·실버 카드는 10훈까지 (골드 이상은 15훈)') + '</div>' +
           '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b> · 재훈련권 <b>' + retrainOf() + '장</b></div>' +
