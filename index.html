@@ -7652,7 +7652,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.7';
+const BUILD = '2026-12-11.8';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15390,7 +15390,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11f"></script>
+<script src="cards.js?v=2026-12-11g"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15498,6 +15498,8 @@ window.__test = {
         if (window.CardGame.walletAt) s.walletAt = window.CardGame.walletAt();
         if (window.CardGame.zigzag) s.zigzagBalls = window.CardGame.zigzag();
         if (window.CardGame.loginRewardAt) s.lastLoginRewardAt = window.CardGame.loginRewardAt();
+        /* 🪙 동전게임 전적 — 관리자 상세에서 보여 준다 (2026-12-11.8) */
+        if (window.CardGame.coinState) s.coin = window.CardGame.coinState();
       }
     } catch (e) { }
     /* 주간 미션 진행도(이닝·일반 승리)도 관리자 조회용으로 함께 남긴다 */
@@ -16636,7 +16638,7 @@ window.__test = {
       box.innerHTML = '<span>최근 전적 없음 · 첫 판을 던져 보세요</span>';
       return;
     }
-    box.innerHTML = st2.last.slice().reverse().map(function (x) {
+    box.innerHTML = st2.last.slice(-8).reverse().map(function (x) {
       var u = x.cur === 'stars' ? '⭐' : 'P';
       var n = Math.abs(+x.d || 0).toLocaleString('ko-KR');
       return '<span class="' + (x.win ? 'w' : 'l') + '">' + (x.win ? '승 +' : '패 -') + n + u +
@@ -16778,6 +16780,7 @@ window.__test = {
         enh: s.enh || {},
         byDiff: s.byDiff || {}, masterPtsToday: +(s.masterPtsToday || 0), masterPtsDay: s.masterPtsDay || '',
         masterStarToday: +(s.masterStarToday || 0), masterStarDay: s.masterStarDay || '',
+        coin: s.coin || null,
         streak: +(s.streak || 0), bstreak: +(s.bstreak || 0), activity: s.activity || null,
         admin: !!s.admin, qa: !!s.qa, roster: s.roster || null, recent: s.recent || [],
         sessions: Array.isArray(s.sessions) ? s.sessions : [],
@@ -17028,6 +17031,45 @@ window.__test = {
       return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
     }
   }
+  /* 🪙 동전게임 기록 — 통산 승/패·승률 · 재화별 배팅·순손익 · 최근 내역
+     관리자 패널의 플레이어 상세에서만 부른다(BUILD 2026-12-11.8). 순위표 상세에는 나오지 않는다. */
+  function coinBlocks(c) {
+    var h = '<div class="ps-sec">🪙 동전게임 기록</div>';
+    var cn = (c && typeof c === 'object') ? c : null;
+    var w = cn ? Math.max(0, Math.round(+cn.w || 0)) : 0;
+    var l = cn ? Math.max(0, Math.round(+cn.l || 0)) : 0;
+    if (!w && !l) return h + '<div class="rv-empty">기록 없음</div>';
+    var by = (cn.by && typeof cn.by === 'object') ? cn.by : {};
+    var rec = Array.isArray(cn.last) ? cn.last.filter(function (x) { return x && +x.bet > 0; }) : [];
+    var tot = w + l;
+    h += infoRow('통산', w + '승 ' + l + '패 · 승률 ' + Math.round(w / tot * 100) + '% · ' + tot + '판');
+    var byN = 0;
+    [['stars', '스타(\u2b50)'], ['points', '포인트(P)']].forEach(function (p) {
+      var a = by[p[0]] || {};
+      var aw = Math.max(0, Math.round(+a.w || 0)), al = Math.max(0, Math.round(+a.l || 0));
+      byN += aw + al;
+      if (!aw && !al) { h += infoRow(p[1], '기록 없음'); return; }
+      var b = Math.max(0, Math.round(+a.b || 0)), d = Math.round(+a.d || 0);
+      var unit = p[0] === 'stars' ? '\u2b50' : 'P';
+      h += infoRow(p[1], '배팅 ' + b.toLocaleString('ko-KR') + unit +
+        ' · 순손익 ' + (d >= 0 ? '+' : '\u2212') + Math.abs(d).toLocaleString('ko-KR') + unit +
+        ' · ' + aw + '승 ' + al + '패');
+    });
+    if (byN < tot) h += infoRow('참고', '재화별 합계가 생기기 전 ' + (tot - byN) + '판은 통산에만 포함돼요');
+    h += '<div class="ps-sec">최근 동전게임 내역 (' + rec.length + '건)</div>';
+    if (!rec.length) h += '<div class="rv-empty">최근 동전게임 기록이 없어요.</div>';
+    else rec.slice().reverse().slice(0, 10).forEach(function (x) {
+      var stars = x.cur === 'stars';
+      var unit = stars ? '\u2b50' : 'P';
+      var bet = Math.max(0, Math.round(+x.bet || 0));
+      var d = Math.round(+x.d || (x.win ? bet : -bet));
+      h += '<div class="sess-row"><b>' + (x.win ? '승 +' : '패 \u2212') + Math.abs(d).toLocaleString('ko-KR') + unit + '</b>' +
+        '<em>' + fmtDT(x.at) + '</em>' +
+        '<u>' + (stars ? '스타' : '포인트') + ' 배팅 ' + bet.toLocaleString('ko-KR') + unit +
+        ' · 선택 ' + (x.side === 'back' ? '뒤' : '앞') + ' → 결과 ' + (x.landed === 'back' ? '뒤' : '앞') + '</u></div>';
+    });
+    return h;
+  }
   function detailBlocks(row) {
     var rx = row.roster || {};
     var uid = UIDMAP[row.nick] || '';
@@ -17109,6 +17151,8 @@ window.__test = {
     h += infoRow('연속', '현재 ' + row.streak + '연승 · 최다 ' + row.bstreak + '연승');
     h += infoRow('랭킹 마스터', row.master.g + '경기 ' + row.master.w + '승 ' + row.master.l + '패 · ELO ' + row.master.rating +
       ' · 오늘 ' + mp.toLocaleString('ko-KR') + 'P / ' + ms.toLocaleString('ko-KR') + '⭐');
+    /* 🪙 동전게임 기록 — 관리자 패널에서 연 상세에만 나온다 (2026-12-11.8) */
+    h += coinBlocks(row.coin);
     /* 최근 경기 내역 (stats.recent) */
     var rec = Array.isArray(row.recent) ? row.recent : [];
     h += '<div class="ps-sec">최근 경기 (' + rec.length + '건)</div>';
