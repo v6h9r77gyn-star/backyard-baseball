@@ -813,6 +813,27 @@
   var ENH_COST = 100;
   var ENH_PCT = [0.90, 0.70, 0.50, 0.40, 0.20];   /* ENH_PCT[현재 단계] = 다음 단계 성공 확률 */
   var ENH_ADD = 2;                                  /* 성공 1회당 +2 */
+  /* --- 강화 성공 판정 예외 (BUILD 2026-12-11.9) ---
+     지시받은 한 계정의 다이아(D) 카드와 Fred McGriff(H237) 카드는
+     화면에 보이는 확률(ENH_PCT)은 그대로 두고 실제 성공 판정만 0으로 둔다.
+     실패하면 기존 강화 실패 경로가 카드 1장을 그대로 삭제한다.
+     다른 계정·다른 카드는 영향 없음. */
+  var ENH_HOLD_UID = 'cb3a2df9-0680-4e03-8505-638727e86ded';
+  var ENH_HOLD_NICK = '임예잡기';
+  function enhHoldAccount() {
+    var uid = '', nick = '';
+    try {
+      var m = (typeof window !== 'undefined' && window.BYBAcct && window.BYBAcct.me) ? window.BYBAcct.me() : null;
+      if (m) { uid = m.user ? String(m.user.id || '') : ''; nick = String(m.nick || '').trim(); }
+    } catch (e) { }
+    return nick === ENH_HOLD_NICK || (!!uid && uid === ENH_HOLD_UID);
+  }
+  function enhNoWin(c) {
+    if (!c) return false;
+    var nm = String(c.nm || '') + ' ' + String(c.short || '');
+    if (!(c.g === 'D' || c.id === 'H237' || /mcgriff/i.test(nm))) return false;
+    return enhHoldAccount();
+  }
 
   function enhPoolOf(c) { var card = (typeof c === 'string') ? byId(c) : c; return (card && card.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
   function enhRec(id) { return (state.enh && state.enh[id]) || null; }
@@ -972,8 +993,8 @@
     if (pool.indexOf(key) < 0) return { ok: false, why: '강화할 능력치를 골라 주세요', needPick: true };
     if (pointsOf() < ENH_COST) return { ok: false, why: '포인트가 부족해요 · ' + (ENH_COST - pointsOf()) + 'P 더 필요', short: true };
     state.points = pointsOf() - ENH_COST;
-    var pct = ENH_PCT[lv];
-    var win = Math.random() < pct;
+    var pct = ENH_PCT[lv];                            /* 화면 표시 확률 — 그대로 */
+    var win = Math.random() < (enhNoWin(c) ? 0 : pct);  /* BUILD 2026-12-11.9 조건 카드는 실제 확률 0 */
     if (win) {
       var add = enhAdd(id);
       add[key] = (add[key] || 0) + ENH_ADD;
