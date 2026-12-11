@@ -2175,6 +2175,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .wmiss .rt{flex:0 0 auto;font-weight:700;color:#ffe680}
 .wmiss .body.w2{margin-top:2px;color:#dbe9ff}
 .wmiss .w2 .bar u{background:linear-gradient(90deg,#8fc6ff,#ffe066)}
+.wmiss .body.w3{margin-top:2px;color:#ffe3c4}
+.wmiss .w3 .bar u{background:linear-gradient(90deg,#ffab5e,#ffe066)}
 .wmiss .cta{display:block;margin-top:4px;height:20px;line-height:18px;text-align:center;border-radius:7px;font-size:9.5px;font-weight:700;
   color:#2c1a02;background:linear-gradient(#ffe08a,#e8b93c);border:1.5px solid #8a6413;box-shadow:0 1px 0 #6b4c0c}
 .wmiss.done .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#cfe0b8;border-color:rgba(255,255,255,.22);box-shadow:none}
@@ -2561,7 +2563,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <span class="hd">🎯 주간 미션 <i id="wmWeek"></i></span>
       <span class="body"><span id="wmTxt">이번 주 0이닝 / 15</span><span class="bar"><u id="wmBar"></u></span><span class="rt" id="wmRt">0/15</span></span>
       <span class="body w2"><span id="wmWinTxt">일반 0승 / 10</span><span class="bar"><u id="wmWinBar"></u></span><span class="rt" id="wmWinRt">0/10</span></span>
-      <span class="cta" id="wmCta">15이닝 → 브론즈·실버·골드 팩 · 10승 → ⭐1,000</span>
+      <span class="body w3"><span id="wmCoinTxt">동전게임 0⭐ / 1,000</span><span class="bar"><u id="wmCoinBar"></u></span><span class="rt" id="wmCoinRt">0/1,000</span></span>
+      <span class="cta" id="wmCta">15이닝 팩 · 10승 ⭐1,000 · 동전 💎팩</span>
     </button>
     <div class="acctnote" id="acctNote" role="button" tabindex="0">로그인하면 전적·라인업이 계정에 저장돼요 · 3초 가입</div>
     <div class="hint">공격: 스윙 타입 고르고 공이 올 때 화면 탭<br>수비: 구종 고르고 존을 끌어 조준 · 떼면 투구</div>
@@ -2717,7 +2720,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <div class="shop-list" id="shopList"></div>
       <p class="sh-note" id="shopNext"></p>
-      <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타(⭐)는 오류 신고·일반 승리(보통 100 · 어려움 200 · 매우 어려움 500)·랭킹 마스터 승리(1승 50, 하루 500)·3시간 접속 보상·주간 미션(일반 10승 1,000)으로 모읍니다.<br>브론즈·실버·골드 랜덤팩은 3시간 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
+      <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타(⭐)는 오류 신고·일반 승리(보통 100 · 어려움 200 · 매우 어려움 500)·랭킹 마스터 승리(1승 50, 하루 500)·3시간 접속 보상·주간 미션(일반 10승 1,000)으로 모읍니다. 동전게임에서 스타로 번 만큼도 주간 미션(1,000⭐ → 실버·골드·다이아 팩)에 쌓입니다.<br>브론즈·실버·골드 랜덤팩은 3시간 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
       <button class="sh-guest" id="shopClose" type="button">닫기</button>
     </div>
   </div>
@@ -7649,7 +7652,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.5';
+const BUILD = '2026-12-11.6';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15387,7 +15390,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11d"></script>
+<script src="cards.js?v=2026-12-11e"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16720,6 +16723,10 @@ window.__test = {
     }
     say(r.win ? '🪙 승리! +' + r.bet.toLocaleString('ko-KR') + unit : '🪙 아쉽네요! -' + r.bet.toLocaleString('ko-KR') + unit);
     try { beep(r.win ? 'safe' : 'out'); } catch (e) { }
+    /* 🎯 주간 미션 ③ — 스타(⭐) 배팅 승리의 순이익(+배팅액)만 진행도에 쌓는다 (BUILD 2026-12-11.6) */
+    if (r.win && r.cur === 'stars') {
+      try { if (window.BYBWeekly && window.BYBWeekly.addCoinStars) window.BYBWeekly.addCoinStars(r.bet); } catch (e) { }
+    }
     coinPaint();
     pushSoon();
     if (ui.shopSheet && ui.shopSheet.classList.contains('show')) renderShop();
@@ -17058,13 +17065,15 @@ window.__test = {
     var msDay = String(row.masterStarDay || '').slice(0, 10) === today;
     var mp = mpDay ? (row.masterPtsToday | 0) : 0;
     var ms = msDay ? (row.masterStarToday | 0) : 0;
-    /* 주간 미션(이닝 15 · 일반 승리 10) */
+    /* 주간 미션(이닝 15 · 일반 승리 10 · 동전게임 1,000⭐) */
     var wk = row.weekly || null;
     var wkTxt;
     if (!wk) wkTxt = '아직 기록 없음';
     else {
       wkTxt = '이닝 ' + Math.min(15, +(wk.inn | 0)) + '/15 ' + (wk.claimed ? '✅' : '') +
-        ' · 일반 승리 ' + Math.min(10, +(wk.wins | 0)) + '/10 ' + (wk.wclaimed ? '⭐✅' : '') + ' (' + (wk.key || '') + ')';
+        ' · 일반 승리 ' + Math.min(10, +(wk.wins | 0)) + '/10 ' + (wk.wclaimed ? '⭐✅' : '') +
+        ' · 동전 ' + Math.min(1000, Math.max(0, +(wk.cs | 0))).toLocaleString('ko-KR') + '/1,000⭐ ' + (wk.cclaimed ? '💎✅' : '') +
+        ' (' + (wk.key || '') + ')';
     }
     /* 3시간 접속 보상 */
     var lr = Math.max(0, Math.round(+row.lastLoginRewardAt || 0));
@@ -18300,10 +18309,13 @@ window.__test = {
 <script src="chat.js?v=2026-12-10k"></script>
 <script>
 /* ============================================================
-   🎯 주간 미션 (2026-12-11.4)
+   🎯 주간 미션 (2026-12-11.6)
      ① 이번 주 15이닝 플레이 → 브론즈·실버·골드 팩 1개
      ② 이번 주 일반 경기 10승 → 1,000⭐
+     ③ 이번 주 동전게임에서 스타로 1,000⭐ 벌기 → 실버·골드·다이아 팩 1개
    · 이닝·승리는 일반 경기(3/6/9이닝)를 끝낼 때만 쌓인다(랭킹 마스터·PvP 제외).
+   · ③은 동전게임(coinFlip)에서 스타(⭐)를 배팅해 이겨서 얻은 순이익(+배팅액)만 쌓는다.
+     포인트(P) 배팅은 세지 않고, 패배해도 이미 쌓인 진행도는 깎지 않는다.
    · 주간 키(ISO 주 · KST)로 나뉘고, 키가 바뀌면 진행도가 0으로 돌아간다.
    · 받은 기록은 localStorage 와 player_saves.lineup.weeklyMission · stats.weekly 양쪽에 남겨
      기기를 바꾸거나 새로고침해도 한 주에 한 번만 받는다.
@@ -18312,6 +18324,7 @@ window.__test = {
   var GOAL = 15;            /* ① 이닝 목표 */
   var WGOAL = 10;           /* ② 일반 경기 승리 목표 */
   var WSTAR = 1000;         /* ② 보상 스타 */
+  var CGOAL = 1000;         /* ③ 동전게임에서 벌 스타 */
   var KEY = 'byb.weekly.v1';
 
   function kstDate() {
@@ -18338,7 +18351,12 @@ window.__test = {
     return f(mon) + '–' + f(sun);
   }
 
-  function blank(k) { return { key: k, inn: 0, claimed: false, claimedAt: 0, wins: 0, wclaimed: false, wclaimedAt: 0 }; }
+  function blank(k) {
+    return {
+      key: k, inn: 0, claimed: false, claimedAt: 0, wins: 0, wclaimed: false, wclaimedAt: 0,
+      cs: 0, cclaimed: false, cclaimedAt: 0          /* ③ 동전게임 스타 벌기 */
+    };
+  }
   function load() {
     var o = null;
     try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
@@ -18347,8 +18365,10 @@ window.__test = {
     if (o.key !== k) o = blank(k);
     o.inn = Math.max(0, Math.round(+o.inn || 0));
     o.wins = Math.max(0, Math.round(+o.wins || 0));
+    o.cs = Math.max(0, Math.round(+o.cs || 0));
     o.claimed = !!o.claimed;
     o.wclaimed = !!o.wclaimed;
+    o.cclaimed = !!o.cclaimed;
     return o;
   }
   function save(o) {
@@ -18370,7 +18390,10 @@ window.__test = {
       claimedAt: Math.max(+cur.claimedAt || 0, +sv.claimedAt || 0),
       wins: Math.max(cur.wins, Math.max(0, Math.round(+sv.wins || 0))),
       wclaimed: cur.wclaimed || !!sv.wclaimed,
-      wclaimedAt: Math.max(+cur.wclaimedAt || 0, +sv.wclaimedAt || 0)
+      wclaimedAt: Math.max(+cur.wclaimedAt || 0, +sv.wclaimedAt || 0),
+      cs: Math.max(cur.cs, Math.max(0, Math.round(+sv.cs || 0))),
+      cclaimed: cur.cclaimed || !!sv.cclaimed,
+      cclaimedAt: Math.max(+cur.cclaimedAt || 0, +sv.cclaimedAt || 0)
     };
     save(merged);
     paint();
@@ -18407,6 +18430,24 @@ window.__test = {
     return o;
   }
 
+  /* ③ 동전게임 스타 벌기 누적 — 스타(⭐) 배팅 승리의 순이익(+배팅액)만 넘어온다.
+     포인트 배팅·패배는 부르지 않으므로 진행도가 줄어드는 일은 없다. */
+  function addCoinStars(n) {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!n) return load();
+    var o = load();
+    var before = o.cs;
+    o.cs += n;
+    save(o);
+    paint();
+    /* 목표를 넘어선 그 순간에만 안내한다(이미 1,000⭐을 넘겼으면 매 판 띄우지 않는다) */
+    if (before < CGOAL && o.cs >= CGOAL && !o.cclaimed) {
+      try { banner('주간 미션 달성!', '🎯 동전게임 ' + CGOAL.toLocaleString('ko-KR') + '⭐ 벌기 · 실버·골드·다이아 팩을 받으세요'); beep('safe'); } catch (e) { }
+      try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    }
+    return o;
+  }
+
   function signedIn() {
     try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; }
   }
@@ -18419,10 +18460,12 @@ window.__test = {
     var o = load();
     var canPack = !o.claimed && o.inn >= GOAL;
     var canStar = !o.wclaimed && o.wins >= WGOAL;
-    if (!canPack && !canStar) {
-      if (!quiet) toast(o.claimed && o.wclaimed ? '이번 주 보상은 모두 받았어요'
-        : (o.inn < GOAL && o.wins < WGOAL)
-          ? ('이번 주 ' + (GOAL - o.inn) + '이닝 · ' + (WGOAL - o.wins) + '승을 더 하면 받을 수 있어요')
+    var canCoin = !o.cclaimed && o.cs >= CGOAL;
+    if (!canPack && !canStar && !canCoin) {
+      if (!quiet) toast((o.claimed && o.wclaimed && o.cclaimed) ? '이번 주 보상은 모두 받았어요'
+        : (o.inn < GOAL && o.wins < WGOAL && o.cs < CGOAL)
+          ? ('이번 주 ' + (GOAL - o.inn) + '이닝 · ' + (WGOAL - o.wins) + '승 · 동전 ' +
+            (CGOAL - o.cs).toLocaleString('ko-KR') + '⭐을 더 하면 받을 수 있어요')
           : '이번 주 보상은 이미 받았어요');
       return false;
     }
@@ -18445,8 +18488,10 @@ window.__test = {
           if (sv && String(sv.key) === o.key) {
             if (sv.claimed) { o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now(); }
             if (sv.wclaimed) { o.wclaimed = true; o.wclaimedAt = +sv.wclaimedAt || Date.now(); }
+            if (sv.cclaimed) { o.cclaimed = true; o.cclaimedAt = +sv.cclaimedAt || Date.now(); }
             o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
             o.wins = Math.max(o.wins, Math.round(+sv.wins || 0));
+            o.cs = Math.max(o.cs, Math.round(+sv.cs || 0));
             save(o); paint();
           }
           return done(grant(o, quiet));
@@ -18470,11 +18515,16 @@ window.__test = {
       o.wclaimed = true; o.wclaimedAt = Date.now();
       got.push('스타 ' + st.toLocaleString('ko-KR') + '⭐');
     }
+    if (!o.cclaimed && o.cs >= CGOAL) {
+      var info3 = window.CardGame.addPack ? window.CardGame.addPack('silvergold', 1) : null;   /* 실버·골드·다이아 팩 1개 */
+      o.cclaimed = true; o.cclaimedAt = Date.now();
+      got.push(((info3 && info3.nm) || '실버·골드·다이아 팩') + ' 1개');
+    }
     save(o);
     paint();
     if (!got.length) { if (!quiet) toast('이번 주 보상은 이미 받았어요'); return false; }
     var txt = got.join(' + ');
-    try { banner('주간 미션 완료!', '🎁 ' + txt + ' 획득' + (o.claimed ? ' · 카드 뽑기에서 열어 보세요' : '')); beep('cheer'); } catch (e) { }
+    try { banner('주간 미션 완료!', '🎁 ' + txt + ' 획득' + ((o.claimed || o.cclaimed) ? ' · 카드 뽑기에서 열어 보세요' : '')); beep('cheer'); } catch (e) { }
     try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🎯 주간 미션 보상 · ' + txt + ' 획득!'); } catch (e) { }
     try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
     return true;
@@ -18488,12 +18538,13 @@ window.__test = {
     var o = load();
     var box = document.getElementById('wmiss');
     if (!box) return;
-    var doneP = o.claimed, doneW = o.wclaimed;
-    var readyP = o.inn >= GOAL && !doneP, readyW = o.wins >= WGOAL && !doneW;
-    var inn = Math.min(o.inn, GOAL), wins = Math.min(o.wins, WGOAL);
+    var doneP = o.claimed, doneW = o.wclaimed, doneC = o.cclaimed;
+    var readyP = o.inn >= GOAL && !doneP, readyW = o.wins >= WGOAL && !doneW, readyC = o.cs >= CGOAL && !doneC;
+    var inn = Math.min(o.inn, GOAL), wins = Math.min(o.wins, WGOAL), coins = Math.min(o.cs, CGOAL);
     var wk = document.getElementById('wmWeek'), txt = document.getElementById('wmTxt');
     var bar = document.getElementById('wmBar'), rt = document.getElementById('wmRt'), cta = document.getElementById('wmCta');
     var wTxt = document.getElementById('wmWinTxt'), wBar = document.getElementById('wmWinBar'), wRt = document.getElementById('wmWinRt');
+    var cTxt = document.getElementById('wmCoinTxt'), cBar = document.getElementById('wmCoinBar'), cRt = document.getElementById('wmCoinRt');
     if (wk) wk.textContent = '이번 주 ' + weekRange();
     if (txt) txt.textContent = doneP ? '✅ 15이닝 달성' : (readyP ? '🎉 15이닝 달성!' : '이번 주 ' + inn + '이닝 / 15');
     if (bar) bar.style.width = Math.min(100, Math.round(inn / GOAL * 100)) + '%';
@@ -18501,16 +18552,22 @@ window.__test = {
     if (wTxt) wTxt.textContent = doneW ? '✅ 일반 10승 달성' : (readyW ? '🎉 일반 10승 달성!' : '일반 승리 ' + wins + ' / 10');
     if (wBar) wBar.style.width = Math.min(100, Math.round(wins / WGOAL * 100)) + '%';
     if (wRt) wRt.textContent = doneW ? '완료' : (wins + '/10');
+    if (cTxt) cTxt.textContent = doneC ? '✅ 동전게임 1,000⭐ 달성' : (readyC ? '🎉 동전게임 1,000⭐ 달성!' : '동전게임 ' + coins.toLocaleString('ko-KR') + '⭐ / 1,000');
+    if (cBar) cBar.style.width = Math.min(100, Math.round(coins / CGOAL * 100)) + '%';
+    if (cRt) cRt.textContent = doneC ? '완료' : (coins.toLocaleString('ko-KR') + '/1,000');
     if (cta) {
       var who = signedIn();
-      cta.textContent = (doneP && doneW) ? '✅ 이번 주 보상을 모두 받았어요'
-        : (readyP && readyW) ? (who ? '🎁 팩 + ⭐1,000 받기' : '로그인하고 보상 받기')
-          : readyP ? (who ? '🎁 브론즈·실버·골드 팩 받기' : '로그인하고 보상 받기')
-            : readyW ? (who ? '⭐1,000 스타 받기' : '로그인하고 보상 받기')
-              : '이번 주 15이닝 → 팩 · 일반 10승 → ⭐1,000';
+      var got = [], short = [];
+      if (!doneP && readyP) { got.push('브론즈·실버·골드 팩'); short.push('팩'); }
+      if (!doneW && readyW) { got.push('⭐1,000'); short.push('⭐1,000'); }
+      if (!doneC && readyC) { got.push('실버·골드·다이아 팩'); short.push('💎팩'); }
+      var names = got.length === 1 ? got : short;
+      cta.textContent = (doneP && doneW && doneC) ? '✅ 이번 주 보상을 모두 받았어요'
+        : got.length ? (who ? ('🎁 ' + names.join(' + ') + ' 받기') : '로그인하고 보상 받기')
+          : '15이닝 팩 · 10승 ⭐1,000 · 동전 💎팩';
     }
-    box.classList.toggle('done', doneP && doneW);
-    box.classList.toggle('ready', readyP || readyW);
+    box.classList.toggle('done', doneP && doneW && doneC);
+    box.classList.toggle('ready', readyP || readyW || readyC);
   }
 
   function bind() {
@@ -18526,8 +18583,10 @@ window.__test = {
     state: function () { return load(); },
     addInnings: addInnings,
     addWin: addWin,
+    addCoinStars: addCoinStars,
     winGoal: WGOAL,
     starReward: WSTAR,
+    coinGoal: CGOAL,
     merge: merge,
     claim: claim,
     paint: paint
