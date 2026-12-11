@@ -1311,6 +1311,40 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 .sh-note{margin:10px 0 0;font-size:9px;line-height:1.5;color:#6a4a1a;opacity:.85}
 
+/* ---- 📢 오늘의 공고 모달 (BUILD 2026-12-11.10) ----
+   접속하면 화면 전체를 덮는 배경과 함께 가운데에 뜨고, [확인]을 눌러야 닫힌다.
+   배경 클릭으로는 닫히지 않고, 떠 있는 동안 뒤쪽 버튼·캔버스는 눌리지 않는다. */
+#noticeSheet{z-index:70;background:rgba(4,12,6,.84);touch-action:none}
+#noticeSheet .sheet-card.notice-card{max-width:322px;padding:16px 15px 14px;border-width:3px;border-color:#3a2408}
+.notice-hd{display:flex;align-items:baseline;gap:7px;margin-bottom:9px}
+.notice-hd b{font-family:var(--disp);font-weight:400;font-size:21px;line-height:1.1;color:#3b2405;letter-spacing:.02em}
+.notice-hd span{margin-left:auto;font-family:var(--ui);font-size:8.5px;letter-spacing:.04em;color:#8a5a00;white-space:nowrap}
+.notice-body{
+  margin:0 0 13px;padding:11px 12px;border-radius:10px;
+  font-family:var(--ui);font-size:12.5px;line-height:1.62;color:#33230a;
+  white-space:pre-line;word-break:keep-all;overflow-wrap:anywhere;
+  background:rgba(74,52,19,.07);box-shadow:inset 0 0 0 1.5px rgba(74,52,19,.13);
+}
+.notice-card .sh-go{height:40px;font-size:15px}
+.notice-reward{
+  margin:0 0 11px;padding:8px 10px;border-radius:9px;text-align:center;
+  font-family:var(--ui);font-size:11px;line-height:1.5;color:#5c2a00;
+  background:linear-gradient(#fff2c8,#ffe08a);box-shadow:inset 0 0 0 1.5px rgba(122,66,0,.28);
+}
+.notice-reward b{color:#8a2b00}
+.notice-reward.done{background:rgba(74,52,19,.07);color:#6a4a1a;box-shadow:inset 0 0 0 1.5px rgba(74,52,19,.16)}
+.notice-reward.done b{color:#6a4a1a}
+/* 짧은 화면(360×343 등) — 카드가 잘리지 않게 위에서부터 붙이고 글자를 줄인다 */
+@media (max-height:430px){
+  #noticeSheet{align-items:flex-start;padding-top:calc(9px + env(safe-area-inset-top));padding-bottom:calc(9px + env(safe-area-inset-bottom))}
+  .notice-card{padding:11px 12px 10px}
+  .notice-hd{margin-bottom:7px}
+  .notice-hd b{font-size:17px}
+  .notice-body{font-size:11.5px;line-height:1.48;padding:8px 10px;margin-bottom:8px}
+  .notice-reward{font-size:10px;padding:6px 8px;margin-bottom:8px}
+  .notice-card .sh-go{height:34px;font-size:14px}
+}
+
 /* ---- 🪙 동전게임 (BUILD 2026-12-11.5) ---- */
 #coinSheet{z-index:48}
 .coinopen{
@@ -2984,7 +3018,19 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <p class="sh-note" id="chatNote">전체 채팅은 누구나 읽을 수 있고, 1:1 대화는 두 사람만 볼 수 있어요. 보낸 말은 지울 수 없어요.</p>
     </div>
   </div>
-</div>
+
+  <!-- 📢 오늘의 공고 — 2026-12-11(KST) 접속분만. [확인]을 눌러야 플레이할 수 있다 -->
+  <div class="sheet" id="noticeSheet" role="dialog" aria-modal="true" aria-labelledby="noticeTitle" aria-describedby="noticeBody">
+    <div class="sheet-card notice-card">
+      <div class="notice-hd"><b id="noticeTitle">📢 공고</b><span>2026.12.11</span></div>
+      <p class="notice-body" id="noticeBody">너가 가진 레전드 카드는 모두 압수 처리
+되었으며 카드팩도 압수되었다 또 면밀한 검토결과 강화시에는 확률 조작이 나타나지 않았다
+다만 동전게임에서는 모르으으으겠네????</p>
+      <p class="notice-reward" id="noticeReward">공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요! 그 팩에서는 <b>Buehrle</b>이 확정으로 나옵니다.</p>
+      <button class="sh-go" id="noticeOk" type="button">확인</button>
+    </div>
+  </div>
+</div>'
 
 <script>
 /* ============================================================
@@ -7652,7 +7698,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.9';
+const BUILD = '2026-12-11.10';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15390,7 +15436,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11h"></script>
+<script src="cards.js?v=2026-12-11i"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15500,6 +15546,8 @@ window.__test = {
         if (window.CardGame.loginRewardAt) s.lastLoginRewardAt = window.CardGame.loginRewardAt();
         /* 🪙 동전게임 전적 — 관리자 상세에서 보여 준다 (2026-12-11.8) */
         if (window.CardGame.coinState) s.coin = window.CardGame.coinState();
+        /* 📢 공고 닫기 보상 수령 플래그 (2026-12-11.10) — 계정당 1회 */
+        if (window.CardGame.noticeState) s.notice = window.CardGame.noticeState();
       }
     } catch (e) { }
     /* 주간 미션 진행도(이닝·일반 승리)도 관리자 조회용으로 함께 남긴다 */
@@ -18636,6 +18684,87 @@ window.__test = {
     paint: paint
   };
 
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+</script>
+<script>
+/* ============================================================
+   📢 오늘의 공고 모달 (BUILD 2026-12-11.10)
+   - 2026-12-11(KST)에 접속하면 화면 가운데로 공고가 바로 뜨다.
+   - [확인]을 눌러야 닫리고, 그 전에는 뒤쪽 타이틀·캐버스·버튼이 눌리지 않는다.
+   - 배경(backdrop)을 눌러서는 닫히지 않는다. 그날이 지나면 자동으로 뜨지 않는다.
+   ============================================================ */
+(function () {
+  var SHOW_ON = '2026-12-11';          /* KST 기준 이 날 하루만 표시 */
+  function kstDay() {
+    var t = new Date(Date.now() + 9 * 3600 * 1000);   /* UTC+9 = KST — 기기 시간대와 상관없이 같은 날짜 */
+    return t.getUTCFullYear() + '-'
+      + ('0' + (t.getUTCMonth() + 1)).slice(-2) + '-'
+      + ('0' + t.getUTCDate()).slice(-2);
+  }
+  function el(id) { return document.getElementById(id); }
+  function isOpen() { var sh = el('noticeSheet'); return !!(sh && sh.classList.contains('show')); }
+  /* 보상 안내 문구 — 이미 받은 계정에는 받았다고 보여 준다 */
+  function paintReward() {
+    var p = el('noticeReward');
+    if (!p) return;
+    var got = false;
+    try { got = !!(window.CardGame && window.CardGame.noticeClaimed && window.CardGame.noticeClaimed()); } catch (e) { }
+    p.className = 'notice-reward' + (got ? ' done' : '');
+    p.innerHTML = got
+      ? '이미 특별 선물을 받은 계정이에요 · 확인을 누르면 닫혀요'
+      : '공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요! 그 팩에서는 <b>Buehrle</b>이 확정으로 나옵니다.';
+  }
+  function open() {
+    var sh = el('noticeSheet');
+    if (!sh) return false;
+    paintReward();
+    sh.classList.add('show');
+    var ok = el('noticeOk');
+    if (ok) setTimeout(function () { try { ok.focus({ preventScroll: true }); } catch (e) { } }, 50);
+    return true;
+  }
+  /* 닫기 = 특별 선물 지급. 이미 받은 계정은 모달만 닫힌다(중복 지급 방지).
+     카드 보관함(CardGame)이 아직 준비 전이면 잠시 뒤 다시 시도한다 — 지급 판정은 한 번만 된다. */
+  function claimReward(tries) {
+    var r = null;
+    try { r = (window.CardGame && window.CardGame.noticeClaim) ? window.CardGame.noticeClaim() : null; } catch (e) { }
+    if (!r) {
+      if ((tries | 0) < 12) setTimeout(function () { claimReward((tries | 0) + 1); }, 250);
+      return;
+    }
+    if (r.ok) {
+      try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🎁 특별 선물 · 다이아 랜덤팩 1개! 카드 뽑기에서 열어 보세요'); } catch (e) { }
+      try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    }
+    paintReward();
+  }
+  function close() {
+    var sh = el('noticeSheet');
+    if (sh) sh.classList.remove('show');
+    var ok = el('noticeOk');
+    if (ok && ok.blur) { try { ok.blur(); } catch (e) { } }
+    claimReward(0);
+  }
+  function bind() {
+    var ok = el('noticeOk');
+    if (ok) ok.addEventListener('click', close);
+    /* 카드 보관함이 준비된 뒤 수령 여부를 한 번 더 확인해 문구를 맞춘다 */
+    paintReward();
+    [150, 600, 1500].forEach(function (t) { setTimeout(paintReward, t); });
+    /* 배경 클릭으로는 닫히지 않는다 — 지나가며 잘못 닫히면 공고를 못 본 채 플레이하게 된다 */
+    var sh = el('noticeSheet');
+    if (sh) sh.addEventListener('click', function (e) { if (e.target === sh) e.stopPropagation(); });
+    /* 떠 있는 동안 게임 단축키(스페이스·엔터 등)가 뒤로 새지 않게 막는다.
+       Tab(버튼 이동)과 Enter(확인 버튼 기본 동작)는 그대로 둔다. */
+    document.addEventListener('keydown', function (e) {
+      if (!isOpen() || e.key === 'Tab') return;
+      e.stopPropagation();
+    }, true);
+  }
+  window.BYBNotice = { showOn: SHOW_ON, kstDay: kstDay, open: open, close: close };
+  if (kstDay() === SHOW_ON) open();            /* 파싱되는 즉시 띄운다 */
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
   else bind();
 })();
