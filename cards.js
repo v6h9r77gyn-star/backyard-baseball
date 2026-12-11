@@ -1293,12 +1293,14 @@
     };
   }
 
-  /* ---------- 🪙 동전게임 (앞/뒷면 배팅 · BUILD 2026-12-11.5) ----------
-     플레이어 화면에는 앞/뒷면 반반(50%)으로 보여 준다.
-     실제 성공 확률은 배팅액 구간으로 가른다 — 500 이상 0.30 · 500 미만 0.70.
+  /* ---------- 🪙 동전게임 (앞/뒷면 배팅 · BUILD 2026-12-11.7) ----------
+     플레이어 화면에는 앞/뒷면 반반(50%)으로 보여 준다(확률 숫자는 화면에 내지 않는다).
+     실제 성공 확률은 배팅액과 관계없이 항상 같은 값이다 (사용자 지시 2026-12-11
+     "앞으로 무조건 40%로해") — 값은 아래 COIN_P 상수가 정본이고,
+     스타(⭐)·포인트(P) 배팅이 같은 상수를 쓴다.
      이길 때는 고른 면, 질 때는 반대 면이 나오게 결과 면을 정한다.
      승리 = 배팅액의 2배 지급(순이익 +배팅액) · 패배 = 배팅액 소멸(순손실 -배팅액). */
-  var COIN_BIG = 500, COIN_P_BIG = 0.30, COIN_P_SMALL = 0.70;
+  var COIN_P = 0.40;
   function coinStat() {
     var c = state.coin || (state.coin = { w: 0, l: 0, last: [] });
     return { w: Math.max(0, c.w | 0), l: Math.max(0, c.l | 0), last: Array.isArray(c.last) ? c.last.slice(-8) : [] };
@@ -1319,7 +1321,7 @@
       };
     }
     var pick = side === 'back' ? 'back' : 'front';
-    var win = Math.random() < (n >= COIN_BIG ? COIN_P_BIG : COIN_P_SMALL);
+    var win = Math.random() < COIN_P;
     var landed = win ? pick : (pick === 'front' ? 'back' : 'front');
     /* 배팅액을 먼저 걷고, 이겼을 때만 2배를 돌려준다 */
     if (kind === 'stars') state.stars = starsOf() - n;

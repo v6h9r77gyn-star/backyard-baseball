@@ -7652,7 +7652,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.6';
+const BUILD = '2026-12-11.7';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15390,7 +15390,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11e"></script>
+<script src="cards.js?v=2026-12-11f"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16598,7 +16598,7 @@ window.__test = {
 
   /* ---------- 🪙 동전게임 ----------
      앞·뒷면 중 원하는 면에 스타(⭐)·포인트(P)를 배팅한다. 화면에는 반반(50%)으로 보이고,
-     정산(2배 지급 / 소멸)은 cards.js 의 CardGame.coinFlip 이 한다 (BUILD 2026-12-11.5). */
+     정산(2배 지급 / 소멸)은 cards.js 의 CardGame.coinFlip 이 한다 (BUILD 2026-12-11.7 — 실확률은 COIN_P 상수 하나). */
   var coin = { cur: 'stars', side: 'front', busy: false, t: 0 };
   function coinBalances() {
     var p = 0, s = 0;
