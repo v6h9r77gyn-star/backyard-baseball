@@ -9,6 +9,33 @@
 - 로그인·기록 저장: Supabase (Auth + Postgres)
 - DB 스키마: [`supabase/schema.sql`](supabase/schema.sql)
 
+## BUILD 2026-12-11.11 (2026-12-11) — 🛠 관리자: 특정 유저의 카드·팩 지우기 (+ 공고 문구 정정)
+
+사용자 지시 2026-12-11: "다음 업데이트 때 관리자가 특정유저의 카드 지우는 기술 추가",
+그리고 "burgle 확정은 말은 하면 안돼지 확정이어도" — 공고 모달에서 Buehrle 확정 안내를 빼고 다이아 랜덤팩 1개만 안내한다(내부 지급 로직은 그대로).
+
+### 1) Supabase RPC `admin_user_cards` (`supabase/2026-12-11-admin-user-cards.sql`)
+- `player_saves` 는 RLS 로 **본인 행만** update 가능해 관리자도 남의 카드를 못 고친다 → `SECURITY DEFINER` 함수 하나로만 고치고, 첫 줄에서 `auth.jwt() ->> 'email' = 'admin@baseball.com'` 을 확인한다(아니면 `42501`). `anon` 에는 실행 권한을 주지 않고 `authenticated` 에만 준다.
+- 인자: `target_uid`, `remove_ids text[]`, `add_ids text[]`(되돌리기), `clear_packs boolean`, `set_cards_at bigint`.
+- 한 번의 호출로 ① `lineup.cards.ownedCards` 에서 카드 제거 ② `clear_packs` 면 `packs`·`packsBy` 0 ③ 지운 카드가 `lineup.cardLineup`(order·bench·start·bull)에 있으면 `cardLineup = null` → 그 계정 기기가 `autoLineup()` 으로 재편성 ④ `stats.roster.own`·`ownq`·`train`·`enh`·`rest` 에서도 같은 카드 제거 ⑤ `cardsAt` 을 **지금+10분 / 기존값+1초 중 큰 값**으로 올려 `2026-12-11.10` 클라이언트가 새로고침 즉시 서버 상태를 정본으로 채택하게 한다(실제로 바뀐 것이 없으면 올리지 않는다).
+- 반환: `{ok, uid, removed, added, remaining, owned, packs, packsBy, cardsAt}` — 관리자 화면이 이 값으로 상세를 바로 다시 그린다.
+- 등급 일괄 삭제(레전드 전체 등)는 카드 등급표가 `cards.js` 에만 있어 **화면이 해당 등급의 카드 ID를 풀어** `remove_ids` 로 보낸다.
+
+### 2) 관리자 패널 → 플레이어 상세 UI (`index.html`, `byb-cloud.js`)
+- 보유 카드 칩마다 **`✕` 삭제 버튼**(`data-del`), 등급별 **`레전드 전체 삭제 (n)`** 버튼(`data-del-grade`), **`보유 팩 초기화`** 버튼을 관리자 상세에만 그린다. 일반 순위표 상세는 `st.admin` 이 false 라 이 블록과 `✕` 가 아예 렌더되지 않는다.
+- 버튼을 누르면 화면 안에 확인 바(`정말 지울까요? [삭제] [취소]`)가 뜨고, `삭제` 를 눌러야 `BYBCloud.adminCards()` → RPC 가 실행된다. 성공하면 토스트(`🗑 … 카드 n장 삭제 · 남은 m종`)와 함께 상세 목록·등급 수·팩 표시가 즉시 갱신되고, 관리자 목록의 `카드` 칸도 같은 값으로 바뀐다.
+- `byb-cloud.js` 에 `adminCards({uid, removeIds, addIds, clearPacks, cardsAt})` 추가 — 실패하면 `error` 를 던져 화면이 이유를 보여 준다.
+
+### 3) 🔄 새 빌드 자동 감지 · 강제 새로고침 (`index.html`, `version.json`)
+- 지시: "매번 업데이트시 강제로 새로고침되게 하는법". `version.json`(예: `{"build":"2026-12-11.11"}`)을 두고, 페이지가 **60초마다 + 탭이 다시 보일 때(visibilitychange)·포커스를 받을 때**(단, 15초 스로틀) `version.json?_=<시각>` 을 `cache:'no-store'` 로 받아 `BUILD` 와 견준다. GitHub Pages CDN 은 index.html 을 캐시하므로 query string 으로 우회한다.
+- 다르면: 경기·실시간 대전 중이면 플래그만 세워 두고(`🔄 새 업데이트 준비됨 · 경기가 끝나면 새로고침합니다`) 결과 저장(250ms 디바운스)을 기다렸다가, 그 밖에는 토스트(`새 업데이트가 있어 새로고침합니다`) 뒤 `location.replace(location.pathname + '?v=' + encodeURIComponent(빌드) + hash)` 로 강제 새로고침한다.
+- 무한 반복 방지: 현재 URL 의 `v=` 가 이미 새 빌드면 다시 새로고침하지 않는다(CDN 이 아직 옛 index.html 을 줄 때 루프에 빠지지 않게). **새 빌드를 낼 때마다 `version.json` 의 `build` 도 같이 올려야 한다.**
+
+### 4) 공고 모달 문구 (`index.html`)
+- `공고를 닫으면 특별 선물로 **다이아 랜덤팩 1개**를 드려요!` 로 줄이고, `그 팩에서는 Buehrle이 확정으로 나옵니다` 문구는 화면에서 지웠다. `state.notice.buehrle` 대기 플래그와 `takeBuehrle()` 100% 지급 로직은 **그대로** 둔다.
+
+- `BUILD = '2026-12-11.11'`, `byb-cloud.js?v=2026-12-11a`(캐시 갱신), `version.json` = `2026-12-11.11`, `main`·`gh-pages` 동시 푸시.
+
 ## BUILD 2026-12-11.10 (2026-12-11) — 📢 접속 공고 모달 + 닫기 보상(다이아 팩 · Buehrle) + `cardsAt`
 
 사용자 지시 2026-12-11 "오늘은 접속 공고 이렇게 띄워 … 이거 닫아야 플레이 할 수 있게",
