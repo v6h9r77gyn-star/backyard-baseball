@@ -301,6 +301,25 @@
     return res.data || [];
   }
 
+  /* 관리자 — 특정 유저의 보유 카드·팩 지우기 (BUILD 2026-12-11.11)
+   * player_saves 는 RLS 로 본인 행만 고칠 수 있어서, 서버의 SECURITY DEFINER 함수
+   * public.admin_user_cards 가 대신 고친다. 함수 안에서 호출자가 admin@baseball.com 인지
+   * 다시 검사하므로 일반 유저가 불러도 42501 로 거절된다.
+   *   o = { uid, removeIds: ['H121'], addIds: null, clearPacks: false } */
+  async function adminCards(o) {
+    need();
+    const opt = o || {};
+    const res = await sb.rpc("admin_user_cards", {
+      target_uid: opt.uid,
+      remove_ids: (opt.removeIds && opt.removeIds.length) ? opt.removeIds : null,
+      add_ids: (opt.addIds && opt.addIds.length) ? opt.addIds : null,
+      clear_packs: !!opt.clearPacks,
+      set_cards_at: opt.cardsAt || null
+    });
+    if (res.error) throw res.error;
+    return res.data;
+  }
+
   /* 채팅·선물 대상 고르기용 회원 목록 (닉네임 + user_id 만, 로그인 사용자만 볼 수 있다) */
   async function members(limit) {
     need();
@@ -359,6 +378,7 @@
     bugReports: bugReports,
     notices: notices,
     sendNotice: sendNotice,
-    members: members
+    members: members,
+    adminCards: adminCards
   };
 })();

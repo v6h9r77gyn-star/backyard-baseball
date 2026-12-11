@@ -1923,6 +1923,24 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .ownchip b{font-weight:700}
 .ownchip em{font-style:normal;color:#5c4a20;font-size:7.8px}
 .ownchip .gmark{display:inline-block;font-style:normal;font-size:7px;font-weight:700;padding:0 3px;border-radius:4px;background:rgba(74,52,19,.16);color:#2a1c06}
+/* ---- 관리자: 보유 카드·팩 지우기 (BUILD 2026-12-11.11) ---- */
+.ownchip .ownx{font:inherit;font-size:9px;line-height:1;padding:2px 4px;margin-left:1px;border-radius:5px;
+  border:1px solid rgba(150,30,20,.35);background:#ffe3dd;color:#8a1a10;cursor:pointer;-webkit-appearance:none}
+.ownchip .ownx:active{background:#ffc9bf}
+.cadmin{margin:5px 2px 2px}
+.cadmin-btns{display:flex;flex-wrap:wrap;gap:4px}
+.cadmin-btns button{font:inherit;font-size:8.6px;padding:4px 7px;border-radius:7px;cursor:pointer;-webkit-appearance:none;
+  border:1px solid rgba(150,30,20,.35);background:#fff0ec;color:#8a1a10}
+.cadmin-btns button:active{background:#ffd9d0}
+.cadmin-ask{margin-top:5px;padding:6px 7px;border-radius:8px;border:1px dashed rgba(150,30,20,.45);background:#fff5f2;font-size:9px;color:#6a1a10;line-height:1.35}
+.cadmin-ask[hidden]{display:none}
+.cadmin-ask b{display:block;margin-bottom:3px;font-size:9.2px}
+.cadmin-ask span{display:block;color:#8a5548;font-size:8.4px}
+.cadmin-ask .ask-btns{display:flex;gap:5px;margin-top:5px}
+.cadmin-ask button{font:inherit;font-size:9px;padding:5px 9px;border-radius:7px;cursor:pointer;-webkit-appearance:none;
+  border:1px solid rgba(95,50,16,.3);background:#fff;color:#3a2a12}
+.cadmin-ask button.del{background:#d8452f;border-color:#8f2114;color:#fff;font-weight:700}
+.cadmin-ask button:disabled{opacity:.55}
 .mono{font-family:ui-monospace,Menlo,monospace;font-size:8.5px}
 
 /* ---- 타이틀: PLAY BALL 옆 랭킹 마스터 버튼 ---- */
@@ -2310,7 +2328,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=2026-12-10k"></script>
-<script src="byb-cloud.js?v=2026-12-10k"></script>
+<script src="byb-cloud.js?v=2026-12-11a"></script>
 </head>
 <body>
 <div id="stage">
@@ -3026,7 +3044,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <p class="notice-body" id="noticeBody">너가 가진 레전드 카드는 모두 압수 처리
 되었으며 카드팩도 압수되었다 또 면밀한 검토결과 강화시에는 확률 조작이 나타나지 않았다
 다만 동전게임에서는 모르으으으겠네????</p>
-      <p class="notice-reward" id="noticeReward">공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요! 그 팩에서는 <b>Buehrle</b>이 확정으로 나옵니다.</p>
+      <p class="notice-reward" id="noticeReward">공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요!</p>
       <button class="sh-go" id="noticeOk" type="button">확인</button>
     </div>
   </div>
@@ -7698,7 +7716,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.10';
+const BUILD = '2026-12-11.11';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -17043,7 +17061,7 @@ window.__test = {
     return '<div class="sess-row adm-info"><b>' + esc(label) + '</b><em>' + value + '</em><u></u></div>';
   }
   /* 관리자 상세 — 보유 카드 전체(등급·OVR·훈련) */
-  function ownCardChips(ids, quantities) {
+  function ownCardChips(ids, quantities, deletable) {
     if (!ids || !ids.length) return '<div class="rv-empty">보유 카드가 아직 없어요.</div>';
     var list = ids.slice();
     list.sort(function (a, b) {
@@ -17061,8 +17079,121 @@ window.__test = {
       var q = quantities && quantities[id] > 1 ? ' ×' + quantities[id] : '';
       var elv = viewEnh(id);
       return '<span class="ownchip g-' + c.g + '"><i class="gmark">' + gname + '</i><b>' + esc(c.short) + '</b>' +
-        '<em>OVR ' + ovr + (tlv ? ' · ' + tlv + '훈' : '') + (elv ? ' · +' + elv + '강' : '') + q + '</em></span>';
+        '<em>OVR ' + ovr + (tlv ? ' · ' + tlv + '훈' : '') + (elv ? ' · +' + elv + '강' : '') + q + '</em>' +
+        (deletable ? '<button class="ownx" type="button" data-del="' + esc(id) + '" aria-label="' + esc(c.short) + ' 카드 삭제">✕</button>' : '') +
+        '</span>';
     }).join('') + '</div>';
+  }
+  /* ---------- 관리자: 이 계정의 보유 카드·팩 지우기 (BUILD 2026-12-11.11) ----------
+     실제 DB 수정은 Supabase RPC admin_user_cards 가 한다
+     (SECURITY DEFINER + 함수 안에서 호출자가 admin@baseball.com 인지 다시 검사).
+     여기서는 대상 UID 로 호출하고, 돌아온 보유 카드로 상세 화면을 바로 다시 그린다. */
+  var CARD_DEL = null;              /* 확인 대기 중인 삭제 요청 */
+  function cardGradeIds(own, g) {
+    return (own || []).filter(function (id) { var c = cardMap()[id]; return c && c.g === g; });
+  }
+  function askCardEdit(row, ids, label, clearPacks) {
+    var box = q('psDelAsk');
+    if (!box) return;
+    if (!clearPacks && (!ids || !ids.length)) { say('지울 카드가 없어요'); return; }
+    CARD_DEL = { row: row, ids: (ids || []).slice(), label: label, clearPacks: !!clearPacks };
+    box.hidden = false;
+    box.innerHTML = '<b>⚠ ' + esc(label) + (clearPacks ? '' : ' · 카드 ' + ids.length + '장') + '을(를) 지울까요?</b>' +
+      '<span>되돌릴 수 없어요. 그 계정이 새로고침하면 바로 적용됩니다.</span>' +
+      '<div class="ask-btns"><button type="button" class="del" id="psDelGo">삭제</button>' +
+      '<button type="button" id="psDelNo">취소</button></div>';
+    var no = q('psDelNo');
+    if (no) no.addEventListener('click', function () { box.hidden = true; box.innerHTML = ''; CARD_DEL = null; });
+    var go = q('psDelGo');
+    if (go) go.addEventListener('click', function () { doCardEdit(); });
+  }
+  async function doCardEdit() {
+    var p = CARD_DEL;
+    if (!p || !p.row) return;
+    var row = p.row;
+    var uid = UIDMAP[row.nick] || '';
+    if (!uid) { say('UID를 찾지 못해 지우지 못했어요'); return; }
+    if (!window.BYBCloud || !BYBCloud.adminCards) { say('관리자 기능을 불러오지 못했어요'); return; }
+    var go = q('psDelGo');
+    if (go) { go.disabled = true; go.textContent = '지우는 중…'; }
+    try {
+      var res = await BYBCloud.adminCards({ uid: uid, removeIds: p.clearPacks ? null : p.ids, clearPacks: p.clearPacks });
+      applyCardEdit(row, res);
+      var n = (res && res.removed != null) ? (res.removed | 0) : p.ids.length;
+      say(p.clearPacks ? '🧹 보유 팩을 모두 초기화했어요'
+        : '🗑 ' + p.label + ' · 카드 ' + n + '장 삭제 · 남은 ' + ((res && res.remaining) || 0) + '종');
+      CARD_DEL = null;
+      redrawPlayerDetail(row);
+    } catch (e) {
+      var box = q('psDelAsk');
+      if (box) {
+        box.hidden = false;
+        box.innerHTML = '<b>⚠ 지우지 못했어요</b><span>' + esc(shortErr(e)) + '</span>' +
+          '<div class="ask-btns"><button type="button" id="psDelNo">닫기</button></div>';
+        var no = q('psDelNo');
+        if (no) no.addEventListener('click', function () { box.hidden = true; box.innerHTML = ''; });
+      }
+      if (go) { go.disabled = false; go.textContent = '삭제'; }
+    }
+  }
+  /* RPC 결과(보유 카드 전체)를 관리자 화면의 row 에 반영 — 라인업·훈련·강화·휴식 사본도 정리 */
+  function applyCardEdit(row, res) {
+    if (!res) return;
+    var owned = (res.owned && typeof res.owned === 'object') ? res.owned : {};
+    var r = row.roster || (row.roster = {});
+    var gone = {};
+    (r.own || []).forEach(function (id) { if (!(+owned[id] > 0)) gone[id] = 1; });
+    var own = Object.keys(owned).filter(function (k) { return +owned[k] > 0; });
+    var ownq = {};
+    own.forEach(function (k) { ownq[k] = +owned[k] || 1; });
+    r.own = own;
+    r.ownq = ownq;
+    if (res.packsBy && typeof res.packsBy === 'object') r.packsBy = res.packsBy;
+    ['train', 'enh', 'rest'].forEach(function (key) {
+      var m = r[key];
+      if (!m || typeof m !== 'object') return;
+      Object.keys(gone).forEach(function (id) { delete m[id]; });
+    });
+    ['order', 'bench', 'start', 'bull'].forEach(function (key) {
+      if (!Array.isArray(r[key])) return;
+      r[key] = r[key].filter(function (x) { return !gone[String(x).split(':')[0]]; });
+    });
+  }
+  function redrawPlayerDetail(row) {
+    var body = ui.playerBody;
+    var top = body ? body.scrollTop : 0;
+    openPlayer(row);
+    if (body) body.scrollTop = top;
+    /* 관리자 목록의 '카드' 칸도 같은 값으로 */
+    if (row.__ai !== undefined && ui.adminBody) {
+      var cell = ui.adminBody.querySelector('[data-a="' + row.__ai + '"] span:last-child');
+      if (cell) cell.textContent = (row.roster && row.roster.own ? row.roster.own.length : 0);
+    }
+  }
+  function bindCardAdmin(row) {
+    var body = ui.playerBody;
+    if (!body) return;
+    Array.prototype.forEach.call(body.querySelectorAll('[data-del]'), function (b) {
+      b.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var id = b.getAttribute('data-del');
+        var c = cardMap()[id];
+        askCardEdit(row, [id], (c ? c.short : id) + ' 카드', false);
+      });
+    });
+    Array.prototype.forEach.call(body.querySelectorAll('[data-del-grade]'), function (b) {
+      b.addEventListener('click', function () {
+        var g = b.getAttribute('data-del-grade');
+        askCardEdit(row, cardGradeIds((row.roster && row.roster.own) || [], g), gnameOf(g) + ' 전체', false);
+      });
+    });
+    var cp = q('psClearPacks');
+    if (cp && !cp.disabled) cp.addEventListener('click', function () {
+      var pb = (row.roster && row.roster.packsBy) || {};
+      var n = 0;
+      Object.keys(pb).forEach(function (k) { n += Math.max(0, pb[k] | 0); });
+      askCardEdit(row, [], '보유 팩 ' + n + '개', true);
+    });
   }
   /* 관리자 — 플레이어 아주 상세 정보 (지시 31·32 · 2026-12-11.4 보강)
      기본 정보 · 재화 전체 · 카드팩 종류별 · 오늘 진행도(출석·주간 미션·접속 보상·마스터 한도)
@@ -17217,7 +17348,21 @@ window.__test = {
     own.forEach(function (id) { var c = cardMap()[id]; if (c) gc[c.g] = (gc[c.g] || 0) + 1; });
     h += infoRow('등급별', ['L', 'P', 'D', 'G', 'S', 'B'].filter(function (g) { return gc[g]; })
       .map(function (g) { return gnameOf(g) + ' ' + gc[g] + '장'; }).join(' · ') || '—');
-    h += ownCardChips(own, rx.ownq);
+    h += ownCardChips(own, rx.ownq, !!st.admin);
+    /* 🛠 관리자 — 이 계정의 카드·팩 지우기 (BUILD 2026-12-11.11)
+       카드별 ✕ · 등급 일괄 삭제 · 보유 팩 초기화. 일반 순위표 상세에서는 st.admin 이 false 라 그려지지 않는다. */
+    if (st.admin) {
+      h += '<div class="cadmin">' +
+        '<div class="ps-sec">🛠 카드·팩 지우기 (관리자)</div>' +
+        '<div class="cadmin-btns">' +
+        ['L', 'P', 'D', 'G', 'S', 'B'].filter(function (g) { return gc[g]; }).map(function (g) {
+          return '<button type="button" data-del-grade="' + g + '">' + gnameOf(g) + ' 전체 삭제 (' + gc[g] + ')</button>';
+        }).join('') +
+        '<button type="button" id="psClearPacks"' + (packAll === '없음' ? ' disabled' : '') + '>보유 팩 초기화</button>' +
+        '</div>' +
+        '<div class="cadmin-ask" id="psDelAsk" hidden></div>' +
+        '</div>';
+    }
     h += '<div class="ps-sec">선물 (미수령·최근)</div>';
     h += '<div id="psGifts"><div class="rv-empty">선물 내역 불러오는 중…</div></div>';
     h += '<div class="ps-sec">보낸 오류 신고·민원 (' + bugs.length + '건)</div>';
@@ -17363,6 +17508,7 @@ window.__test = {
     }
     html += '<button class="sh-guest" id="playerShut" type="button">닫기</button>';
     ui.playerBody.innerHTML = html;
+    if (st.admin && !row.guest) bindCardAdmin(row);
     var f = q('playerFight');
     if (f) f.addEventListener('click', function () { runMaster(row); });
     var d2 = q('deckHard2'), d3 = q('deckHard3');
@@ -17800,7 +17946,7 @@ window.__test = {
         Array.prototype.forEach.call(ui.adminBody.querySelectorAll('[data-a]'), function (b) {
           b.addEventListener('click', function () {
             var row = list[+b.getAttribute('data-a')];
-            if (row) openPlayer(row);
+            if (row) { row.__ai = +b.getAttribute('data-a'); openPlayer(row); }
           });
         });      }
     } catch (e) {
@@ -18377,6 +18523,78 @@ window.__test = {
   setInterval(function () { pollGifts(); }, 8000);
   /* 3시간 접속 보상 — 접속 중에도 3시간이 도래하면 한 번더 확인 */
   setInterval(function () { if (st.user) claimLoginReward(); }, 60000);
+
+  /* ---------- 🔄 새 빌드 자동 감지 · 강제 새로고침 (BUILD 2026-12-11.11) ----------
+     휴대폰·카톡 안에서 연 페이지가 옛 index.html 을 캐시해 두면 새 빌드가 안 보인다.
+     그래서 작은 version.json 을 ?_= 로 매번 새로 받아 BUILD 를 견준다(GitHub Pages CDN 캐시 우회).
+       · 경기·실시간 대전 중: 플래그만 세우고 끝난 뒤에 새로고침한다(플레이를 끊지 않게)
+       · 그 밖(타이틀·메뉴): 안내 토스트 → location.replace(?v=<새 빌드>)
+       · 이미 ?v=<새 빌드> 로 들어와 있으면 다시 새로고침하지 않는다(무한 반복 방지) */
+  var UPD = { want: '', since: 0, busy: false, last: 0 };
+  function updInGame() {
+    try { if (window.BYB_PVP && BYB_PVP.inMatch && BYB_PVP.inMatch()) return true; } catch (e) { }
+    var a = null;
+    try { a = currentActivity(); } catch (e) { a = null; }
+    return !!(a && a[0] === 'game');
+  }
+  function updReload(build) {
+    try { sessionStorage.setItem('byb.reloadTo', build); } catch (e) { }
+    location.replace(location.pathname + '?v=' + encodeURIComponent(build) + (location.hash || ''));
+  }
+  function updCurrentV() {
+    try { return new URLSearchParams(location.search).get('v') || ''; } catch (e) {
+      var m = /[?&]v=([^&]*)/.exec(location.search || '');
+      return m ? decodeURIComponent(m[1]) : '';
+    }
+  }
+  async function updCheck() {
+    if (UPD.busy) return;
+    var now = Date.now();
+    if (now - UPD.last < 15000) return;      /* 포커스·가시성 이벤트가 겹쳐도 15초에 한 번만 */
+    UPD.last = now; UPD.busy = true;
+    var remote = '';
+    try {
+      var r = await fetch('version.json?_=' + now, { cache: 'no-store' });
+      if (r && r.ok) {
+        var j = await r.json();
+        remote = String((j && j.build) || '').trim();
+      }
+    } catch (e) { remote = ''; }
+    UPD.busy = false;
+    if (!remote || remote === BUILD) return;  /* 최신이다 */
+    if (updCurrentV() === remote) return;     /* 이 빌드로 이미 새로고침했다 — 루프 방지 */
+    UPD.want = remote;
+    if (updInGame()) {
+      if (!UPD.since) UPD.since = now;
+      say('🔄 새 업데이트 준비됨 · 경기가 끝나면 새로고침합니다');
+      return;
+    }
+    say('새 업데이트가 있어 새로고침합니다');
+    setTimeout(function () { updReload(remote); }, 900);
+  }
+  /* 경기·대전이 끝나기를 기다렸다가 새로고침 — 결과 저장(250ms 디바운스)까지 여유를 둔다 */
+  setInterval(function () {
+    if (!UPD.want) return;
+    if (document.hidden) return;
+    if (updInGame()) { UPD.since = Date.now(); return; }
+    if (!UPD.since) UPD.since = Date.now();
+    if (Date.now() - UPD.since < 6000) return;
+    var b = UPD.want; UPD.want = ''; UPD.since = 0;
+    say('새 업데이트가 있어 새로고침합니다');
+    setTimeout(function () { updReload(b); }, 700);
+  }, 3000);
+  /* 강제 새로고침으로 들어왔으면 한 번만 알려 준다 */
+  try {
+    var rb = sessionStorage.getItem('byb.reloadTo') || '';
+    if (rb) {
+      sessionStorage.removeItem('byb.reloadTo');
+      if (rb === BUILD) setTimeout(function () { say('✅ 새 빌드(' + BUILD + ')로 업데이트되었어요'); }, 1500);
+    }
+  } catch (e) { }
+  setTimeout(updCheck, 4000);
+  setInterval(updCheck, 60000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { UPD.last = 0; updCheck(); } });
+  window.addEventListener('focus', function () { UPD.last = 0; updCheck(); });
   if (window.CardGame && window.CardGame.setSignedIn) window.CardGame.setSignedIn(false, false);
   (async function () {
     if (!BYBCloud.configured) { say('로그인 서버에 연결하지 못했어요 · 새로고침해 주세요'); return; }
@@ -18714,7 +18932,7 @@ window.__test = {
     p.className = 'notice-reward' + (got ? ' done' : '');
     p.innerHTML = got
       ? '이미 특별 선물을 받은 계정이에요 · 확인을 누르면 닫혀요'
-      : '공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요! 그 팩에서는 <b>Buehrle</b>이 확정으로 나옵니다.';
+      : '공고를 닫으면 특별 선물로 <b>다이아 랜덤팩 1개</b>를 드려요!';
   }
   function open() {
     var sh = el('noticeSheet');
