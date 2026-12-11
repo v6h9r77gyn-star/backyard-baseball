@@ -442,9 +442,27 @@
     walletAt: 0,
     /* 동전게임 전적 — w 승 / l 패 / by 재화별 배팅·손익 합계 / last 최근 결과 20건
        (BUILD 2026-12-11.5 · 재화별 합계와 20건 보관은 2026-12-11.8) */
-    coin: coinZero() };
+    coin: coinZero(),
+    /* 📢 오늘의 공고 닫기 보상 (BUILD 2026-12-11.10)
+       claim: { 'notice261211': 수령시각 } · buehrle: { at: 준 시각, used: 쓴 시각 } */
+    notice: null,
+    /* 카드·팩·라인업 마지막 변동 시각 — DB가 더 나중에 바뀌었으면 서버를 정본으로 따른다
+       (임예잡기 레전드 압수처럼 관리자가 DB에서 지운 결과가 폰에서 되살아나지 않게 · BUILD 2026-12-11.10) */
+    cardsAt: 0 };
   /* 지갑 값이 실제로 바뀌었는지 비교하는 스냅숏 — saveLocal 에서 갱신한다 */
   var walletSnap = { p: null, s: null };
+  /* 카드·팩·라인업 내용 지문 — 실제로 바뀜 때만 cardsAt 을 올린다(지갑 walletAt 과 같은 원리) */
+  var cardsSnap = null;
+  function cardsSig() {
+    var own = Object.keys(state.owned).sort().map(function (k) { return k + ':' + (state.owned[k] | 0); }).join(',');
+    var pk = PACK_ORDER.map(function (t) { return (state.packsBy[t] | 0); }).join(',');
+    var l = state.lineup;
+    var lu = l ? [
+      (l.order || []).map(function (s) { return s && s.id; }).join('/'),
+      (l.bench || []).join('/'), (l.start || []).join('/'), (l.bull || []).join('/')
+    ].join('|') : '';
+    return own + '#' + pk + '#' + lu;
+  }
 
   /* ---------- 카드팩 13종 (뽑기팩 7 · 선수 선택팩 6) ----------
      브론즈 팩        = 브론즈만                            (쉬움 승리 보상)
@@ -558,6 +576,72 @@
     updateCounters();
     if (el('packSheet') && el('packSheet').classList.contains('show')) renderPackTypes();
     return { type: t, nm: PACKS[t].nm, n: Math.max(1, n | 0) };
+  }
+
+  /* ---------- 📢 오늘의 공고 닫기 보상 (BUILD 2026-12-11.10) ----------
+     사용자 지시 2026-12-11: "그 공고 지우면 특별히 선물을 준다고 다이아 랜덤팩을 줘
+     그리고 거기서 buehrle 줘"
+       · 공고를 닫으면 다이아 팩(다이아 랜덤팩) 1개 — 계정(기기)당 1회 (notice261211)
+       · 그 팩에서만 Mark Buehrle(P146 · 다이아) 확정. 상점·선물 등 다른 다이아 팩 확률은 그대로. */
+  var NOTICE_ID = 'notice261211';
+  var BUEHRLE_ID = 'P146';
+  function noticeOf() {
+    var n = state.notice;
+    if (!n || typeof n !== 'object') n = state.notice = {};
+    if (!n.claim || typeof n.claim !== 'object') n.claim = {};
+    if (!n.buehrle || typeof n.buehrle !== 'object') n.buehrle = { at: 0, used: 0 };
+    return n;
+  }
+  function noticeClaimed() { var n = noticeOf(); return Math.max(0, Math.round(+n.claim[NOTICE_ID] || 0)) > 0; }
+  /* 대기 중인 Buehrle — 준 시각(at)보다 쓴 시각(used)이 앞서면 이미 소진된 것으로 본다 */
+  function buehrlePending() {
+    var b = noticeOf().buehrle;
+    var at = Math.max(0, Math.round(+b.at || 0)), used = Math.max(0, Math.round(+b.used || 0));
+    return at > 0 && used < at;
+  }
+  /* 공고를 닫을 때 부른다 — 이미 받은 계정은 아무것도 주지 않는다(중복 지급 방지) */
+  function noticeClaim() {
+    var n = noticeOf();
+    if (noticeClaimed()) return { ok: false, already: true, nm: PACKS.diamond.nm };
+    var now = Date.now();
+    n.claim[NOTICE_ID] = now;
+    n.buehrle.at = Math.max(Math.round(+n.buehrle.at || 0), now);   /* 다음 다이아 팩에서 Buehrle 확정 */
+    saveLocal();
+    giftPacks('diamond', 1);                 /* 다이아 랜덤팩 1개 — 저장·클라우드 푸시까지 여기서 */
+    return { ok: true, already: false, nm: PACKS.diamond.nm, buehrle: BUEHRLE_ID };
+  }
+  /* 다이아 팩을 뽑는 순간 대기 플래그를 소진하고 Buehrle 카드를 돌려준다 */
+  function takeBuehrle(type) {
+    if (type !== 'diamond' || !buehrlePending()) return null;
+    var c = byId(BUEHRLE_ID);
+    if (!c) return null;
+    var b = noticeOf().buehrle;
+    b.used = Math.max(Date.now(), Math.round(+b.at || 0) + 1);
+    return c;
+  }
+  function noticeState() {
+    var n = noticeOf();
+    return {
+      claim: Object.assign({}, n.claim),
+      buehrle: { at: Math.max(0, Math.round(+n.buehrle.at || 0)), used: Math.max(0, Math.round(+n.buehrle.used || 0)) }
+    };
+  }
+  /* 서버(stats.notice)와 합치기 — 수령 플래그는 한 번 켜지면 유지,
+     Buehrle 대기는 준 시각이 더 나중이고 아직 안 쓴 경우에만 살아난다 */
+  function mergeNotice(rn) {
+    if (!rn || typeof rn !== 'object') return false;
+    var n = noticeOf(), ch = false;
+    if (rn.claim && typeof rn.claim === 'object') {
+      var at = Math.max(0, Math.round(+rn.claim[NOTICE_ID] || 0));
+      if (at && !Math.round(+n.claim[NOTICE_ID] || 0)) { n.claim[NOTICE_ID] = at; ch = true; }
+    }
+    if (rn.buehrle && typeof rn.buehrle === 'object') {
+      var rat = Math.max(0, Math.round(+rn.buehrle.at || 0));
+      var rus = Math.max(0, Math.round(+rn.buehrle.used || 0));
+      if (rat > Math.round(+n.buehrle.at || 0)) { n.buehrle.at = rat; ch = true; }
+      if (rus > Math.round(+n.buehrle.used || 0)) { n.buehrle.used = rus; ch = true; }
+    }
+    return ch;
   }
 
   /* ---------- 카드 평균 능력치(OVR) ---------- */
@@ -685,6 +769,14 @@
         state.walletAt = Math.max(Date.now(), Math.round(+state.walletAt || 0) + 1);
       }
       walletSnap.p = p; walletSnap.s = s;
+      /* 카드·팩·라인업이 실제로 바뀌었으면 cardsAt 을 올린다 — 다음 접속·동기화에서
+         DB와 시각을 견줘 누가 정본인지 가리는 기준 (BUILD 2026-12-11.10) */
+      var cs = cardsSig();
+      if (cardsSnap === null) cardsSnap = cs;
+      else if (cs !== cardsSnap) {
+        state.cardsAt = Math.max(Date.now(), Math.round(+state.cardsAt || 0) + 1);
+        cardsSnap = cs;
+      }
       localStorage.setItem(KEY, JSON.stringify(state));
     } catch (e) { }
   }
@@ -703,7 +795,10 @@
     state.lastLoginRewardAt = 0;  // 3시간 접속 보상 시각
     state.walletAt = 0;           // 지갑 변동 시각
     state.coin = coinZero();      // 동전게임 전적
+    state.notice = null;          // 📢 공고 닫기 보상 플래그 (2026-12-11.10)
+    state.cardsAt = 0;            // 카드·팩 변동 시각
     walletSnap.p = null; walletSnap.s = null;
+    cardsSnap = cardsSig();
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
   }
@@ -731,6 +826,9 @@
        예전 저장(by 없음)은 남아 있는 최근 기록으로 재화별 합계를 되살린다. */
     state.coin = coinNorm(raw.coin);
     coinBackfill(state.coin);
+    /* 📢 공고 닫기 보상 플래그 — 수령 1회·Buehrle 대기 상태를 기기에 남긴다 (2026-12-11.10) */
+    if (raw.notice && typeof raw.notice === 'object') mergeNotice(raw.notice);
+    else state.notice = null;
     walletSnap.p = pointsOf(); walletSnap.s = starsOf();
     state.train = sanitizeTrain(raw.train);
     state.enh = sanitizeEnh(raw.enh);
@@ -741,6 +839,7 @@
     if (state.masterPtsDay !== todayKST()) { state.masterPtsDay = todayKST(); state.masterPtsToday = 0; }
     syncPacks();
     if (raw.packSel && PACKS[raw.packSel]) state.packSel = raw.packSel;
+    state.cardsAt = Math.max(0, Math.round(+raw.cardsAt || 0));
     var lu = sanitizeLineup(raw.lineup);
     state.welcome = 0;
     if (!Object.keys(state.owned).length) { freshState(); return; }
@@ -752,6 +851,7 @@
       state.lineup.bull.map(function (id) { return { id: id }; })
     ).some(function (s) { return !state.owned[s.id]; });
     if (bad) state.lineup = autoLineup();
+    cardsSnap = cardsSig();
     saveLocal();
   }
 
@@ -1943,6 +2043,8 @@
     state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {}; state.rest = {};
     state.stars = 0; state.zigzagBalls = 0; state.lastLoginRewardAt = 0;
     state.walletAt = 0; state.coin = { w: 0, l: 0, last: [] };
+    state.notice = null;             /* 📢 공고 보상 플래그 — 다른 계정으로 넘어갈 때 초기화 */
+    state.cardsAt = 0; cardsSnap = cardsSig();
     walletSnap.p = null; walletSnap.s = null;
     state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
@@ -2652,6 +2754,9 @@
     var grade = rollGrade(pack);
     var pool = POOL[grade];
     var card = pool[Math.floor(Math.random() * pool.length)];
+    /* 📢 공고 보상 다이아 팩 — 이 팩에서만 Buehrle 확정 (2026-12-11.10) */
+    var forced = takeBuehrle(type);
+    if (forced) card = forced;
     state.packsBy[type] -= 1;
     syncPacks();
     var before = owned(card.id);
@@ -3211,6 +3316,7 @@
         rest: state.rest || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
         walletAt: Math.max(0, Math.round(+state.walletAt || 0)),
+        cardsAt: Math.max(0, Math.round(+state.cardsAt || 0)),
         v: 9
       }
     };
@@ -3259,6 +3365,8 @@
     if (mergeMasterStars(sv.masterStarDay, sv.masterStarToday)) changed = true;
     /* 🪙 동전게임 전적 — 판 수(w+l)가 많은 쪽, 같으면 최근 기록이 더 새 쪽을 남긴다 (2026-12-11.8) */
     if (mergeCoin(sv.coin)) changed = true;
+    /* 📢 공고 닫기 보상 수령 플래그 (2026-12-11.10) — 다른 기기에서 받았으면 또 주지 않는다 */
+    if (mergeNotice(sv.notice)) changed = true;
     /* 출석 날짜(KST) — 더 최근 문자 쪽을 남긴다 */
     var ck = String(sv.lastCheckin || '').slice(0, 10);
     if (ck && ck > String(state.lastCheckin || '')) { state.lastCheckin = ck; changed = true; }
@@ -3300,19 +3408,40 @@
     var c = lu.cards || lu;                        /* 예전 형태(stats.ownedCards)도 받아 준다 */
     if (!c || !c.ownedCards || typeof c.ownedCards !== 'object') return false;
     var own = sanitizeOwned(c.ownedCards);
-    if (!Object.keys(own).length) return false;
+    /* 서버가 카드·팩을 더 나중에 바꿨는가? (BUILD 2026-12-11.10)
+       관리자가 DB에서 레전드 카드·팩을 지우면 cardsAt 을 더 큰 시각으로 올린다.
+       그때는 합집합·Math.max 로 폰 값을 살리지 않고 **서버 상태를 정본으로 그대로 채택**한다.
+       서버 cardsAt 이 없으면(옛 저장) 지금까지처럼 합친다. */
+    var sCardsAt = Math.max(0, Math.round(+c.cardsAt || 0));
+    var adopt = sCardsAt > Math.max(0, Math.round(+state.cardsAt || 0));
+    if (!Object.keys(own).length && !adopt) return false;
     quiet = true;
-    var merged = {};
-    Object.keys(state.owned).forEach(function (k) { merged[k] = state.owned[k]; });
-    Object.keys(own).forEach(function (k) { merged[k] = Math.max(merged[k] || 0, own[k]); });
-    state.owned = merged;
-    var pb = normPacks(c.packsBy);
-    /* 예전 형태(팩 합계만 있는 저장)는 브론즈·실버 팩으로 본다 */
-    if (!pb.bronze && !pb.silver && !pb.gold && +c.packs > 0) pb.silver = Math.max(0, Math.round(+c.packs || 0));
-    PACK_ORDER.forEach(function (t) {
-      state.packsBy[t] = Math.max(state.packsBy[t] | 0, pb[t] | 0);
-    });
-    syncPacks();
+    if (adopt) {
+      if (Object.keys(own).length) {
+        state.owned = own;
+      } else {
+        /* 서버가 전부 0 — 기본 13명만 남긴다 */
+        var o0 = {};
+        BASE_CARDS.forEach(function (x) { o0[x.id] = 1; });
+        state.owned = o0;
+      }
+      var pbA = normPacks(c.packsBy);
+      if (!pbA.bronze && !pbA.silver && !pbA.gold && !pbA.diamond && !pbA.platinum && !pbA.legend && +c.packs > 0) pbA.silver = Math.max(0, Math.round(+c.packs || 0));
+      state.packsBy = pbA;
+      syncPacks();
+    } else {
+      var merged = {};
+      Object.keys(state.owned).forEach(function (k) { merged[k] = state.owned[k]; });
+      Object.keys(own).forEach(function (k) { merged[k] = Math.max(merged[k] || 0, own[k]); });
+      state.owned = merged;
+      var pb = normPacks(c.packsBy);
+      /* 예전 형태(팩 합계만 있는 저장)는 브론즈·실버 팩으로 본다 */
+      if (!pb.bronze && !pb.silver && !pb.gold && +c.packs > 0) pb.silver = Math.max(0, Math.round(+c.packs || 0));
+      PACK_ORDER.forEach(function (t) {
+        state.packsBy[t] = Math.max(state.packsBy[t] | 0, pb[t] | 0);
+      });
+      syncPacks();
+    }
     var line = lu.cardLineup ? sanitizeLineup(lu.cardLineup) : null;
     var bad = false;
     if (line) {
@@ -3321,6 +3450,7 @@
       bad = ids.some(function (id) { return !state.owned[id]; });
     }
     state.lineup = (line && !bad) ? line : autoLineup();
+    if (adopt) { state.cardsAt = sCardsAt; cardsSnap = cardsSig(); }
     /* 출석 기록은 서버가 정본 — 더 최근(문자열 비교) 쪽을 남긴다 */
     if (c.lastCheckin && String(c.lastCheckin) > String(state.lastCheckin || '')) state.lastCheckin = String(c.lastCheckin).slice(0, 10);
     /* 포인트·재훈련권·훈련 배분은 서버와 큰 쪽을 남긴다 */
@@ -3477,6 +3607,7 @@
     retrain: retrainOf,
     stars: starsOf,
     walletAt: function () { return Math.max(0, Math.round(+state.walletAt || 0)); },
+    cardsAt: function () { return Math.max(0, Math.round(+state.cardsAt || 0)); },
     coinFlip: coinFlip,
     coinStat: coinStat,
     coinState: coinState,
@@ -3530,6 +3661,11 @@
     packOrder: PACK_ORDER,
     packsBy: function () { return Object.assign({}, state.packsBy); },
     addPack: giftPacks,
+    /* 📢 오늘의 공고 닫기 보상 (2026-12-11.10) */
+    noticeClaim: noticeClaim,
+    noticeClaimed: noticeClaimed,
+    noticeState: noticeState,
+    buehrlePending: buehrlePending,
     checkDaily: checkDaily,
     lastCheckin: function () { return state.lastCheckin || ''; },
     todayKST: todayKST,
