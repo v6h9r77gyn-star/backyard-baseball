@@ -422,7 +422,7 @@
      ============================================================ */
   var KEY = 'byb.cardstate.v1';
   /* packs 는 예전 저장과의 호환을 위해 남긴 합계값. 실제 지급·개봉은 팩 종류별 packsBy 로 한다. */
-  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, diamond: 0, platinum: 0, legend: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0, choice_diamond: 0, choice_platinum: 0, choice_legend: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
+  var state = { owned: {}, packs: 0, packsBy: { bronze: 0, silver: 0, gold: 0, silvergold: 0, diamond: 0, platinum: 0, legend: 0, choice_bronze: 0, choice_silver: 0, choice_gold: 0, choice_diamond: 0, choice_platinum: 0, choice_legend: 0 }, packSel: '', lineup: null, signedIn: false, admin: false, lastCheckin: '',
     points: 0, retrain: 0, rtPaid: null, train: {},
     /* 스타(⭐) — 포인트와 별도인 상점 재화. 상점에서 브론즈·실버·골드 랜덤팩을 산다 */
     stars: 0,
@@ -435,13 +435,16 @@
     /* 선발 로테이션 — rest[카드ID] = 남은 휴식 경기 수(0~3) */
     rest: {},
     /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
-    masterPtsDay: '', masterPtsToday: 0 };
+    masterPtsDay: '', masterPtsToday: 0,
+    /* 랭킹 마스터 스타 일일 한도 — KST 날짜(masterStarDay)마다 500⭐까지 (1승 50⭐) */
+    masterStarDay: '', masterStarToday: 0 };
 
   /* ---------- 카드팩 12종 (뽑기팩 6 · 선수 선택팩 6) ----------
      브론즈 팩        = 브론즈만                            (쉬움 승리 보상)
      브론즈·실버 팩   = 브론즈 + 실버 28%                   (보통·어려움 승리 보상 · 매일 출석 보상)
-     브론즈·실버·골드 = 브론즈 40 · 실버 36.5 · 골드 15 · 다이아 6 · 플래티넘 2 · 레전드 0.5%
+     브론즈·실버·골드 = 브론즈 45 · 실버 35 · 골드 20%   (2026-12-11.4: 다이아 이상 제외)
                         (매우 어려움 승리 보상 · 주간 미션 · 관리자 선물)
+     실버·골드·다이아 = 실버 75 · 골드 20 · 다이아 5% (상점 2,000⭐ 전용)
      다이아 팩        = 다이아 78 · 플래티넘 20 · 레전드 2%
      플래티넘 팩      = 플래티넘 88 · 다이아 10 · 레전드 2%
      레전드 팩        = 레전드만 (관리자 선물 전용)
@@ -449,7 +452,8 @@
   var PACKS = {
     bronze: { id: 'bronze', nm: '브론즈 팩', tag: '브론즈', grades: [['B', 1]], note: '브론즈만' },
     silver: { id: 'silver', nm: '브론즈·실버 팩', tag: '브론즈·실버', grades: [['S', 0.28], ['B', 0.72]], note: '실버 28%' },
-    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['L', 0.005], ['P', 0.02], ['D', 0.06], ['G', 0.15], ['S', 0.365], ['B', 0.40]], note: '골드 15% · 다이아 6%' },
+    gold: { id: 'gold', nm: '브론즈·실버·골드 팩', tag: '브론즈·실버·골드', grades: [['G', 0.20], ['S', 0.35], ['B', 0.45]], note: '골드 20%' },
+    silvergold: { id: 'silvergold', nm: '실버·골드·다이아 팩', tag: '실버·골드·다이아', grades: [['D', 0.05], ['G', 0.20], ['S', 0.75]], note: '실버 75% · 골드 20% · 다이아 5%' },
     diamond: { id: 'diamond', nm: '다이아 팩', tag: '다이아', grades: [['L', 0.02], ['P', 0.20], ['D', 0.78]], note: '다이아 78% · 플래티넘 20%' },
     platinum: { id: 'platinum', nm: '플래티넘 팩', tag: '플래티넘', grades: [['L', 0.02], ['D', 0.10], ['P', 0.88]], note: '플래티넘 88%' },
     legend: { id: 'legend', nm: '레전드 팩', tag: '레전드', grades: [['L', 1]], note: '레전드만' },
@@ -461,7 +465,7 @@
     choice_platinum: { id: 'choice_platinum', nm: '플래티넘 선수 선택팩', tag: '선수 선택·플래티넘', grades: [['P', 1]], note: '플래티넘 1명 선택', choice: 'P' },
     choice_legend: { id: 'choice_legend', nm: '레전드 선수 선택팩', tag: '선수 선택·레전드', grades: [['L', 1]], note: '레전드 1명 선택', choice: 'L' }
   };
-  var PACK_ORDER = ['bronze', 'silver', 'gold', 'diamond', 'platinum', 'legend',
+  var PACK_ORDER = ['bronze', 'silver', 'gold', 'silvergold', 'diamond', 'platinum', 'legend',
     'choice_bronze', 'choice_silver', 'choice_gold', 'choice_diamond', 'choice_platinum', 'choice_legend'];
   function zeroPacks() {
     var o = {};
@@ -508,11 +512,15 @@
       desc: '좌우로 크게 휘는 특수구 1개 · 투구 1회마다 1개 사용', tag: '200 포인트'
     },
     goldpack: {
-      key: 'goldpack', nm: '브론즈·실버·골드 랜덤팩', em: '🎁', cur: 'stars', price: 1000, amount: 1,
-      desc: '브론즈 40 · 실버 36.5 · 골드 15 · 다이아 6 · 플래티넘 2 · 레전드 0.5%', tag: '1,000 스타'
+      key: 'goldpack', nm: '브론즈·실버·골드 랜덤팩', em: '🎁', cur: 'stars', price: 1000, amount: 1, pk: 'gold',
+      desc: '브론즈 45 · 실버 35 · 골드 20%', tag: '1,000 스타'
+    },
+    sgpack: {
+      key: 'sgpack', nm: '실버·골드·다이아 랜덤팩', em: '💎', cur: 'stars', price: 2000, amount: 1, pk: 'silvergold',
+      desc: '실버 75 · 골드 20 · 다이아 5% — 실버 이상 확정', tag: '2,000 스타'
     }
   };
-  var SHOP_ORDER = ['retrain', 'zigzag', 'goldpack'];
+  var SHOP_ORDER = ['retrain', 'zigzag', 'goldpack', 'sgpack'];
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {
@@ -1232,7 +1240,7 @@
     else state.points = pointsOf() - it.price;
     if (key === 'retrain') state.retrain = retrainOf() + it.amount;
     else if (key === 'zigzag') state.zigzagBalls = zigzagOf() + it.amount;
-    else if (key === 'goldpack') { addPack('gold', it.amount); }
+    else if (it.pk) { addPack(it.pk, it.amount); }
     saveLocal(); emit(); updateCounters();
     return {
       ok: true, item: it, points: pointsOf(), stars: starsOf(),
@@ -1248,7 +1256,7 @@
       items: SHOP_ORDER.map(function (k) {
         var it = SHOP[k];
         var have = it.cur === 'stars' ? starsOf() : pointsOf();
-        var own = k === 'retrain' ? retrainOf() : k === 'zigzag' ? zigzagOf() : (state.packsBy.gold | 0);
+        var own = k === 'retrain' ? retrainOf() : k === 'zigzag' ? zigzagOf() : (state.packsBy[it.pk || 'gold'] | 0);
         return {
           key: k, nm: it.nm, em: it.em, desc: it.desc, tag: it.tag,
           cur: it.cur, price: it.price, own: own,
@@ -1335,6 +1343,50 @@
     if (state.masterPtsDay !== today) return { day: today, today: 0, cap: MASTER_DAY_CAP, left: MASTER_DAY_CAP };
     var used = Math.max(0, Math.round(+state.masterPtsToday || 0));
     return { day: today, today: Math.min(MASTER_DAY_CAP, used), cap: MASTER_DAY_CAP, left: Math.max(0, MASTER_DAY_CAP - used) };
+  }
+  /* 랭킹 마스터 스타 — 1승 +50⭐ · 하루(KST) 500⭐ 한도 (2026-12-11.4)
+     포인트 한도(masterPtsDay/masterPtsToday)와 같은 방식으로 날짜별로 센다. */
+  var MASTER_STAR_CAP = 500;
+  var MASTER_STAR_WIN = 50;
+  function mergeMasterStars(day, today) {
+    var d = String(day || '').slice(0, 10);
+    var v = Math.max(0, Math.round(+today || 0));
+    var now = todayKST();
+    if (!d || d > now) return false;
+    if (String(state.masterStarDay || '') !== now) {
+      state.masterStarDay = now;
+      state.masterStarToday = (d === now ? Math.min(MASTER_STAR_CAP, v) : 0);
+      return true;
+    }
+    var cv = Math.max(0, Math.round(+state.masterStarToday || 0));
+    if (d === now && v > cv) { state.masterStarToday = Math.min(MASTER_STAR_CAP, v); return true; }
+    return false;
+  }
+  function masterStars() {
+    var today = todayKST();
+    if (state.masterStarDay !== today) return { day: today, today: 0, cap: MASTER_STAR_CAP, left: MASTER_STAR_CAP };
+    var used = Math.max(0, Math.round(+state.masterStarToday || 0));
+    return { day: today, today: Math.min(MASTER_STAR_CAP, used), cap: MASTER_STAR_CAP, left: Math.max(0, MASTER_STAR_CAP - used) };
+  }
+  function awardMasterStars(win) {
+    var res = { ok: false, stars: 0, raw: 0, capped: false, total: starsOf(), master: true };
+    if (!state.signedIn) return res;
+    if (!win) { res.ok = true; res.masterStar = masterStars(); return res; }
+    var today = todayKST();
+    if (state.masterStarDay !== today) { state.masterStarDay = today; state.masterStarToday = 0; }
+    var used = Math.max(0, Math.round(+state.masterStarToday || 0));
+    var left = Math.max(0, MASTER_STAR_CAP - used);
+    var give = Math.min(MASTER_STAR_WIN, left);
+    state.masterStarToday = used + give;
+    res.ok = true; res.raw = MASTER_STAR_WIN; res.stars = give ? addStars(give) : 0;
+    res.capped = MASTER_STAR_WIN > give;
+    res.masterToday = state.masterStarToday;
+    res.masterLeft = Math.max(0, MASTER_STAR_CAP - state.masterStarToday);
+    res.masterCap = MASTER_STAR_CAP;
+    res.masterDay = state.masterStarDay;
+    res.total = starsOf();
+    saveLocal();
+    return res;
   }
   function train(id) {
     var c = byId(id);
@@ -3023,6 +3075,10 @@
       if (state.rtPaid === null || state.rtPaid === undefined || paid > state.rtPaid) { state.rtPaid = paid; changed = true; }
     }
     if (mergeMasterPts(sv.masterPtsDay, sv.masterPtsToday)) changed = true;
+    if (mergeMasterStars(sv.masterStarDay, sv.masterStarToday)) changed = true;
+    /* 출석 날짜(KST) — 더 최근 문자 쪽을 남긴다 */
+    var ck = String(sv.lastCheckin || '').slice(0, 10);
+    if (ck && ck > String(state.lastCheckin || '')) { state.lastCheckin = ck; changed = true; }
     if (changed) { saveLocal(); refreshTeam(); updateCounters(); }
     return changed;
   }
@@ -3205,7 +3261,7 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), zigzagBalls: zigzagOf(), lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)) }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), zigzagBalls: zigzagOf(), lastCheckin: state.lastCheckin || '', lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)), masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)), masterStarDay: state.masterStarDay || '', masterStarToday: Math.max(0, Math.round(+state.masterStarToday || 0)) }; },
     points: pointsOf,
     retrain: retrainOf,
     stars: starsOf,
@@ -3224,6 +3280,8 @@
     addRetrain: addRetrain,
     awardMatch: awardMatch,
     masterPoints: masterPoints,
+    masterStars: masterStars,
+    awardMasterStars: awardMasterStars,
     train: train,
     retrainCard: retrain,
     trainInfo: function (id) { return { lv: trainLv(id), add: trainAdd(id), next: trainNextCost(id), max: trainMaxOf(id) }; },
@@ -3307,7 +3365,16 @@
         start: lu.start.slice(),
         bull: lu.bull.slice(),
         train: pickRec(state.train),
-        enh: pickRec(state.enh)
+        enh: pickRec(state.enh),
+        /* 선발 로테이션 휴식 — 관리자 상세·상대 확인용 (rest[카드ID] = 남은 휴식 경기 수) */
+        rest: (function () {
+          var o = {};
+          if (state.rest && typeof state.rest === 'object') Object.keys(state.rest).forEach(function (k) {
+            var v = Math.round(+state.rest[k] || 0);
+            if (v > 0) o[k] = v;
+          });
+          return o;
+        })()
       };
     },
     grantWelcome: function () {
