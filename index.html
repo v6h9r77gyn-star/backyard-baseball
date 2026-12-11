@@ -1311,6 +1311,95 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 .sh-note{margin:10px 0 0;font-size:9px;line-height:1.5;color:#6a4a1a;opacity:.85}
 
+/* ---- 🪙 동전게임 (BUILD 2026-12-11.5) ---- */
+#coinSheet{z-index:48}
+.coinopen{
+  display:block;width:100%;max-width:420px;margin:7px auto 0;
+  border-color:rgba(255,210,63,.62);background:linear-gradient(rgba(255,220,110,.2),rgba(255,180,40,.12));
+  color:#ffe9a8;
+}
+.coin-card{max-width:352px}
+.coin-stage{display:flex;align-items:center;justify-content:center;height:96px;margin:0 0 4px;perspective:700px}
+.coin3d{position:relative;width:78px;height:78px;transform-style:preserve-3d}
+.coin3d .cf,.coin3d .cb{
+  position:absolute;inset:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  font-family:var(--disp);font-size:28px;color:#5a3a00;backface-visibility:hidden;
+  border:3px solid #7a5200;box-shadow:0 3px 0 rgba(0,0,0,.22),inset 0 0 0 3px rgba(255,255,255,.45);
+  background:radial-gradient(circle at 34% 28%,#fff4c0,#ffd24a 58%,#d59b12 100%);
+}
+.coin3d .cb{transform:rotateY(180deg);color:#7a3d00;background:radial-gradient(circle at 66% 28%,#ffe9b0,#f2b93c 58%,#b87a0d 100%)}
+.coin3d.spin-front{animation:coinspinF .95s cubic-bezier(.2,.85,.25,1) both}
+.coin3d.spin-back{animation:coinspinB .95s cubic-bezier(.2,.85,.25,1) both}
+@keyframes coinspinF{
+  0%{transform:translateY(0) rotateY(0)}
+  30%{transform:translateY(-30px) rotateY(720deg)}
+  62%{transform:translateY(-34px) rotateY(1420deg)}
+  100%{transform:translateY(0) rotateY(1800deg)}
+}
+@keyframes coinspinB{
+  0%{transform:translateY(0) rotateY(0)}
+  30%{transform:translateY(-30px) rotateY(720deg)}
+  62%{transform:translateY(-34px) rotateY(1440deg)}
+  100%{transform:translateY(0) rotateY(1980deg)}
+}
+.coin-res{
+  margin:0 0 8px;text-align:center;font-size:11px;line-height:1.35;color:#5a3c0e;
+  min-height:30px;padding:5px 8px;border-radius:9px;background:rgba(74,52,19,.08);
+}
+.coin-res em{display:block;margin-top:2px;font-style:normal;font-size:8.5px;color:#7a5a24;opacity:.9}
+.coin-res b{font-family:var(--disp);font-size:14px}
+.coin-res i{display:block;margin-top:1px;font-style:normal;font-size:8.5px;color:#6a4a1a}
+.coin-res.win{background:linear-gradient(#e8ffd8,#c9f3b4);color:#1f6b31;box-shadow:inset 0 0 0 1.5px rgba(31,107,49,.28)}
+.coin-res.win b{color:#116b26}
+.coin-res.lose{background:linear-gradient(#ffe2d8,#ffc8b6);color:#9c2f0d;box-shadow:inset 0 0 0 1.5px rgba(156,47,13,.26)}
+.coin-res.lose b{color:#a0330e}
+.coin-cur,.coin-side{display:flex;gap:5px;margin-bottom:7px}
+.coin-cur button,.coin-side button{
+  flex:1 1 0;min-width:0;height:32px;border-radius:9px;font-family:var(--ui);font-size:11px;
+  color:#5a3c0e;background:rgba(74,52,19,.08);border:1.5px solid rgba(74,52,19,.3);
+}
+.coin-cur button.on,.coin-side button.on{background:linear-gradient(#fffdf6,#f7e3ad);color:#2a1c06;font-weight:700;border-color:#8a6a22;box-shadow:0 2px 0 rgba(74,52,19,.2)}
+.coin-side button b{display:block;font-family:var(--disp);font-weight:400;font-size:13px;line-height:1.1}
+.coin-side button span{display:block;font-size:7.5px;letter-spacing:.14em;color:#8a6a22}
+.coin-side button.on span{color:#6a4a1a}
+.coin-amt{display:flex;gap:5px;margin-bottom:8px}
+.coin-amt input{
+  flex:1 1 auto;min-width:0;height:32px;border-radius:9px;padding:0 10px;
+  border:1.5px solid #bfa676;background:#fffdf3;font-family:var(--ui);font-size:13px;font-weight:700;color:#2a1c06;
+}
+.coin-amt input:focus{outline:none;border-color:#2f7d3a;box-shadow:0 0 0 2px rgba(47,125,58,.18)}
+.coin-amt button{
+  flex:0 0 auto;height:32px;padding:0 9px;border-radius:9px;font-size:10px;color:#4a3413;
+  background:rgba(74,52,19,.09);border:1.5px solid rgba(74,52,19,.3);
+}
+.coin-amt button:active{transform:translateY(1px)}
+.coin-card .sh-go{height:38px;font-size:15px}
+.coin-hist{display:flex;flex-wrap:wrap;gap:4px;margin-top:7px;min-height:18px}
+.coin-hist span{font-size:8.5px;padding:2px 6px;border-radius:8px;background:rgba(74,52,19,.09);color:#6a4a1a}
+.coin-hist span.w{background:#dff5cf;color:#1f6b31}
+.coin-hist span.l{background:#ffe0d6;color:#9c2f0d}
+.coin-busy .coin-cur button,.coin-busy .coin-side button,.coin-busy .coin-amt button{opacity:.55;pointer-events:none}
+.coin-busy .coin-amt input{opacity:.6;pointer-events:none}
+/* 낮은 화면(가로 360×343 등) — 동전·결과·버튼이 한 화면에 들어오게 줄인다 */
+@media (max-height:430px){
+  .coin-card{padding:10px 12px 9px}
+  .coin-stage{height:62px;margin-bottom:2px}
+  .coin3d{width:54px;height:54px}
+  .coin3d .cf,.coin3d .cb{font-size:19px;border-width:2.5px}
+  .coin-res{min-height:22px;padding:3px 6px;margin-bottom:6px;font-size:10px}
+  .coin-res em{display:none}
+  .coin-res b{font-size:12px}
+  .coin-cur,.coin-side{margin-bottom:5px}
+  .coin-cur button,.coin-side button,.coin-amt input,.coin-amt button{height:27px;font-size:10px}
+  .coin-amt{margin-bottom:6px}
+  .coin-side button b{font-size:11px}
+  .coin-side button span{display:none}
+  .coin-card .sh-go{height:32px;font-size:13px}
+  .coin-card .sh-note{display:none}
+  .coin-hist{margin-top:5px;min-height:0}
+  .coin-card .sh-guest{height:28px;margin-top:6px;font-size:10px}
+}
+
 /* ---- 랭킹 ---- */
 .rank-list{margin-bottom:6px}
 .rank-tabs{display:flex;gap:3px;padding:3px;margin-bottom:7px;border-radius:9px;background:rgba(74,52,19,.12)}
@@ -2454,6 +2543,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <button class="luopen" id="shopBtn" type="button">🛒 상점</button>
     </div>
     <div class="walletline" id="walletLine"></div>
+    <button class="luopen coinopen" id="coinBtn" type="button">🪙 동전게임 · 스타·포인트 배팅</button>
     <div class="rotline" id="rotLine"></div>
     <button class="luopen" id="pracBtn">배팅 프랙티스 · 미스터 클랭키</button>
     <div class="ctarow">
@@ -2629,6 +2719,39 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <p class="sh-note" id="shopNext"></p>
       <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타(⭐)는 오류 신고·일반 승리(보통 100 · 어려움 200 · 매우 어려움 500)·랭킹 마스터 승리(1승 50, 하루 500)·3시간 접속 보상·주간 미션(일반 10승 1,000)으로 모읍니다.<br>브론즈·실버·골드 랜덤팩은 3시간 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
       <button class="sh-guest" id="shopClose" type="button">닫기</button>
+    </div>
+  </div>
+
+  <!-- 🪙 동전게임 -->
+  <div class="sheet" id="coinSheet" role="dialog" aria-modal="true" aria-labelledby="coinTitle">
+    <div class="sheet-card coin-card">
+      <div class="sh-hd">
+        <b id="coinTitle">🪙 동전게임</b>
+        <span class="sh-sub" id="coinWallet">0P · 0⭐</span>
+        <button class="sh-x" id="coinX" type="button" aria-label="닫기">✕</button>
+      </div>
+      <div class="coin-stage">
+        <div class="coin3d" id="coin3d"><span class="cf">앞</span><span class="cb">뒤</span></div>
+      </div>
+      <div class="coin-res" id="coinRes">앞면·뒷면 중 하나를 고르고 배팅하세요<em>이기면 배팅한 만큼 더 · 지면 배팅한 만큼 사라져요</em></div>
+      <div class="coin-cur" id="coinCur">
+        <button type="button" class="on" data-cur="stars">⭐ 스타</button>
+        <button type="button" data-cur="points">P 포인트</button>
+      </div>
+      <div class="coin-amt">
+        <input id="coinInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="9" autocomplete="off" value="10" aria-label="배팅 금액">
+        <button type="button" data-r="0.1">10%</button>
+        <button type="button" data-r="0.5">50%</button>
+        <button type="button" data-r="1">최대</button>
+      </div>
+      <div class="coin-side" id="coinSide">
+        <button type="button" class="on" data-side="front"><b>앞면</b><span>HEADS</span></button>
+        <button type="button" data-side="back"><b>뒷면</b><span>TAILS</span></button>
+      </div>
+      <button class="sh-go" id="coinGo" type="button">던지기</button>
+      <p class="sh-note">배팅한 재화의 2배를 돌려받거나(순이익 +배팅액) 배팅한 만큼 없어져요. 동전의 앞·뒷면은 반반(50%)으로 나옵니다.</p>
+      <div class="coin-hist" id="coinHist"></div>
+      <button class="sh-guest" id="coinClose" type="button">닫기</button>
     </div>
   </div>
 
@@ -7526,7 +7649,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-11.4';
+const BUILD = '2026-12-11.5';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15264,7 +15387,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11c"></script>
+<script src="cards.js?v=2026-12-11d"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15369,6 +15492,7 @@ window.__test = {
           s.masterPtsToday = mp2.today;
         }
         if (window.CardGame.stars) s.stars = window.CardGame.stars();
+        if (window.CardGame.walletAt) s.walletAt = window.CardGame.walletAt();
         if (window.CardGame.zigzag) s.zigzagBalls = window.CardGame.zigzag();
         if (window.CardGame.loginRewardAt) s.lastLoginRewardAt = window.CardGame.loginRewardAt();
       }
@@ -16467,6 +16591,138 @@ window.__test = {
     try { beep('safe'); } catch (e) { }
     renderShop();
     pushSoon();
+  }
+
+  /* ---------- 🪙 동전게임 ----------
+     앞·뒷면 중 원하는 면에 스타(⭐)·포인트(P)를 배팅한다. 화면에는 반반(50%)으로 보이고,
+     정산(2배 지급 / 소멸)은 cards.js 의 CardGame.coinFlip 이 한다 (BUILD 2026-12-11.5). */
+  var coin = { cur: 'stars', side: 'front', busy: false, t: 0 };
+  function coinBalances() {
+    var p = 0, s = 0;
+    try { p = window.CardGame.points(); s = window.CardGame.stars(); } catch (e) { p = 0; s = 0; }
+    var w = q('coinWallet');
+    if (w) w.textContent = p.toLocaleString('ko-KR') + 'P · ' + s.toLocaleString('ko-KR') + '⭐';
+    return { p: p, s: s };
+  }
+  function coinHave() { var b = coinBalances(); return coin.cur === 'stars' ? b.s : b.p; }
+  function coinUnit() { return coin.cur === 'stars' ? '⭐' : 'P'; }
+  function coinAmt() {
+    var inp = q('coinInput');
+    var raw = inp ? String(inp.value).replace(/[^0-9]/g, '') : '';
+    var n = raw ? parseInt(raw, 10) : 0;
+    return isFinite(n) ? n : 0;
+  }
+  function coinLock(onOff) {
+    var card = document.querySelector('#coinSheet .coin-card');
+    if (card) card.classList.toggle('coin-busy', !!onOff);
+    ['coinCur', 'coinSide'].forEach(function (id) {
+      var box = q(id);
+      if (box) Array.prototype.forEach.call(box.querySelectorAll('button'), function (b) { b.disabled = !!onOff; });
+    });
+    var amtBox = document.querySelector('#coinSheet .coin-amt');
+    if (amtBox) Array.prototype.forEach.call(amtBox.querySelectorAll('button'), function (b) { b.disabled = !!onOff; });
+    var inp = q('coinInput'); if (inp) inp.disabled = !!onOff;
+    var go = q('coinGo'); if (go) go.disabled = !!onOff;
+  }
+  function coinHistPaint() {
+    var box = q('coinHist');
+    if (!box) return;
+    var st2 = null;
+    try { st2 = window.CardGame.coinStat ? window.CardGame.coinStat() : null; } catch (e) { st2 = null; }
+    if (!st2 || !st2.last || !st2.last.length) {
+      box.innerHTML = '<span>최근 전적 없음 · 첫 판을 던져 보세요</span>';
+      return;
+    }
+    box.innerHTML = st2.last.slice().reverse().map(function (x) {
+      var u = x.cur === 'stars' ? '⭐' : 'P';
+      var n = Math.abs(+x.d || 0).toLocaleString('ko-KR');
+      return '<span class="' + (x.win ? 'w' : 'l') + '">' + (x.win ? '승 +' : '패 -') + n + u +
+        ' · ' + (x.landed === 'back' ? '뒤' : '앞') + '</span>';
+    }).join('') + '<span>통산 ' + st2.w + '승 ' + st2.l + '패</span>';
+  }
+  function coinPaint() {
+    coinBalances();
+    Array.prototype.forEach.call(document.querySelectorAll('#coinCur button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-cur') === coin.cur);
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('#coinSide button'), function (b) {
+      b.classList.toggle('on', b.getAttribute('data-side') === coin.side);
+    });
+    var go = q('coinGo');
+    if (go && !coin.busy) {
+      var have = coinHave();
+      go.disabled = false;
+      go.textContent = '던지기 · 최대 ' + have.toLocaleString('ko-KR') + coinUnit();
+    }
+    coinHistPaint();
+  }
+  function openCoin() {
+    var sh = q('coinSheet');
+    if (!sh) return;
+    if (!st.user) { say('🪙 로그인하면 스타·포인트로 동전게임을 할 수 있어요'); }
+    coinPaint();
+    sh.classList.add('show');
+    try { beep('catch'); } catch (e) { }
+  }
+  function closeCoin() {
+    var sh = q('coinSheet');
+    if (sh) sh.classList.remove('show');
+  }
+  function coinSetAmt(ratio) {
+    if (coin.busy) return;
+    var have = coinHave();
+    var n = ratio >= 1 ? have : Math.floor(have * ratio);
+    if (have > 0 && n < 1) n = 1;
+    var inp = q('coinInput');
+    if (inp) inp.value = String(Math.max(0, n));
+  }
+  function coinBet() {
+    if (coin.busy) return;
+    if (!st.user) { say('🪙 로그인하면 동전게임을 할 수 있어요'); return; }
+    var amt = coinAmt();
+    var have = coinHave();
+    if (amt < 1) { say('🪙 1 이상의 정수로 배팅해 주세요'); try { beep('out'); } catch (e) { } return; }
+    if (amt > have) {
+      say('🪙 보유한 ' + (coin.cur === 'stars' ? '스타' : '포인트') + '가 ' + have.toLocaleString('ko-KR') + coinUnit() + ' 뿐이에요');
+      try { beep('out'); } catch (e) { }
+      return;
+    }
+    var r = null;
+    try { r = window.CardGame.coinFlip ? window.CardGame.coinFlip(coin.cur, amt, coin.side) : null; } catch (e) { r = null; }
+    if (!r || !r.ok) { say('🪙 ' + ((r && r.why) || '배팅하지 못했어요')); try { beep('out'); } catch (e) { } return; }
+    /* 애니메이션 동안 조작 잠금 — 연타로 두 번 배팅되지 않게 */
+    coin.busy = true;
+    coinLock(true);
+    var res = q('coinRes');
+    if (res) { res.className = 'coin-res'; res.innerHTML = '동전이 도는 중…<em>결과를 기다려 주세요</em>'; }
+    var c3 = q('coin3d');
+    if (c3) {
+      c3.classList.remove('spin-front', 'spin-back');
+      void c3.offsetWidth;
+      c3.classList.add(r.landed === 'back' ? 'spin-back' : 'spin-front');
+    }
+    try { beep('catch'); } catch (e) { }
+    clearTimeout(coin.t);
+    coin.t = setTimeout(function () { coinReveal(r); }, 1000);
+  }
+  function coinReveal(r) {
+    coin.busy = false;
+    coinLock(false);
+    var unit = r.cur === 'stars' ? '⭐' : 'P';
+    var bal = (r.cur === 'stars' ? r.stars.toLocaleString('ko-KR') + '⭐' : r.points.toLocaleString('ko-KR') + 'P');
+    var res = q('coinRes');
+    if (res) {
+      res.className = 'coin-res ' + (r.win ? 'win' : 'lose');
+      res.innerHTML = (r.win
+        ? '🎉 승리! <b>+' + r.bet.toLocaleString('ko-KR') + unit + '</b>'
+        : '😴 아쉽네요! <b>-' + r.bet.toLocaleString('ko-KR') + unit + '</b>') +
+        '<i>' + (r.landed === 'front' ? '앞면' : '뒷면') + ' · 보유 ' + bal + '</i>';
+    }
+    say(r.win ? '🪙 승리! +' + r.bet.toLocaleString('ko-KR') + unit : '🪙 아쉽네요! -' + r.bet.toLocaleString('ko-KR') + unit);
+    try { beep(r.win ? 'safe' : 'out'); } catch (e) { }
+    coinPaint();
+    pushSoon();
+    if (ui.shopSheet && ui.shopSheet.classList.contains('show')) renderShop();
   }
 
   /* ---------- 스타 보상 — 보통 100 · 어려움 200 · 매우 어려움 500 (2026-12-11.4) ---------- */
@@ -17903,6 +18159,39 @@ window.__test = {
   on(q('shopBtn'), 'click', openShop);
   on(ui.shopX, 'click', closeShop);
   on(ui.shopClose, 'click', closeShop);
+  /* 🪙 동전게임 */
+  on(q('coinBtn'), 'click', openCoin);
+  on(q('coinX'), 'click', closeCoin);
+  on(q('coinClose'), 'click', closeCoin);
+  on(q('coinGo'), 'click', coinBet);
+  on(q('coinCur'), 'click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button[data-cur]') : null;
+    if (!b || coin.busy) return;
+    coin.cur = b.getAttribute('data-cur') === 'points' ? 'points' : 'stars';
+    coinPaint();
+    try { beep('catch'); } catch (e) { }
+  });
+  on(q('coinSide'), 'click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('button[data-side]') : null;
+    if (!b || coin.busy) return;
+    coin.side = b.getAttribute('data-side') === 'back' ? 'back' : 'front';
+    coinPaint();
+    try { beep('catch'); } catch (e) { }
+  });
+  on(q('coinSheet'), 'click', function (ev) {
+    var b = ev.target.closest ? ev.target.closest('.coin-amt button[data-r]') : null;
+    if (!b || coin.busy) return;
+    coinSetAmt(parseFloat(b.getAttribute('data-r')) || 0);
+    try { beep('catch'); } catch (e) { }
+  });
+  on(q('coinInput'), 'input', function (ev) {
+    var inp = ev.target;
+    var clean = String(inp.value).replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '').slice(0, 9);
+    if (inp.value !== clean) inp.value = clean;
+  });
+  on(q('coinInput'), 'keydown', function (ev) {
+    if (ev.key === 'Enter') { ev.preventDefault(); coinBet(); }
+  });
   on(ui.toBug, 'click', openBug);
   on(q('bugGame'), 'click', openBug);        // 경기 중 HUD의 🐛 신고
   on(ui.bugX, 'click', function () { closeBug(); });

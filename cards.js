@@ -437,7 +437,13 @@
     /* 랭킹 마스터 포인트 일일 한도 — KST 날짜(masterPtsDay)마다 1,000P까지 */
     masterPtsDay: '', masterPtsToday: 0,
     /* 랭킹 마스터 스타 일일 한도 — KST 날짜(masterStarDay)마다 500⭐까지 (1승 50⭐) */
-    masterStarDay: '', masterStarToday: 0 };
+    masterStarDay: '', masterStarToday: 0,
+    /* 지갑(포인트·스타) 마지막 변동 시각 — 기기·서버 중 나중 것 하나를 남기는 기준 (BUILD 2026-12-11.5) */
+    walletAt: 0,
+    /* 동전게임 전적 — w 승 / l 패 / last 최근 결과 8건 (BUILD 2026-12-11.5) */
+    coin: { w: 0, l: 0, last: [] } };
+  /* 지갑 값이 실제로 바뀌었는지 비교하는 스냅숏 — saveLocal 에서 갱신한다 */
+  var walletSnap = { p: null, s: null };
 
   /* ---------- 카드팩 13종 (뽑기팩 7 · 선수 선택팩 6) ----------
      브론즈 팩        = 브론즈만                            (쉬움 승리 보상)
@@ -670,7 +676,16 @@
     return out;
   }
   function saveLocal() {
-    try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { }
+    try {
+      /* 지갑(포인트·스타)이 실제로 바뀐 순간만 시각을 올린다 — 서버·다른 기기와
+         합칠 때 "나중에 바뀐 쪽"을 가리는 기준 (BUILD 2026-12-11.5) */
+      var p = pointsOf(), s = starsOf();
+      if (walletSnap.p !== null && (p !== walletSnap.p || s !== walletSnap.s)) {
+        state.walletAt = Math.max(Date.now(), Math.round(+state.walletAt || 0) + 1);
+      }
+      walletSnap.p = p; walletSnap.s = s;
+      localStorage.setItem(KEY, JSON.stringify(state));
+    } catch (e) { }
   }
   function emit() { if (quiet) return; if (typeof onChange === 'function') { try { onChange(); } catch (e) { } } }
 
@@ -685,6 +700,9 @@
     state.stars = 0;              // 스타 재화
     state.zigzagBalls = 0;        // 특수 지그재그 공
     state.lastLoginRewardAt = 0;  // 3시간 접속 보상 시각
+    state.walletAt = 0;           // 지갑 변동 시각
+    state.coin = { w: 0, l: 0, last: [] };  // 동전게임 전적
+    walletSnap.p = null; walletSnap.s = null;
     state.welcome = 1;                  // 첫 방문에만 안내 토스트
     saveLocal();
   }
@@ -707,6 +725,15 @@
     state.stars = Math.max(0, Math.round(+raw.stars || 0));
     state.zigzagBalls = Math.max(0, Math.round(+raw.zigzagBalls || 0));
     state.lastLoginRewardAt = Math.max(0, Math.round(+raw.lastLoginRewardAt || 0));
+    state.walletAt = Math.max(0, Math.round(+raw.walletAt || 0));
+    /* 동전게임 전적 — 승·패 수와 최근 결과만 남긴다 */
+    var rc = raw.coin && typeof raw.coin === 'object' ? raw.coin : null;
+    state.coin = {
+      w: Math.max(0, Math.round(+(rc && rc.w) || 0)),
+      l: Math.max(0, Math.round(+(rc && rc.l) || 0)),
+      last: (rc && Array.isArray(rc.last) ? rc.last : []).filter(function (x) { return x && typeof x === 'object'; }).slice(-8)
+    };
+    walletSnap.p = pointsOf(); walletSnap.s = starsOf();
     state.train = sanitizeTrain(raw.train);
     state.enh = sanitizeEnh(raw.enh);
     state.rest = sanitizeRest(raw.rest);
@@ -1266,6 +1293,54 @@
     };
   }
 
+  /* ---------- 🪙 동전게임 (앞/뒷면 배팅 · BUILD 2026-12-11.5) ----------
+     플레이어 화면에는 앞/뒷면 반반(50%)으로 보여 준다.
+     실제 성공 확률은 배팅액 구간으로 가른다 — 500 이상 0.30 · 500 미만 0.70.
+     이길 때는 고른 면, 질 때는 반대 면이 나오게 결과 면을 정한다.
+     승리 = 배팅액의 2배 지급(순이익 +배팅액) · 패배 = 배팅액 소멸(순손실 -배팅액). */
+  var COIN_BIG = 500, COIN_P_BIG = 0.30, COIN_P_SMALL = 0.70;
+  function coinStat() {
+    var c = state.coin || (state.coin = { w: 0, l: 0, last: [] });
+    return { w: Math.max(0, c.w | 0), l: Math.max(0, c.l | 0), last: Array.isArray(c.last) ? c.last.slice(-8) : [] };
+  }
+  function coinFlip(cur, amount, side) {
+    if (!state.signedIn) return { ok: false, why: '로그인한 계정에서만 배팅할 수 있어요' };
+    var kind = cur === 'stars' ? 'stars' : 'points';
+    var have = kind === 'stars' ? starsOf() : pointsOf();
+    var n = +amount;
+    if (!isFinite(n) || n !== Math.round(n) || n < 1) {
+      return { ok: false, why: '1 이상의 정수로 배팅해 주세요', have: have, cur: kind };
+    }
+    if (n > have) {
+      return {
+        ok: false, cur: kind, have: have, short: n - have,
+        why: (kind === 'stars' ? '스타' : '포인트') + '가 ' + (have).toLocaleString('ko-KR') +
+          (kind === 'stars' ? '⭐' : 'P') + ' 뿐이에요 · 그 안에서 배팅해 주세요'
+      };
+    }
+    var pick = side === 'back' ? 'back' : 'front';
+    var win = Math.random() < (n >= COIN_BIG ? COIN_P_BIG : COIN_P_SMALL);
+    var landed = win ? pick : (pick === 'front' ? 'back' : 'front');
+    /* 배팅액을 먼저 걷고, 이겼을 때만 2배를 돌려준다 */
+    if (kind === 'stars') state.stars = starsOf() - n;
+    else state.points = pointsOf() - n;
+    if (win) {
+      if (kind === 'stars') state.stars = starsOf() + n * 2;
+      else state.points = pointsOf() + n * 2;
+    }
+    var c = state.coin || (state.coin = { w: 0, l: 0, last: [] });
+    if (win) c.w = Math.max(0, c.w | 0) + 1; else c.l = Math.max(0, c.l | 0) + 1;
+    var rec = { at: Date.now(), cur: kind, bet: n, side: pick, landed: landed, win: win, d: win ? n : -n };
+    c.last = (Array.isArray(c.last) ? c.last : []).concat([rec]).slice(-8);
+    saveLocal(); emit(); updateCounters();
+    return {
+      ok: true, cur: kind, bet: n, side: pick, landed: landed, win: win,
+      pay: win ? n * 2 : 0, delta: win ? n : -n,
+      points: pointsOf(), stars: starsOf(),
+      w: Math.max(0, c.w | 0), l: Math.max(0, c.l | 0)
+    };
+  }
+
   /* ---------- 3시간 접속 보상 (100⭐ + 300P) ----------
      마지막 수령 시각에서 3시간이 지났을 때만 1회분. 오래 비워도 쌓이지 않는다. */
   var LOGIN_REWARD_MS = 3 * 60 * 60 * 1000;
@@ -1777,6 +1852,8 @@
     state.signedIn = false; state.admin = false;
     state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {}; state.rest = {};
     state.stars = 0; state.zigzagBalls = 0; state.lastLoginRewardAt = 0;
+    state.walletAt = 0; state.coin = { w: 0, l: 0, last: [] };
+    walletSnap.p = null; walletSnap.s = null;
     state.masterPtsDay = ''; state.masterPtsToday = 0;
     state.lastCheckin = ''; state.packSel = '';
     saveLocal(); refreshTeam(); updateCounters();
@@ -3043,7 +3120,8 @@
         enh: state.enh || {},
         rest: state.rest || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
-        v: 8
+        walletAt: Math.max(0, Math.round(+state.walletAt || 0)),
+        v: 9
       }
     };
   }
@@ -3051,8 +3129,23 @@
   function applyPoints(sv) {
     if (!sv || typeof sv !== 'object') return false;
     var changed = false;
+    /* 지갑(포인트·스타) — 서버 쪽이 더 나중에 바뀐 값이면 그 값을 그대로 따른다.
+       동전게임에서 잃은 재화가 새로고침 때 서버의 옛 값으로 되살아나지 않게 (BUILD 2026-12-11.5) */
+    var svAt = Math.max(0, Math.round(+sv.walletAt || 0));
     var pv = Math.max(0, Math.round(+sv.points || 0));
-    if (pv > pointsOf()) { state.points = pv; changed = true; }
+    var svS = Math.max(0, Math.round(+sv.stars || 0));
+    var nowAt = Math.round(+state.walletAt || 0);
+    if (svAt > nowAt) {
+      if (pv !== pointsOf()) { state.points = pv; changed = true; }
+      if (svS !== starsOf()) { state.stars = svS; changed = true; }
+      state.walletAt = svAt;
+      walletSnap.p = pointsOf(); walletSnap.s = starsOf();
+    } else if (nowAt > svAt) {
+      /* 이 기기가 더 나중에 바뀐 지갑 — 그 값을 그대로 둔다(잃은 재화가 옛 값으로 돌아오지 않게) */
+    } else {
+      if (pv > pointsOf()) { state.points = pv; changed = true; }
+      if (svS > starsOf()) { state.stars = svS; changed = true; }
+    }
     var rv = Math.max(0, Math.round(+sv.retrain || 0));
     if (rv > retrainOf()) { state.retrain = rv; changed = true; }
     var tv = sanitizeTrain(sv.train);
@@ -3064,8 +3157,6 @@
       }
     });
     /* 별도 재화·접속 보상 시각도 stats 쪽에서 되살린다 */
-    var svStars = Math.max(0, Math.round(+sv.stars || 0));
-    if (svStars > starsOf()) { state.stars = svStars; changed = true; }
     var svZig = Math.max(0, Math.round(+sv.zigzagBalls || 0));
     if (svZig > zigzagOf()) { state.zigzagBalls = svZig; changed = true; }
     var svLr = Math.max(0, Math.round(+sv.lastLoginRewardAt || 0));
@@ -3126,10 +3217,23 @@
     /* 출석 기록은 서버가 정본 — 더 최근(문자열 비교) 쪽을 남긴다 */
     if (c.lastCheckin && String(c.lastCheckin) > String(state.lastCheckin || '')) state.lastCheckin = String(c.lastCheckin).slice(0, 10);
     /* 포인트·재훈련권·훈련 배분은 서버와 큰 쪽을 남긴다 */
-    state.points = Math.max(pointsOf(), Math.max(0, Math.round(+c.points || 0)));
     state.retrain = Math.max(retrainOf(), Math.max(0, Math.round(+c.retrain || 0)));
-    /* 스타·지그재그 공 — 기기와 서버 중 많은 쪽 (다른 기기에서 산 것도 남긴다) */
-    state.stars = Math.max(starsOf(), Math.max(0, Math.round(+c.stars || 0)));
+    /* 지갑(포인트·스타) — 서버가 더 나중에 바뀐 값이면 그 값을 그대로 따른다.
+       동전게임·상점처럼 줄어든 재화가 새로고침으로 되살아나지 않게 (BUILD 2026-12-11.5) */
+    var cAt = Math.max(0, Math.round(+c.walletAt || 0));
+    var cP = Math.max(0, Math.round(+c.points || 0));
+    var cS = Math.max(0, Math.round(+c.stars || 0));
+    var myAt = Math.round(+state.walletAt || 0);
+    if (cAt > myAt) {
+      state.points = cP; state.stars = cS; state.walletAt = cAt;
+      walletSnap.p = pointsOf(); walletSnap.s = starsOf();
+    } else if (myAt > cAt) {
+      /* 이 기기가 더 나중에 바뀐 지갑 — 서버의 옛 큰 값으로 되살리지 않는다 */
+    } else {
+      /* 시각 기록이 없는 옛 저장 — 기기와 서버 중 많은 쪽을 남긴다 */
+      state.points = Math.max(pointsOf(), cP);
+      state.stars = Math.max(starsOf(), cS);
+    }
     state.zigzagBalls = Math.max(zigzagOf(), Math.max(0, Math.round(+c.zigzagBalls || 0)));
     /* 접속 보상 시각 — 더 최근에 받은 쪽이 정본 (두 기기에서 두 번 받지 않게) */
     var lrAt = Math.max(0, Math.round(+c.lastLoginRewardAt || 0));
@@ -3261,10 +3365,13 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), zigzagBalls: zigzagOf(), lastCheckin: state.lastCheckin || '', lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)), masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)), masterStarDay: state.masterStarDay || '', masterStarToday: Math.max(0, Math.round(+state.masterStarToday || 0)) }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), walletAt: Math.max(0, Math.round(+state.walletAt || 0)), zigzagBalls: zigzagOf(), lastCheckin: state.lastCheckin || '', lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)), masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)), masterStarDay: state.masterStarDay || '', masterStarToday: Math.max(0, Math.round(+state.masterStarToday || 0)) }; },
     points: pointsOf,
     retrain: retrainOf,
     stars: starsOf,
+    walletAt: function () { return Math.max(0, Math.round(+state.walletAt || 0)); },
+    coinFlip: coinFlip,
+    coinStat: coinStat,
     addStars: addStars,
     zigzag: zigzagOf,
     addZigzag: addZigzag,
