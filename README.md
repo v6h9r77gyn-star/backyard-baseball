@@ -40,6 +40,22 @@
 - **오탐 매트릭스 9종**(iPhone Safari·iPhone Chrome·iPhone 인앱·Android Chrome·삼성브라우저·데스크톱 Chrome·Safari·Firefox·갤럭시탭): 전부 `__BYB_BLOCK=''`, 안내 표시, 오류 0건.
 - **짧은 화면**(360×343): 카드가 9~206px 안에 들어오고 스크롤 없음(스크린샷 `human_360x343_new.png`).
 
+### 앞으로의 QA·테스트 런 규칙 (중요)
+이 빌드부터 **기본 Playwright/헤드리스 브라우저는 차단된다.** 앞으로 라이브·로컬을 자동으로 열어 확인하는 런은 아래 컨텍스트를 쓴다(자동화 신호를 끄고, 첫 입장 안내는 미리 통과).
+
+```python
+ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2,
+                     user_agent="Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 "
+                                "(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1")
+ctx.add_init_script("""
+  Object.defineProperty(navigator, 'webdriver', { get: () => false });
+  try { localStorage.setItem('byb.aiNotice.v1', '1'); } catch (e) {}
+""")
+br = p.chromium.launch(args=["--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"])
+```
+
+- 기본값 그대로 열면 `#bybBlock` 차단 화면만 보이고 콘솔에 `pageerror:blocked`·`BYBCloud is not defined` 가 뜨다 — 그건 버그가 아니라 게이트가 동작한 것이다.
+
 ### 남은 한계 (완전 비공개가 필요하면)
 - 저장소가 **public** 이라 `github.com/v6h9r77gyn-star/backyard-baseball` 에서 소스 전체를 읽을 수 있다. robots/메타/게이트는 브라우저로 연 페이지에만 걸린다. GitHub Free에서 Private으로 바꾸면 GitHub Pages가 꺼지므로, 완전 비공개는 ① 로그인 게이트(앱 자체에 비밀번호/허용 계정) ② Private 저장소 + 다른 정적 호스팅(Netlify·Cloudflare Pages 등) 중 하나가 필요하다.
 - 로그인 전에도 `config.js` 의 publishable 키로 Supabase REST가 열린다 — RLS가 막는 것과 아닌 것은 별도 문서 참고(공개 `leaderboard` 뷰·`chat_messages`).
