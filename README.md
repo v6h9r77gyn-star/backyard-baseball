@@ -215,10 +215,15 @@ ctx = br.new_context(viewport={"width": 390, "height": 844}, device_scale_factor
                                 "(KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1")
 ctx.add_init_script("""
   Object.defineProperty(navigator, 'webdriver', { get: () => false });
+  /* 지금 Playwright는 add_init_script 를 쓰면 window.__pwInitScripts 를 남기고,
+     그 이름이 게이트 ③(전역 객체)에 걸려 차단된다. 그래서 세 이름을 먼저 지운다. */
+  try { delete window.__pwInitScripts; delete window.__playwright; delete window.__pw_manual; } catch (e) {}
   try { localStorage.setItem('byb.aiNotice.v1', '1'); } catch (e) {}
 """)
 br = p.chromium.launch(args=["--disable-dev-shm-usage", "--disable-blink-features=AutomationControlled"])
 ```
+- 페이지는 `ctx.new_page()` 로 열어야 한다 (`br.new_page()` 는 기본 컨텍스트라 위 init script 가 없다 → `__BYB_BLOCK='global'` 차단).
+  2026-12-14 QA 런에서 이 두 가지로 막혀 한동안 진행이 안 됐다.
 
 - 기본값 그대로 열면 `#bybBlock` 차단 화면만 보이고 콘솔에 `pageerror:blocked`·`BYBCloud is not defined` 가 뜨다 — 그건 버그가 아니라 게이트가 동작한 것이다.
 
