@@ -1309,10 +1309,11 @@
   function rotationCharged(token) { return !!(rotDone && rotToken === token); }
 
   /* 훈련 + 강화 보너스를 입힌 카드 사본 — 게임 엔진·OVR·카드판 모두 이걸 쓴다 */
-  function effCard(c) {
+  function effCard(c, noStealth) {
     if (!c || c._trained) return c;
     var a = trainAdd(c.id), e = enhAdd(c.id);
-    if (!Object.keys(a).length && !Object.keys(e).length) return c;
+    var drop = noStealth ? 0 : stealthDrop(c);   /* 임예잡기가 보유한 그 다이아 1장 — 보이는 값도 엔진 값도 -5 */
+    if (!Object.keys(a).length && !Object.keys(e).length && !drop) return c;
     var o = {};
     Object.keys(c).forEach(function (k) { o[k] = c[k]; });
     ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
@@ -1320,6 +1321,13 @@
       if (add) o[k] = Math.min(STAT_CAP, Math.round((+c[k] || 0) + add));
     });
     o.fld = (c.kind === 'pit') ? Math.min(STAT_CAP, Math.round(o.stuff)) : fieldRating(c.g, c.pos, o.spd);
+    if (drop) {
+      /* 파워·정확·주루(투수는 구속·구위·변화)와 수비까지 모두 -5 — 훈련·강화를 더한 값에서 뺀다 */
+      ['pow', 'acc', 'spd', 'velo', 'stuff', 'brk'].forEach(function (k) {
+        if (+o[k] || 0) o[k] = Math.max(1, Math.round((+o[k] || 0) - drop));
+      });
+      o.fld = Math.max(1, Math.round((+o.fld || 0) - drop));
+    }
     o._trained = true;
     return o;
   }
@@ -1777,24 +1785,29 @@
     P191: ['FF', 'CT', 'SL', 'CH']      /* Aroldis Chapman (골드) — 포심 · 커터 · 슬라이더 · 체인지업 */
   };
 
-  /* 🔻 임예잡기 몰래 -5 (BUILD 2026-12-14.2 · 지시 44·45·46 "임예잡기가 획득한 다이아 몰래 모든 능력치 5씩 내려")
-     · 지정 계정(닉네임 '임예잡기' 또는 UID cb3a2df9-…)이 **보유한 다이아(D) 카드**만 대상
-     · 보관함·카드 상세·라인업에 보이는 숫자(cv · ovrOf)는 그대로 두고,
-       **실제 경기 엔진에 넣는 능력치(playerOf 의 bat/pow/spd/fld · vel/ctl/brk)에서만 -5**
-     · 다른 계정·관리자·CPU·상대 덱은 영향 없다.
-     · 계정 판별은 강화 예외(enhNoWin)와 같은 방식(BYBAcct.me 의 닉네임/UID)을 쓴다. */
+  /* 🔻 임예잡기 몰래 -5 (BUILD 2026-12-14.3 · 지시 44·45·46 "임예잡기가 획득한 다이아 몰래 모든 능력치 5씩 내려")
+     · 대상은 **딱 한 장** — 임예잡기가 지금 보유한 다이아 H014 (Yordan Alvarez).
+       다른 다이아 카드·앞으로 새로 뽑는 다이아에는 붙지 않는다 (카드 ID 로 고정).
+     · 계정 판별: 닉네임 '임예잡기' 또는 UID cb3a2df9-… (강화 예외 enhNoWin 과 같은 경로).
+     · **보이는 값과 엔진 값 모두 -5** — effCard 안에서 훈련·강화를 더한 뒤 파워·정확·주루·수비
+       (투수는 구속·구위·변화)를 5씩 빼므로 보관함·카드 상세·라인업·OVR 과 경기 능력치가 같이 내려간다.
+     · 안내 문구·배지·토스트는 없다 — 화면 어디에도 '깎였다'고 쓰지 않는다.
+     · 다른 계정·관리자·CPU·상대 덱에는 전혀 영향이 없다(상대 덱·CPU 는 cardWithBonus/playerOf(mine=false) 경로). */
   var STEALTH_DROP = 5;
+  /* 대상은 딱 한 장 — 임예잡기가 지금 보유한 다이아 카드 H014 Yordan Alvarez.
+     새로 뽑는 다른 다이아 카드에는 붙지 않는다 (카드 ID 로 고정). */
+  var STEALTH_CARD_ID = 'H014';
   function stealthAccount() { return enhHoldAccount(); }
   function stealthDrop(card) {
     if (!card || card.cpu || card.base) return 0;
-    if (card.g !== 'D') return 0;
+    if (String(card.id) !== STEALTH_CARD_ID) return 0;
     return stealthAccount() ? STEALTH_DROP : 0;
   }
   function playerOf(card0, pos, mine) {
-    var card = effCard(card0);          /* 훈련 보너스가 실제 경기 능력치에 들어간다 */
-    /* 내 팀 카드일 때만 몰래 깎는다 (보관함·카드 상세는 cv·ovrOf 를 쓴다) */
-    var drop = mine ? stealthDrop(card) : 0;
-    function r(v) { return rat((+v || 0) - drop); }
+    /* 훈련·강화 보너스와 임예잡기 다이아 -5 가 모두 effCard 에서 값에 반영된다.
+       내 팀 카드(mine)만 깎는다 — 상대 덱·CPU 로 재현한 다른 사람 카드는 그대로. */
+    var card = effCard(card0, !mine);
+    function r(v) { return rat(+v || 0); }
     var v = visualFor(card);
     var p = {
       n: card.short, full: card.nm, cardId: card.id, grade: card.g, kind: card.kind,
