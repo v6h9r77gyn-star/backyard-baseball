@@ -7852,7 +7852,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-14.3';
+const BUILD = '2026-12-14.4';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -10717,6 +10717,14 @@ function playerSwing() {
   else stB = Math.abs(p.x) < ZONE_X * 0.55 ? 0.06 : -0.03;
   q += stB;
   q = clamp(q, 0, 1.2);
+  /* 존을 벗어난 공을 쫓아 치면 세게 맞을 수 없다 (신고 56 "볼을 치면 안타는 안돼야지")
+     얼마나 벗어났는지로 깎아 정타가 나와도 약한 타구(파울·범타·잡히는 뜬공)로 끝나게 한다. */
+  if (!p.inZone) {
+    const outX = Math.max(0, (Math.abs(p.x - 0.12) - ZONE_X) / ZONE_X);
+    const outH = Math.max(0, ZONE_H0 - p.h, p.h - ZONE_H1) / Math.max(0.4, (ZONE_H1 - ZONE_H0) / 2);
+    const outK = clamp(Math.max(outX, outH), 0, 1.5);
+    q = Math.min(q * (1 - clamp(0.35 + outK * 0.28, 0.35, 0.66)), clamp(0.52 - outK * 0.13, 0.24, 0.52));
+  }
   const stHit = stB >= 0.09 ? ' · 스탠스 적중' : '';
   const tag = G.swingType;
   BSCENE.rate = q > 0.72 ? { txt: tag + stHit + ' · PERFECT!', col: '#ffe066', t: 0.85 }
@@ -10757,6 +10765,13 @@ function cpuSwingResolve() {
   else if (sp2 === 'SLOMO') spPen2 = 0.10;
   else if (sp2 === 'LAUGH') spPen2 = -0.09;
   q += spPen2 * spw2;
+  /* 존 밖으로 크게 벗어난 공을 수비 타자가 쫓아 치면 약한 타구만 된다 (신고 56) */
+  if (!p.inZone) {
+    const outX2 = Math.max(0, (Math.abs(p.x - 0.12) - ZONE_X) / ZONE_X);
+    const outH2 = Math.max(0, ZONE_H0 - p.h, p.h - ZONE_H1) / Math.max(0.4, (ZONE_H1 - ZONE_H0) / 2);
+    const outK2 = clamp(Math.max(outX2, outH2), 0, 1.5);
+    q = Math.min(q * (1 - clamp(0.30 + outK2 * 0.25, 0.30, 0.60)), clamp(0.50 - outK2 * 0.12, 0.24, 0.50));
+  }
   q = q * dc.batMul + dc.batQ;         // 난이도: 쉬움은 범타·헛스윙, 어려움은 정타
   q = clamp(q, 0, 0.90);
   diag('swing', { who: 'B', bat: b.n, tau: r2(tau), t: r2(p.t), dur: r2(p.dur), q: r2(q), cnt: G.balls + '-' + G.strikes });
@@ -10796,10 +10811,10 @@ const HITTUNE = {
 function errFree() { return G.errOn ? 0 : 1; }
 
 const SWING_PROFILE = {
-  POWER: { miss: 0.155, foul: 0.285, mul: 1.02, ang: 16, angQ: 12, angJ: 5, top: 52, spread: 44, pow: 1.25 },
-  LINE: { miss: 0.115, foul: 0.245, mul: 1.06, ang: 8, angQ: 8, angJ: 4, top: 22, spread: 33, pow: 0.95 },
-  GROUND: { miss: 0.105, foul: 0.235, mul: 0.99, ang: 0, angQ: 4, angJ: 4, top: 6, spread: 30, pow: 0.80 },
-  BUNT: { miss: 0.135, foul: 0.235, mul: 1.00, ang: 1, angQ: 0, angJ: 1, top: 0, spread: 16, pow: 0 }
+  POWER: { miss: 0.155, foul: 0.285, mul: 1.02, ang: 16, angQ: 12, angJ: 5, top: 52, lift: 30, spread: 44, pow: 1.25 },
+  LINE: { miss: 0.115, foul: 0.245, mul: 1.06, ang: 8, angQ: 8, angJ: 4, top: 22, lift: 26, spread: 33, pow: 0.95 },
+  GROUND: { miss: 0.105, foul: 0.235, mul: 0.99, ang: 0, angQ: 4, angJ: 4, top: 6, lift: 12, spread: 30, pow: 0.80 },
+  BUNT: { miss: 0.135, foul: 0.235, mul: 1.00, ang: 1, angQ: 0, angJ: 1, top: 0, lift: 0, spread: 16, pow: 0 }
 };
 
 /* ---------- 스윙 타이밍 표시 (파울·헛스윙도 빠름/늦음을 보여 준다) ---------- */
@@ -10875,9 +10890,16 @@ function resolveContact(q, tau, who, bat) {
   let speed = (19 + q * 27 + bat.pow * 2.6 * pr.pow + (who === 'A' && G.alu ? 6 : 0)) * pr.mul;
   if (who === 'B') speed *= 0.96 * DIFF().pow;    // the kids next door are good, not superhuman
   let ang = pr.ang + q * pr.angQ + rnd(-pr.angJ, pr.angJ) + (who === 'B' ? DIFF().ang : 0);
-  /* 빗맞은 타구는 뜨지 않고 땅으로 붙는다 (플라이 아웃 편중 완화) */
-  if (pr.top) ang -= Math.max(0, 0.66 - q) * pr.top;
-  if (st === 'BUNT') speed = 15 + bat.spd * 2.0 + q * 3;
+  /* 빗맞은 타구는 땅으로 붙지 않고 하늘로 떠오르는 경우가 많다 (신고 45·57 '플라이 아웃도 없냐')
+     예전에는 빗맞은 타구를 모두 발사각에서 깎아 낮은 라인드라이브로 만들었다. 그래서
+     중견수 앞 낮은 타구만 잔뜩 나오고 잡히는 뜬공이 거의 없었다.
+     이제 절반가량은 빗맞아도 공이 떠올라 내야·외야 뜬공(플라이 아웃)이 된다. */
+  if (pr.top && q < 0.62) {
+    const miss = Math.max(0, 0.62 - q) / 0.62;            // 0(정타) ~ 1(완전히 빗맞음)
+    if (Math.random() < 0.50) ang += miss * (pr.lift || 26) * rnd(0.75, 1.15);   // 떠오르는 빗맞은 공
+    else ang -= Math.max(0, 0.62 - q) * pr.top * 0.55;                            // 나머지는 낮게 깔린다
+  }
+  if (st === 'BUNT') speed = 12 + bat.spd * 1.7 + q * 2.4;   // 번트는 더 느리게 굴러가 야수가 달려와야 한다 (신고 63)
   speed *= batPop();                 // 배트 반발력: 타구 초기 속도·비거리에 그대로 곱한다
   speed *= (PARK().pow || 1);        // 구장이 깊아진 만큼 타구도 그만큼 멀리 (홈런 빈도 유지)
   const spread = pr.spread;
@@ -11839,6 +11861,13 @@ function startPlay(hit) {
   const meet = grounder ? groundMeet(hit) : null;
   let dist = grounder ? Math.hypot(roll.x, roll.z) : Math.hypot(pred.land.x, pred.land.z);
   if (meet) dist = Math.hypot(meet.x, meet.z);      // 실제로 만나는 지점이 기준
+  /* ---- 땅볼인가, 내야를 통과한 안타인가 (신고 58·61·62) ----
+     예전에는 발사각(<12도)만 보고 모두 '땅볼'로 분류해서, 유격수·중견수가
+     내야를 지나 120~140ft 지점에서 주워 1루로 던지면 타자가 아웃됐다.
+     이제 '땅볼'은 내야수가 내야 깊이 안(94ft)에서 잡는 타구만이다.
+     그보다 멀리 굴러간 낮은 타구는 내야를 통과한 안타(single)다. */
+  const meetInf = !!(meet && meet.f && fielderPosInfield(meet.f) && Math.hypot(meet.x, meet.z) <= HITTUNE.groundOut);
+  const infGround = !!(grounder && meet && meetInf);
 
   let tgt = meet ? { x: meet.x, z: meet.z } : (grounder ? { x: roll.x, z: roll.z } : { x: pred.land.x, z: pred.land.z });
   /* 누가 잡으러 가는가: 도달 시간 + "제 포지션인가" 보정 */
@@ -11871,17 +11900,18 @@ function startPlay(hit) {
     bat: hit.batter.n, who: hit.who, swing: hit.swing || '',
     sp: Math.round(hit.speed), ang: r2(hit.ang), dir: r2(hit.dir),
     over: !!pred.over, wall: !!pred.wall, land: [r1(pred.land.x), r1(pred.land.z)], tLand: r2(pred.tLand),
-    chaser: best ? (best.p.n + '/' + best.p.pos) : '', ground: grounder ? 1 : 0, dist: r1(dist)
+    chaser: best ? (best.p.n + '/' + best.p.pos) : '', ground: infGround ? 1 : 0, row: grounder ? 1 : 0, dist: r1(dist),
+    meet: meet ? [r1(meet.x), r1(meet.z)] : null
   });
   /* 땅볼: 공을 만나는 시간 + 자세 잡기 + 1루 송구가 타자보다 빠르면 땅볼 아웃,
      늦으면 내야 안타다 (플레이 결과와 판정이 같은 시간으로 결정된다) */
   let groundOut = false;
-  if (grounder && meet) {
+  if (infGround) {   /* 내야수가 내야 안에서 잡는 땅볼만 1루 아웃 승부 */
     const bEta = legTime(hit.batter, 0, 1) + 0.10;
     const t1 = baseTarget(1);
     const dd = Math.hypot(meet.x - t1.x, meet.z - t1.z);
     const armv = throwArmOf(meet.f);
-    const fieldT = meet.score + 0.17 + clamp(dd / armv, 0.40, 2.3) + 0.06;
+    const fieldT = meet.score + 0.17 + throwTime(dd, armv) + 0.06 + (hit.swing === 'BUNT' ? 0.12 : 0);
     groundOut = fieldT < bEta - 0.10;
   }
   if (groundOut) type = 'ground';
@@ -11890,6 +11920,7 @@ function startPlay(hit) {
   else if (pred.over) type = 'hr';
   else if (!grounder && !pred.wall && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
   else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 3) type = 'triple';
+  else if (grounder && !infGround && dist > fenceR(hit.dir) * 0.90) type = 'double';   // 갭을 가른 빠른 땅볼
   else if (!grounder && dist > fenceR(hit.dir) * 0.80) type = 'double';
   if (P.under && !pred.over) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
   if (P.cbunt && !pred.over) type = 'single';                          // 크레이지 번트는 누구도 잡지 못한다
@@ -11932,7 +11963,9 @@ function startPlay(hit) {
     else if (type === 'single') {
       const spd = r.p.spd || 3;
       if (base === 3) adv = 1;
-      else if (base === 2) adv = (dist > 100 || spd >= 4) ? 2 : 1;
+      /* 2루 주자는 안타에 3루까지 — 홈까지 달려 아웃되던 진루(선고 54·65).
+         2아웃에 깊은 안타일 때만 홈을 노린다. */
+      else if (base === 2) adv = (G.outs === 2 && dist > 120 && spd >= 3) ? 2 : 1;
       else adv = (dist > 112 && spd >= 4) ? 2 : 1;
     }
     else if (type === 'flyout') adv = 1;
@@ -11949,7 +11982,7 @@ function startPlay(hit) {
       id: r.id, p: r.p, team: hit.who, from: base, base: base, target: sqr ? 4 : Math.min(4, base + adv),
       u: startU, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 0.62 : legTime(r.p, base, base + 1)), run: 0,
       done: sqr ? false : adv === 0, scored: false, out: false, isBatter: false, wait: 0,
-      maxU: (type === 'flyout' && !sqr) ? 0.5 : undefined,
+      maxU: (type === 'flyout' && !sqr) ? 0.12 : undefined,
       /* 타구가 허락한 진루 — 이보다 더 달리면 "추가 진루"로 보고 송구·태그 판정을 연다 */
       baseAdv: sqr ? Math.max(1, 4 - base) : adv
     });
@@ -11963,7 +11996,7 @@ function startPlay(hit) {
     u: 0, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 0.62 : legTime(hit.batter, 0, 1) * 0.955), run: 0,
     /* 스윙-투-런: 큰 스윙(POWER)은 배트를 버리고 늦게 출발, 번트는 곧바로 */
     done: false, scored: false, out: false, isBatter: true, baseAdv: batTarget,
-    wait: 0.10 + (hit.swing === 'POWER' ? 0.09 : hit.swing === 'BUNT' ? -0.05 : 0)
+    wait: 0.10 + (hit.swing === 'POWER' ? 0.09 : hit.swing === 'BUNT' ? -0.14 : 0)
   });
 
   P.throwCount = 0;
@@ -11982,7 +12015,7 @@ function startPlay(hit) {
   P.cutF = null; P.cutDone = false; P.gatherAt = 0;
 
   /* 역할 배정: 주자·타구 방향이 정해진 뒤에 한 번에 (쫓기/2루 커버/중계/백업) */
-  assignDefence({ tgt: tgt, grounder: grounder, dist: dist, pred: pred, best: best });
+  assignDefence({ tgt: tgt, grounder: infGround, dist: dist, pred: pred, best: best });
 
   /* 크레이지볼: 첫 발이 늦고, 한두 야수가 엉뚱한 쪽으로 달려간 뒤에야 제자리를 찾는다.
      (쫓는 야수까지 큰 지연을 주면 플레이가 멈춰 보이므로 다른 야수에만 걸어 준다) */
@@ -12045,8 +12078,10 @@ function tagContactOut() {
     const rp = runnerPos(r);
     if (Math.hypot(h.x - rp.x, h.z - rp.z) > reach) continue;   // 글러브가 닿는 거리 (홈은 포수 스윕 6.4ft)
     if (runnerSafeOnBase(r)) continue;
-    /* 타구가 허락한 정상 1루 도달(안타)만 예외 — 그 외에는 그 자리에서 아웃 */
+    /* 타구가 허락한 진루(안타 1루·2루타 2루)만 예외 — 그 외에는 그 자리에서 아웃.
+       허락된 진루도 태그로 잠을 수 있게 두면 '2루타인데 2루에서 태그 아웃'이 된다 (2026-12-14.4) */
     if (r.isBatter && r.from === 1 && r.target === 1 && r.u >= 0.94) continue;
+    if (r.target !== 4 && !isForcedAt(r, r.target) && !throwCanOut(r, r.target)) continue;
     r.out = true; r.done = true; r.tagPending = null; r.scored = false;
     addOut(); P.outsOnPlay++;
     G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
@@ -12272,6 +12307,14 @@ function assignDefence(o) {
 /* 송구 준비 동작(발놀림)에 걸리는 시간 — 가까운 송구는 빨리, 먼 송구는 한 박자 더.
    수비 판단(arrive·cpuThrowBeats·tagUpChance)과 실제 릴리스(startThrow)가 같은 값을 쓰도록 한다. */
 function throwWind(d) { return d < 105 ? 0.10 : 0.16; }
+/* 송구 비행 시간 — 공기 저항으로 거리가 멀수록 초당 속도가 줄어든다.
+   (전에는 200ft 송구도 80ft 송구와 같은 초당 속도로 계산해, 외야 송구가
+    너무 빨라 태그업·희생플라이 득점이 거의 나오지 않았다 — 2026-12-14.4)
+   판단(arrive·cpuThrowBeats·태그업)과 실제 릴리스(startThrow)가 모두 이 함수를 쓴다. */
+function throwTime(d, arm) {
+  const eff = d > 100 ? arm * Math.pow(100 / d, 0.50) : arm;
+  return clamp(d / Math.max(20, eff), 0.40, 3.0);
+}
 
 /* ---- 포수 송구 (지시: "포수 송구 너무 느려") ----
    실제 포수는 포구 뒤 곧바로 릴리스하고, 송구도 내야수보다 빠르다.
@@ -12281,7 +12324,10 @@ const CATCHER_ARM_K = 1.38;          // 같은 수비력의 내야수보다 38% 
 function isCatcher(f) { return !!(f && f.p && f.p.pos === 'C'); }
 function throwArmOf(f) {
   const fld = (f && f.p && f.p.fld) || 3;
-  return (70 + fld * 3.6) * defDiff().arm * (isCatcher(f) ? CATCHER_ARM_K : 1);
+  /* 동네 아이들의 송구 — 프로 선수(80ft/s)보다 느리다 (52~70ft/s).
+     외야가 190ft뿐인 이 구장에서 송구가 너무 빨라 태그업·희생플라이·추가 진루가
+     모조리 막히던 것을 풀었다 (2026-12-14.4). 내야 땅불 아웃은 그대로다. */
+  return (54 + fld * 3.2) * defDiff().arm * (isCatcher(f) ? CATCHER_ARM_K : 1);
 }
 
 /* 방금 같은 베이스로 던졌는가 — 공회전 방지. 시간이 지나 상황이 바뀌면 다시 던질 수 있다. */
@@ -12326,7 +12372,7 @@ function pickThrowTarget() {
     const tg = baseTarget(base);
     const dd = Math.hypot(ch.x - tg.x, ch.z - tg.z);
     const arm2 = throwArmOf(ch);
-    return clamp(dd / arm2, 0.40, 2.3) + throwWind(dd) + (P.gatherDelay || 0);
+    return throwTime(dd, arm2) + throwWind(dd) + (P.gatherDelay || 0);
   };
   /* ① 병살 */
   if (P.type === 'ground' && G.outs < 2) {
@@ -12391,7 +12437,7 @@ function pickThrowTarget() {
   /* ②c 플라이 아웃 뒤 태그업: 중계로 돌리지 않고 달리는 주자의 베이스로 곷바로 던진다
      (전에는 중계수에게 한 번 더 던지느라 플레이가 11초까지 늘어졌다) */
   if (P.type === 'flyout') {
-    const tu = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target >= 2)
+    const tu = P.runners.filter(r => !r.out && !r.done && r.dir > 0 && r.target > r.from && r.u > 0.06 && r.target >= 2)
       .sort((a, b) => etaTo(a, a.target) - etaTo(b, b.target))[0];
     if (tu && !recentThrowTo(tu.target)) return { base: tu.target };
   }
@@ -12420,7 +12466,7 @@ function tagUpChance() {
     const tgt = baseTarget(base);
     const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
     const arm = throwArmOf(ch);
-    const dur = clamp(d / arm, 0.40, 2.3) + 0.09;
+    const dur = throwTime(d, arm) + 0.09;
     const m = eta - (dur + 0.11);
     if (m > -0.06 && m < bm) { bm = m; best = base; }
   }
@@ -12497,12 +12543,15 @@ function throwCanOut(r, base) {
      ④ 그 밖에는 타구가 허락한 진루를 넘는 '추가 진루'만 승부. */
   if (r.isBatter && base === 1) return false;
   if (base === 4) return true;
-  if (P.fenceRebound || P.errGround || P.errFly || (P.errors || 0) > 0) return true;
+  /* 허락된 진루(안타 1루·2루타 2루)는 리바운드·실책 뒤에도 아웃 승부를 열지 않는다.
+     추가 진루만 승부다 (2026-12-14.4) */
   const allowed = (r.baseAdv === undefined ? 1 : r.baseAdv);
   return ((r.target - r.from) - allowed) > 0;
 }
 /* CPU 수비: 그 베이스로 던져서 실제로 아웃을 잡을 수 있을 때만 송구한다.
    맨몸으로 들어오는 주자에게 계속 던지며 플레이가 질질 끄는 것을 막는다. */
+/* 태그 아웃까지 걸리는 시간 — 홈은 포수가 미트로 막고 태그해야 해서 더 걸린다 */
+function tagPen(base, forced) { return forced ? 0.02 : (base === 4 ? 0.26 : 0.11); }
 function cpuThrowBeats(base, grace) {
   const c = contestFor(base);
   if (!c) return false;
@@ -12511,8 +12560,8 @@ function cpuThrowBeats(base, grace) {
   const tgt = baseTarget(base);
   const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
   const arm = throwArmOf(ch);
-  const dur = clamp(d / arm, 0.40, 2.3) + (P.quickThrow ? 0.05 : throwWind(d)) + (P.gatherDelay || 0);
-  return (dur + (c.forced ? 0.02 : 0.11)) < c.eta + 0.06 + (grace || 0);
+  const dur = throwTime(d, arm) + (P.quickThrow ? 0.05 : throwWind(d)) + (P.gatherDelay || 0);
+  return (dur + tagPen(base, c.forced)) < c.eta + 0.06 + (grace || 0);
 }
 
 /* ---- rule helpers: force chains, base occupancy, arrival time ---- */
@@ -12547,6 +12596,8 @@ function occRunner(base) {
     ((x.from === base && x.u < 0.95) || (x.dir > 0 && x.target === base)));
 }
 function etaTo(r, base) {
+  /* 이미 그 베이스에 서 있는 주자 (태그업을 기다리려고 돌아와 있는 주자 포함) — 도착 시간은 0 */
+  if (r.from === base && r.u <= 0.03 && !r.isBatter) return 0.02;
   if (r.dir >= 0 && r.target === base) {
     /* 목표 베이스까지 남은 시간 — 다음 베이스까지에 그 뒤 레그들을 더한다.
        (전에는 (1-u)*legDur 만 돌려줘서, 1루에서 홈으로 달리는 주자를 '홈까지 0.1초'로
@@ -12802,6 +12853,8 @@ function catcherNear(ball, radius, forFly) {
 const DEEP_Z = 120;
 const INF_POS = { '1B': 1, '2B': 1, 'SS': 1, '3B': 1 };
 function isInfPos(f) { return !!(f && f.p && INF_POS[f.p.pos]); }
+/* 내야수로 볼 야수 — 1·2·3루수·유격수에 투수·포수까지 (땅볼 분류용) */
+function fielderPosInfield(f) { return !!(f && f.p && (INF_POS[f.p.pos] || f.p.pos === 'P' || f.p.pos === 'C')); }
 function isOutPos(f) { return !!(f && f.p && (f.p.pos === 'LF' || f.p.pos === 'CF' || f.p.pos === 'RF')); }
 /* 공을 잡을 수 있는 야수로 갈아탄다 — 원래 쫓던 야수는 제자리로 돌아간다 */
 function takeOverChase(f) {
@@ -13194,8 +13247,8 @@ function updatePlay(dt) {  if (!P.active) return;
       }
       if (near && (nd + 4 < curD2 || nd < 3.2)) takeOverChase(near);
     }
-    /* 내야수가 깊은 외야까지 따라왔으면 외야수에게 넘긴다 (신고 26) */
-    if (P.chaser && !P.picked && isInfPos(P.chaser) && ball.z > DEEP_Z) {
+    /* 내야수가 내야를 넘어 깊은 곳까지 따라왔으면 외야수에게 넘긴다 (신고 26·64) */
+    if (P.chaser && !P.picked && isInfPos(P.chaser) && ball.z > 96) {
       let of = null, od = 1e9;
       for (const f of G.fielders) {
         if (!isOutPos(f) || f.cover) continue;
@@ -13213,7 +13266,7 @@ function updatePlay(dt) {  if (!P.active) return;
       const ip = chaseIntercept(ch0, sp0 * 0.94);
       P.chaser.tx = clamp(ip.x, -170, 170);
       P.chaser.tz = clamp(ip.z, 2, fenceAt(ip.x, ip.z) - 3);
-      if (isInfPos(P.chaser)) P.chaser.tz = Math.min(P.chaser.tz, DEEP_Z + 6);   // 내야수 추격 깊이 상한 (신고 26)
+      if (isInfPos(P.chaser)) P.chaser.tz = Math.min(P.chaser.tz, 102);   // 내야수 추격 깊이 상한 (땅볼은 내야를 넘어 120ft까지 쫓지 않는다 — 2026-12-14.4)
       /* 투수는 마운드 구역 밖으로 추격 목표를 잡지 않는다 (신고 35).
          공이 구역을 벗어나면 목표를 구역 경계까지 줄여 두고, 가까운 내야수가 이어받는다. */
       if (P.chaser.p && P.chaser.p.pos === 'P' && !pitcherCanField(P.chaser.tx, P.chaser.tz)) {
@@ -13347,7 +13400,8 @@ function updatePlay(dt) {  if (!P.active) return;
         P.lastLand = { x: ball.x, z: ball.z };
         /* 공을 잡은 뒤 자세를 잡고(gather) 던진다 — 잡자마자 송구하지 않는다 */
         ch.pose = 'catch'; ch.spd = 0; ch.tx = ch.x; ch.tz = ch.z;
-        P.gatherAt = P.t + (isCatcher(ch) ? 0.10 : (Math.hypot(ch.x, ch.z) < 86 ? 0.17 : 0.26)) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.035;
+        P.gatherAt = P.t + (isCatcher(ch) ? 0.10 : (Math.hypot(ch.x, ch.z) < 86 ? 0.17 : 0.26)) + (4 - ((ch.p && ch.p.fld) || 3)) * 0.035
+          + (P.hit && P.hit.swing === 'BUNT' ? 0.12 : 0);   // 번트는 달려들어 맨손으로 집어야 한다 (신고 63)
       }
     }
     if (P.t > 6.5 && !P.picked) { P.picked = true; FSCENE.ball = null; P.lastLand = { x: ball.x, z: ball.z }; P.gatherAt = P.t + 0.4; }
@@ -13367,18 +13421,38 @@ function updatePlay(dt) {  if (!P.active) return;
     if (r.wait > 0) { r.wait -= dt; continue; }
     /* 자동 주루 억까 방지 (BUILD 2026-12-11.3 · "주루도 억까 줄게")
        야수가 이미 공을 쥐었고 다음 루로의 송구가 확실히 빠르면, 60%를 넘기기 전에 돌아선다.
-       (어정쩡하게 나가다 송구에 아웃되던 진루) */
-    if (!r.manual && !r.tagging && r.dir > 0 && !r.isBatter && r.u > 0.04 && r.u < 0.60 &&
-        r.target > r.from && P.holder && !P.throw) {
+       (어정쩡하게 나가다 송구에 아웃되던 진루)
+       단, 포스가 걸린 주자는 돌아설 수 없다 — 안타에서 1루 주자가 2루로 가는 중이면
+       타자가 1루를 채우므로 되돌아가면 수비가 공을 잡고도 아웃을 못 잡는 이상한 장면이 된다. */
+    if (!r.manual && !r.tagging && !r.tagUp && P.type !== 'flyout' && r.dir > 0 && !r.isBatter && r.u > 0.08 && r.u < 0.60 &&
+        r.target > r.from && P.holder && !P.throw && !isForcedAt(r, r.target)) {
       const nb0 = Math.min(4, r.from + 1);
       const tgt0 = baseTarget(nb0);
       const h0 = P.holder;
       const dTF = Math.hypot(h0.x - tgt0.x, h0.z - tgt0.z);
-      const throwT0 = clamp(dTF / throwArmOf(h0), 0.40, 2.3) + 0.22;   /* 자세 + 태그 */
+      const throwT0 = throwTime(dTF, throwArmOf(h0)) + 0.22;   /* 자세 + 태그 */
       const runT0 = (1 - r.u) * r.legDur;
       if (throwT0 + 0.22 < runT0) {
         r.dir = -1; r.target = r.from; r.maxU = undefined; r.done = false;
         try { diag('runBack', { r: r.p.n, from: r.from, u: r2(r.u), need: r2(runT0), thr: r2(throwT0) }); } catch (e) { }
+        continue;
+      }
+    }
+    /* 타자 주자: 2루를 노리다 확실히 늦으면 1루로 돌아선다 (신고 54·55·65)
+       야수가 공을 쥔 뒤 2루 송구가 자기 도착보다 0.3초 이상 빠르고, 되돌아가는 편이
+       안전하면(1루 송구가 더 느리면) 미련 없이 1루로 돌아 1루타로 만든다.
+       (전에는 2루타 판정이 나면 무조건 2루로 달려 3~5초 차이로 아웃됐다) */
+    if (!r.manual && !r.tagging && r.isBatter && r.from === 1 && r.dir > 0 && r.target === 2 &&
+        r.u > 0.02 && r.u < 0.85 && P.holder && !P.throw && !P.wallHit && !P.fenceRebound) {
+      const h1 = P.holder, arm1 = throwArmOf(h1);
+      const tb2 = baseTarget(2), tb1 = baseTarget(1);
+      const thr2 = clamp(Math.hypot(h1.x - tb2.x, h1.z - tb2.z) / arm1, 0.40, 2.3) + 0.30;
+      const thr1 = clamp(Math.hypot(h1.x - tb1.x, h1.z - tb1.z) / arm1, 0.40, 2.3) + 0.30;
+      const run2 = (1 - r.u) * r.legDur;
+      const run1 = r.u * r.legDur + 0.15;              // 돌아서 1루까지
+      if (thr2 + 0.30 < run2 && run1 + 0.12 < thr1) {
+        r.dir = -1; r.target = 1; r.maxU = undefined; r.done = false;
+        try { diag('batterHold', { r: r.p.n, u: r2(r.u), need: r2(run2), thr: r2(thr2), back: r2(run1) }); } catch (e) { }
         continue;
       }
     }
@@ -13387,16 +13461,25 @@ function updatePlay(dt) {  if (!P.active) return;
       if (r.tagWait && P.t >= r.tagWait) {
         r.tagging = false; r.tagWait = 0;
         const deepFly = !!(P.type === 'flyout' && P.catchSpot &&
-          Math.hypot(P.catchSpot.x, P.catchSpot.z) > 92);
+          Math.hypot(P.catchSpot.x, P.catchSpot.z) > 78);   // 78ft만 넘어도 충분히 깊은 플라이 — 희생플라이 (2026-12-14.4: 92→78)
         const thirdTaken = P.runners.some(x => x !== r && x.from === 3 && !x.out);
         if (deepFly && r.from === 3 && !r.out) {
-          /* 희생플라이: 3루 주자가 홈으로 달린다 */
-          r.dir = 1; r.maxU = undefined; r.target = 4; r.done = false;
-          r.legDur = legTime(r.p, 3, 4);
+          /* 희생플라이: 3루 주자가 홈으로 달린다 (보수적 정지로 득점이 안 나오던 것을 고침 — 2026-12-14.4) */
+          r.dir = 1; r.maxU = undefined; r.target = 4; r.done = false; r.tagUp = true;
+          r.legDur = legTime(r.p, 3, 4) * 0.78;      // 베이스를 밟고 나가는 달리기 — 발이 이미 돌아가 있다
           banner('태그업!', r.p.n + ' 홈으로 달린다');
         } else if (deepFly && r.from === 2 && !thirdTaken && !r.out) {
-          r.dir = 1; r.maxU = undefined; r.target = 3; r.done = false;
-          r.legDur = legTime(r.p, 2, 3);
+          /* 2루 주자의 태그업: 송구가 확실히 빠르면 3루에 머물다 (아웃되던 진루) */
+          const h2 = P.holder;
+          let ok2 = true;
+          if (h2) {
+            const bt3 = baseTarget(3);
+            const d3 = Math.hypot(h2.x - bt3.x, h2.z - bt3.z);
+            const thr3 = throwTime(d3, throwArmOf(h2)) + 0.25;
+            ok2 = thr3 + 0.40 > legTime(r.p, 2, 3);
+          }
+          if (ok2) { r.dir = 1; r.maxU = undefined; r.target = 3; r.done = false; r.tagUp = true; r.legDur = legTime(r.p, 2, 3) * 0.82; }
+          else r.done = true;
         } else {
           r.done = true;
         }
@@ -13459,7 +13542,7 @@ function updatePlay(dt) {  if (!P.active) return;
         /* 베이스에 닿아도 태그업 기회는 남는다: 그 자리에 서서 판단한다.
            사람 팀은 '진루' 신호를 기다리고, CPU 주자는 잠깐 뒤 스스로 출발한다. */
         r.dir = 1; r.maxU = 0; r.done = false; r.target = r.from;
-        if (!r.tagWait) r.tagWait = P.t + (r.team === 'A' ? 1.45 : 0.80);
+        if (!r.tagWait) r.tagWait = P.t + 0.40;   // 포구 뒤 한 박자만 보고 달린다 (2026-12-14.4: 0.85/0.65→0.40)
       } else {
         r.dir = 1; r.done = true;
       }
@@ -13562,7 +13645,7 @@ function updatePlay(dt) {  if (!P.active) return;
         P.holder = P.throw.cut;          // 중계수가 공을 쥔다 — 지나가는 주자를 태그할 수 있다
         beep('mitt');
         if (P.throw.cut.p) banner('중계 플레이', P.throw.cut.p.n + ' 공을 받았다');
-        P.nextAt = P.t + 0.20;
+        P.nextAt = P.t + 0.44;   // 중계수는 잡고 돌아서서 던진다 (2026-12-14.4: 0.20→0.44)
       } else {
         beep('mitt');
         /* 베이스로 달려든 야수가 공을 받는다 — 받는 장면이 화면에 남는다 */
@@ -13610,6 +13693,7 @@ function updatePlay(dt) {  if (!P.active) return;
       if (G.outs >= 3) { P.endAt = P.t + 0.8; }
       else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.75; }
       else if (P.type === 'flyout' && !P.runners.some(r => r.tagPending) &&
+        !P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target > r.from) &&
         !(P.cutDone && P.relayBase && P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === P.relayBase))) {
         /* 플라이 아웃: 타자 아웃은 이미 잡혔다. 한 번 던졌으면 더 돌리지 않고 정리한다
            (중계→다시 중계로 플레이가 11초까지 늘어지던 것을 막는다).
@@ -13785,6 +13869,9 @@ function pickLiveThrowTarget() {
     if (!throwCanOut(r, base)) continue;
     const eta = etaTo(r, base);
     if (eta === null) continue;
+    /* 이미 그 베이스에 닿아 선 주자(비스 포스)에게는 송구하지 않는다 — 태그업 뒤
+       베이스에 돌아와 있는 주자에게 던져 '아웃→세이프'가 뒤집히던 장면 (2026-12-14.4) */
+    if (r.dir < 0 && r.u < 0.25 && !isForcedAt(r, base) && base >= 1 && base <= 3) continue;
     if (!cpuThrowBeats(base, 0.04)) continue;
     if (isForcedAt(r, base) && eta < fm) { fm = eta; force = base; }
     else if (eta < bm) { bm = eta; best = base; }
@@ -13903,7 +13990,7 @@ function chooseThrowBase() {
     if (lead && ch) {
       const tgt = baseTarget(2);
       const d = Math.hypot(ch.x - tgt.x, ch.z - tgt.z);
-      const dur = clamp(d / throwArmOf(ch), 0.40, 2.3) + throwWind(d);
+      const dur = throwTime(d, throwArmOf(ch)) + throwWind(d);
       const eta = etaTo(lead, 2);
       if (eta !== null && dur + 0.10 < eta) return 2;
     }
@@ -13959,6 +14046,12 @@ function startThrow(base, forced, ai) {
   if (ai && base && !contestFor(base)) {
     P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null;
     return false;
+  }
+  /* 달려오는 주자가 타구가 허락한 진루 중이면(아웃 승부가 없는 진루) 던지지 않고 공을 쥐고 기다린다.
+     전에는 같은 루로 계속 다시 던져 공만 왔다갔다했다 (2026-12-14.4) */
+  if (ai && base) {
+    const c0 = contestFor(base);
+    if (c0 && !throwCanOut(c0.runner, base)) { P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null; return false; }
   }
   /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
   if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return false; }
@@ -14027,7 +14120,9 @@ function startThrow(base, forced, ai) {
   const dpRelay = !!P.quickThrow;              // 2루를 거친 병살 중계
   const wind = dpRelay ? 0.02 : throwWind(d);   // 병살 중계는 발놀림이 빠르다
   P.quickThrow = false;
-  let dur = clamp(d / arm, 0.42, 2.3) + wind + gather;
+  let dur = throwTime(d, arm) + wind + gather;
+  /* 담장을 맞고 되돌아온 공은 줍고 돌아서는 시간이 더 걸린다 — 2루타가 아웃되지 않게 (2026-12-14.4) */
+  if (P.fenceRebound || P.wallHit) dur += 0.45;
   if (dpRelay) dur *= 0.88;                     // 2루 턴 뒤 1루 송구는 릴리스가 더 빠르다 (6-4-3 완성)
   /* ---- 송구 정확도: 수비력이 낮거나 급하면 베이스를 벗어난다 (원작 Errors On) ---- */
   let tx1 = tgt.x, tz1 = tgt.z, over = false;
@@ -14080,8 +14175,10 @@ function startThrow(base, forced, ai) {
     const hitType = (P.type === 'single' || P.type === 'double' || P.type === 'triple' || P.type === 'hr');
     if (c.runner.isBatter && base === 1 && hitType) skip = true;   // 안타에서 타자의 1루 도달은 세이프
     else if (!throwCanOut(c.runner, base)) {
-      const margin0 = c.eta - (dur + (c.forced ? 0.02 : 0.11));
-      skip = margin0 < 0.34;                 /* 아슬아슬하면 세이프 — 자동 주루 억까 방지 (2026-12-11.3) */
+      /* 타구가 허락한 진루(안타 1루·2루타 2루)는 아웃 승부를 열지 않는다.
+         전에는 송구가 0.34초만 빨라도 아웃을 선언해, 2루타성 타구가 '2루에서 아웃'되던
+         결과 이상(선고 54·55·65)의 큰 부분이었다 — 2026-12-14.4 부터 허락된 진루는 세이프. */
+      skip = true;
     }
   }
   // forced outs need only the base; tag outs need the ball a beat earlier
@@ -14090,7 +14187,7 @@ function startThrow(base, forced, ai) {
     runner: c.runner, base: base, forced: c.forced, margin: margin, tag: !c.forced,
     /* 귀루 중인 주자를 태그로 잡으려면 송구가 한 발 더 빨라야 한다 — 돌아서는 순간 사라지는
        더블아웃 억까 방지 (2026-12-11.3) */
-    out: (dur + (c.forced ? 0.02 : 0.11) + (c.runner && c.runner.tagging ? 0.12 : 0)) < c.eta + (P.throw.relay ? 0.26 : 0), done: false
+    out: (dur + tagPen(base, c.forced) + (c.runner && c.runner.tagging ? 0.12 : 0)) < c.eta + (P.throw.relay ? 0.26 : 0), done: false
   } : null;
   /* 아슬아슬한 승부(0.3초 이내)는 원작처럼 담장 전광판 리플레이로 다시 보여 준다 */
   if (P.verdict && (Math.abs(margin) < 0.30 || base === 4)) P.closePlay = true;
@@ -14272,6 +14369,16 @@ function endPlay() {
     banner('득점 무효', '3아웃 · 포스 아웃');
   }
 
+  /* 실제로 밟은 베이스로 타구 종류를 정리한다 (신고 54·55 '결과 이상')
+     2루타·3루타 판정이었는데 타자 주자가 못 가고 앞 베이스에 머물렀으면 그 타구는 그만큼의 안타다. */
+  if (P.type === 'double' || P.type === 'triple') {
+    const brT = P.runners.find(r => r.isBatter);
+    if (brT && !brT.out && !(P.errors > 0) && !P.errGround && !P.errFly) {
+      const got = brT.scored ? 4 : brT.from;
+      if (P.type === 'double' && got <= 1) P.type = 'single';
+      else if (P.type === 'triple' && got <= 2) P.type = (got <= 1 ? 'single' : 'double');
+    }
+  }
   const st = statOf(P.hit.batter);
   st.ab++;
   const isHit = (P.type === 'hr' || P.type === 'single' || P.type === 'double' || P.type === 'triple');
