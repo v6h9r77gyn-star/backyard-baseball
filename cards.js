@@ -20,6 +20,10 @@
      투수: [ID, 이름, 등급, 투구손(L/R), 투구폼(OV/TQ/SD/UN), 구속, 구위, 변화]
      · 브론즈·실버는 원본 표 그대로, 골드·다이아·플래티넘·레전드는 세 스탯에서 각각 10을 뺀 값이다
        (평균 OVR 골드 ~70 · 다이아 ~80 · 플래티넘 ~85 · 레전드 ~90).
+     · BUILD 2026-12-14.2 — 아래 표 값은 그대로 두고, 카드를 만드는 단계에서
+       다이아(+2)·플래티넘·레전드(+5) 카드의 모든 능력치(파워·정확·주루 / 구속·구위·변화 · 수비)를 올린다
+       (지시 38·39·40 "모든 다이아 플레 레전드 능력치 2씩올려" + 42·43 "플래티넘과 레전드는 스탯 3씩 더올려").
+       표를 손대지 않으므로 카드 ID·등급·이름·팩 확률은 그대로이고, CPU 전용 카드는 아래 CPU_STAT_BONUS 로 따로 +2 한다.
      ============================================================ */
   var BAT = [
     ["H121","Johnny Bench","L","C","R",93,87,65],["H122","Yogi Berra","L","C","L",87,91,59],["H124","Lou Gehrig","L","1B","L",97,97,71],
@@ -279,9 +283,15 @@
     return h >>> 0;
   }
   function cl(v, a, b) { return v < a ? a : (v > b ? b : v); }
-  var STAT_CAP = 120;            /* 카드 능력치 상한 — 훈련(15훈 × +2 = 최대 +30)과 강화(최대 +10)를 더해도 잘리지 않는 값.
-                                    레전드 97 + 15훈(+30) + 10강 = 137 → 120, 골드 70 + 30 + 10 = 110.
+  var STAT_CAP = 120;            /* 카드 능력치 상한 — 훈련(15훈 × +2 = 최대 +30)과 강화(최대 +20)를 더해도 잘리지 않는 값.
+                                    레전드 99 + 15훈(+30) + 5강(+20) = 149 → 120, 골드 70 + 30 + 20 = 120.
                                     엔진 매핑 rat() 도 이 상한까지 받는다 (BUILD 2026-12-10.6) */
+  /* 다이아·플래티넘·레전드 카드의 능력치 일괄 상향 (BUILD 2026-12-14.2 · 지시 38·39·40·42·43)
+     · 다이아 +2, 플래티넘·레전드 +5 (지시 42·43 "플래티넘과 레전드는 스탯 3씩 더올려" → 2+3)
+     카드 표(원본)는 그대로 두고 카드를 만드는 mkBatter/mkPitcher 와 파생 수비력(fieldRating)에서만 더한다.
+     → 보관함·라인업·팩·상대 덱·OVR 이 모두 같은 값을 본다. 훈련·강화 위에 그대로 쌓인다. */
+  var GRADE_STAT_BONUS = { D: 2, P: 5, L: 5 };
+  function gradeStatBonus(g) { return GRADE_STAT_BONUS[g] || 0; }
 
   /* 영문 풀네임 → 화면용 짧은 이름 (Ohtani, Witt Jr., De La Cruz …) */
   function shortName(full) {
@@ -308,13 +318,16 @@
   function fieldRating(grade, pos, spd) {
     var base = ({ L: 70, P: 66, D: 62, G: 60, S: 52, B: 44 })[grade] || 44;
     var adj = { C: 8, SS: 6, CF: 4, '2B': 3, '3B': 2, RF: 0, LF: 0, '1B': -2, DH: -10, P: 0 };
-    return Math.round(cl(base + (adj[pos] || 0) + ((spd || 50) - 50) * 0.15, 40, STAT_CAP));
+    /* 인자로 받은 주루가 이미 등급 보너스를 입은 값이므로, 기준값에도 같은 보너스를 더해
+       수비력도 다른 능력치와 똑같이 +2 가 된다 (effCard·cardWithBonus 가 다시 계산해도 동일) */
+    return Math.round(cl(base + gradeStatBonus(grade) + (adj[pos] || 0) + ((spd || 50) - 50) * 0.15, 40, STAT_CAP));
   }
 
   function mkBatter(row, isBase) {
+    var gb = gradeStatBonus(row[2]);
     var c = {
       id: row[0], nm: row[1], g: row[2], pos: row[3], bat: row[4],
-      pow: row[5], acc: row[6], spd: row[7], kind: 'bat', base: !!isBase
+      pow: (+row[5] || 0) + gb, acc: (+row[6] || 0) + gb, spd: (+row[7] || 0) + gb, kind: 'bat', base: !!isBase
     };
     c.hand = c.bat;
     c.fld = fieldRating(c.g, c.pos, c.spd);
@@ -323,9 +336,10 @@
     return c;
   }
   function mkPitcher(row, isBase) {
+    var gb = gradeStatBonus(row[2]);
     var c = {
       id: row[0], nm: row[1], g: row[2], pos: 'P', hand: row[3], form: row[4],
-      velo: row[5], stuff: row[6], brk: row[7], kind: 'pit', base: !!isBase
+      velo: (+row[5] || 0) + gb, stuff: (+row[6] || 0) + gb, brk: (+row[7] || 0) + gb, kind: 'pit', base: !!isBase
     };
     c.fld = fieldRating(c.g, 'P', 50);
     c.short = shortName(c.nm);
@@ -913,14 +927,15 @@
   /* ============================================================
      3.6 카드 강화 (+0 → +5강)
      · 1회 100P, 0→1 90% · 1→2 70% · 2→3 50% · 3→4 40% · 4→5 20%
-     · 성공하면 사용자가 고른 능력치 1종 +2 (5강까지 = 총 +10)
+     · 성공하면 사용자가 고른 능력치 1종 +4 (5강까지 = 총 +20, BUILD 2026-12-14.2 · 이전은 +2/총 +10)
      · 실패하면 보유 카드 1장 삭제 (1장뿐이면 보유 목록·훈련·강화·라인업에서 정리)
      · 시작 기본 13명(base) 카드는 게임 진행 보호를 위해 강화 대상에서 뺐다
      ============================================================ */
   var ENH_MAX = 5;
   var ENH_COST = 100;
   var ENH_PCT = [0.90, 0.70, 0.50, 0.40, 0.20];   /* ENH_PCT[현재 단계] = 다음 단계 성공 확률 */
-  var ENH_ADD = 2;                                  /* 성공 1회당 +2 */
+  var ENH_ADD = 4;                                  /* 성공 1회당 +4 (BUILD 2026-12-14.2 · 지시 38·39·40) */
+  var ENH_ADD_OLD = 2;                              /* 2026-12-14.1 이전에 쌓인 강화분의 1강당 상승량 — 옛 저장값 검증용 */
   /* --- 강화 성공 판정 예외 (BUILD 2026-12-11.9) ---
      지시받은 한 계정의 다이아(D) 카드와 Fred McGriff(H237) 카드는
      화면에 보이는 확률(ENH_PCT)은 그대로 두고 실제 성공 판정만 0으로 둔다.
@@ -987,6 +1002,12 @@
     if (r && r.add) Object.keys(r.add).forEach(function (k) { var v = Math.round(+r.add[k] || 0); if (v > 0) o[k] = v; });
     return o;
   }
+  /* 지금까지 강화로 오른 능력치 합 — 옛 강화분(+2/강)과 새 강화분(+4/강)이 섞여도 실제 값을 그대로 보여 준다 */
+  function enhSum(id) {
+    var a = enhAdd(id), s = 0;
+    Object.keys(a).forEach(function (k) { s += a[k]; });
+    return s;
+  }
   /* 다음 강화 성공 확률 (0~1) — 5강이면 0 */
   function enhPct(id) { var lv = enhLv(id); return lv >= ENH_MAX ? 0 : ENH_PCT[lv]; }
   /* 강화 가능한 카드인가 — 기본 13명은 제외 */
@@ -1012,8 +1033,10 @@
         if (!first && v) first = p;
         if (v) { add[p] = v; sum += v; }
       });
-      /* 저장된 배분 합이 단계×2 와 다르면(옛 저장·변조) 모자란 만큼/넘치는 만큼을 한 곳에서 맞춘다 */
+      /* 저장된 배분 합이 단계×4 와 다르면(옛 저장·변조) 모자란 만큼/넘치는 만큼을 한 곳에서 맞춘다.
+         옛 저장(+2/강)은 단계×2 ~ 단계×4 범위라 그대로 살리고, 범위를 벗어난 깨진 값만 새 단위로 다시 맞춘다. */
       var need = lv * ENH_ADD - sum;
+      if (sum >= lv * ENH_ADD_OLD && sum <= lv * ENH_ADD) need = 0;   /* 옛 강화분 보존 */
       if (!first) first = pool[0];
       if (need > 0) add[first] = (add[first] || 0) + need;
       else if (need < 0) {
@@ -1125,7 +1148,8 @@
     return res;
   }
 
-  /* 강화 실행 — 성공하면 고른 능력치 +2·단계+1, 실패하면 카드 1장 삭제 */
+  /* 강화 실행 — 성공하면 고른 능력치 +4·단계+1, 실패하면 카드 1장 삭제
+     (BUILD 2026-12-14.2 · 지시 38·39·40 "강화시 능력치 4 상승으로 해". 이전은 +2) */
   function enhance(id, statKey) {    var c = byId(id);
     if (!c) return { ok: false, why: '카드를 찾을 수 없어요' };
     if (c.base) return { ok: false, why: '기본 13명 카드는 강화할 수 없어요 — 뽑기에서 얻은 카드부터' };
@@ -1753,8 +1777,24 @@
     P191: ['FF', 'CT', 'SL', 'CH']      /* Aroldis Chapman (골드) — 포심 · 커터 · 슬라이더 · 체인지업 */
   };
 
-  function playerOf(card0, pos) {
+  /* 🔻 임예잡기 몰래 -5 (BUILD 2026-12-14.2 · 지시 44·45·46 "임예잡기가 획득한 다이아 몰래 모든 능력치 5씩 내려")
+     · 지정 계정(닉네임 '임예잡기' 또는 UID cb3a2df9-…)이 **보유한 다이아(D) 카드**만 대상
+     · 보관함·카드 상세·라인업에 보이는 숫자(cv · ovrOf)는 그대로 두고,
+       **실제 경기 엔진에 넣는 능력치(playerOf 의 bat/pow/spd/fld · vel/ctl/brk)에서만 -5**
+     · 다른 계정·관리자·CPU·상대 덱은 영향 없다.
+     · 계정 판별은 강화 예외(enhNoWin)와 같은 방식(BYBAcct.me 의 닉네임/UID)을 쓴다. */
+  var STEALTH_DROP = 5;
+  function stealthAccount() { return enhHoldAccount(); }
+  function stealthDrop(card) {
+    if (!card || card.cpu || card.base) return 0;
+    if (card.g !== 'D') return 0;
+    return stealthAccount() ? STEALTH_DROP : 0;
+  }
+  function playerOf(card0, pos, mine) {
     var card = effCard(card0);          /* 훈련 보너스가 실제 경기 능력치에 들어간다 */
+    /* 내 팀 카드일 때만 몰래 깎는다 (보관함·카드 상세는 cv·ovrOf 를 쓴다) */
+    var drop = mine ? stealthDrop(card) : 0;
+    function r(v) { return rat((+v || 0) - drop); }
     var v = visualFor(card);
     var p = {
       n: card.short, full: card.nm, cardId: card.id, grade: card.g, kind: card.kind,
@@ -1765,14 +1805,14 @@
     };
     if (card.kind === 'pit') {
       p.bat = 1.30; p.pow = 1.15; p.spd = 1.50;
-      p.fld = rat(card.stuff);
-      p.vel = rat(card.velo); p.ctl = rat(card.stuff); p.brk = rat(card.brk);
+      p.fld = r(card.stuff);
+      p.vel = r(card.velo); p.ctl = r(card.stuff); p.brk = r(card.brk);
       p.arm = FORM_ARM[card.form] || 'three';
       p.trait = FORM_FULL[card.form] + ' · ' + HAND_NAME[card.hand];
       /* 구종 세트 고정 카드 — arsenalFor() 가 이 배열을 그대로 쓴다 (p._arsenal 우선) */
       if (PITCH_SET[card.id]) p._arsenal = PITCH_SET[card.id].slice();
     } else {
-      p.bat = rat(card.acc); p.pow = rat(card.pow); p.spd = rat(card.spd); p.fld = rat(card.fld);
+      p.bat = r(card.acc); p.pow = r(card.pow); p.spd = r(card.spd); p.fld = r(card.fld);
       p.trait = card.pos + ' · ' + BAT_NAME[card.bat];
     }
     if (!BAT_STYLE[p.n]) BAT_STYLE[p.n] = batStyleFor(card);
@@ -1801,7 +1841,7 @@
   function makePlayer(id, pos) {
     var c = byId(id);
     if (!c || !owned(c.id)) return null;
-    var p = playerOf(c, pos);
+    var p = playerOf(c, pos, true);          /* 내 팀 카드 — 임예잡기 다이아는 몰래 -5 (지시 44·45·46) */
     p.n = uniqueName(p);
     try { ROSTER_POS[p.n] = naturalPos(c); } catch (e) { }
     return p;
@@ -1868,6 +1908,9 @@
      4-b. 난이도별 상대 팀 로스터
      · 네 난이도 모두 **CPU 전용 선수 카드**(플레이어 카드풀과 별개 ID `X0xx`~`X3xx`)를 쓴다.
        플레이어가 보유한 카드(브론즈 `H090` 등)의 스탯은 절대 건드리지 않는다.
+     · BUILD 2026-12-14.2 — 네 팀 모두 각 능력치를 **+2 더** 올렸다(CPU_STAT_BONUS = 2 · 지시 42·43).
+       로스터 17명(타자 12+투수 5) 평균: 쉬움 55→57 · 보통 72→74 · 어려움 81→83 · 매우 어려움 96→98.
+       화면의 `로스터 평균`(타순 9+후보 3+투수 전원): +2 씩 같이 올라간다.
      · BUILD 2026-12-10.4 — 네 팀 모두 각 능력치를 +3 상향했다.
        로스터 17명(타자 12+투수 5) 평균: 쉬움 52→55 · 보통 69→72 · 어려움 78→81 · 매우 어려움 93→96.
        화면의 `로스터 평균`(타순 9+후보 3+투수 전원 = 쉬움 15명 · 나머지 17명): 쉬움 55 · 보통 72 · 어려움 81 · 매우 어려움 96.
@@ -1877,14 +1920,20 @@
      ============================================================ */
   var CPU_BY_ID = {};
   var CPU_ROSTER_CACHE = {};
+  /* CPU 전용 카드 일괄 상향 (BUILD 2026-12-14.2 · 지시 42·43 "모든 cpu 오버롤 2씩 올리고")
+     네 난이도(쉬움·보통·어려움·매우 어려움) 로스터의 타자·후보·투수·불퍌 모든 카드의
+     능력치(파워·정확·주루·수비 / 구속·구위·변화)에 +2. 난이도별 다른 타격·수비 계수는 그대로 둔다. */
+  var CPU_STAT_BONUS = 2;
   function cpuBat(id, nm, pos, bat, pow, acc, spd, fld, g) {
-    var c = mkBatter([id, nm, g || 'G', pos, bat, pow, acc, spd], false);
-    c.cpu = true; c.fld = cl(fld, 40, 110);
+    var b = CPU_STAT_BONUS;
+    var c = mkBatter([id, nm, g || 'G', pos, bat, (+pow || 0) + b, (+acc || 0) + b, (+spd || 0) + b], false);
+    c.cpu = true; c.fld = cl((+fld || 0) + b, 40, 110);
     CPU_BY_ID[id] = c;
     return c;
   }
   function cpuPit(id, nm, hand, form, velo, stuff, brk, g) {
-    var c = mkPitcher([id, nm, g || 'G', hand, form, velo, stuff, brk], false);
+    var b = CPU_STAT_BONUS;
+    var c = mkPitcher([id, nm, g || 'G', hand, form, (+velo || 0) + b, (+stuff || 0) + b, (+brk || 0) + b], false);
     c.cpu = true;
     CPU_BY_ID[id] = c;
     return c;
@@ -1905,7 +1954,7 @@
     return CPU_ROSTER_CACHE[tier];
   }
   /* 쉬움 — 옆집 꼬마들. 플레이어 브론즈 카드와 같은 이름·포지션이지만 CPU 전용 카드로 따로 만들어
-     보유 카드 스탯은 그대로 두고 상대만 +3 한다 (브론즈 OVR 49~55 → 52~58) */
+     보유 카드 스탯은 그대로 두고 상대만 +3 한다 (브론즈 OVR 49~55 → 52~58 · 2026-12-14.2 에 +2 더 = 54~60) */
   cpuRoster(0, '옆집 꼬마들', '쉬움',
     [['Jung Hoo Lee', 'CF', 'L', 43, 67, 57, 52], ['Jeff McNeil', '2B', 'L', 45, 63, 55, 50],
      ['Nathaniel Lowe', '1B', 'L', 51, 61, 43, 43], ['Masyn Winn', 'SS', 'R', 47, 55, 63, 55],
@@ -1915,7 +1964,7 @@
     [['Ceddanne Rafaela', '2B', 'R', 51, 53, 69, 52], ['Luis Arraez', 'LF', 'L', 45, 69, 53, 47], ['Spencer Torkelson', '1B', 'R', 63, 53, 45, 44]],
     [['Kyle Hendricks', 'R', 'TQ', 43, 51, 61], ['Jordan Montgomery', 'L', 'TQ', 49, 55, 59], ['Seth Lugo', 'R', 'OV', 53, 57, 63]],
     [], 'B', '브론즈');
-  /* 보통 — 예전 '어려움' 수준 (OVR 67~77) */
+  /* 보통 — 예전 '어려움' 수준 (OVR 67~77 · +2 상향 적용) */
   cpuRoster(1, '옆집 라이벌', '보통',
     [['번개', 'CF', 'R', 75, 77, 79, 81], ['솔개', '2B', 'L', 71, 79, 73, 77],
      ['무쇠', '1B', 'R', 83, 75, 59, 73], ['물결', 'SS', 'S', 69, 81, 77, 79],
@@ -1925,7 +1974,7 @@
     [['잔디', '2B', 'R', 69, 75, 69, 75], ['들꽃', 'LF', 'L', 67, 77, 65, 73], ['먼지', '1B', 'R', 77, 71, 53, 71]],
     [['강철', 'R', 'OV', 77, 75, 71], ['서리', 'L', 'TQ', 73, 77, 73], ['안개', 'R', 'SD', 71, 75, 79]],
     [['고추', 'R', 'OV', 75, 73, 71], ['이슬', 'L', 'TQ', 69, 75, 77]]);
-  /* 어려움 — 예전 '매우 어려움'(골드 올스타) 수준 (OVR 75~87) */
+  /* 어려움 — 예전 '매우 어려움'(골드 올스타) 수준 (OVR 75~87 · +2 상향 적용) */
   cpuRoster(2, '옆집 올스타', '어려움',
     [['폭풍', 'CF', 'R', 83, 85, 87, 91], ['천둥', '2B', 'S', 79, 87, 81, 89],
      ['화강암', '1B', 'L', 91, 83, 65, 85], ['회오리', 'SS', 'R', 77, 87, 85, 91],
@@ -1935,7 +1984,7 @@
     [['한울', '2B', 'R', 81, 83, 75, 85], ['가람', 'CF', 'L', 77, 85, 79, 87], ['노을', 'RF', 'R', 85, 79, 61, 83]],
     [['마그마', 'R', 'OV', 89, 85, 81], ['빙하', 'L', 'TQ', 83, 87, 85], ['유성', 'R', 'SD', 85, 83, 89]],
     [['파도', 'R', 'OV', 85, 81, 81], ['서리', 'L', 'TQ', 81, 85, 87]]);
-  /* 매우 어려움 — 새 최상단. 전설 카드 (OVR 91~100) */
+  /* 매우 어려움 — 새 최상단. 전설 카드 (OVR 91~100 · +2 상향 적용) */
   cpuRoster(3, '옆집 전설', '매우 어려움',
     [['극광', 'CF', 'R', 95, 99, 99, 99], ['뢰신', '2B', 'S', 95, 100, 95, 99],
      ['강철왕', '1B', 'L', 102, 99, 83, 97], ['질풍', 'SS', 'R', 91, 100, 99, 101],
@@ -2216,7 +2265,7 @@
     }).join('');
     var act = '';
     if (max) {
-      act = '<div class="trnote">5강 풀강 — 더 강화할 수 없습니다 (최대 +5강 · 능력치 +' + (ENH_MAX * ENH_ADD) + ')</div>';
+      act = '<div class="trnote">5강 풀강 — 더 강화할 수 없습니다 (최대 +5강 · 능력치 최대 +' + (ENH_MAX * ENH_ADD) + ')</div>';
     } else if (enhArmed) {
       act = '<div class="enconf">' + (adm
           ? '관리자 계정은 <b>실패 없이 무조건 성공</b>합니다. 강화할까요?'
@@ -2228,7 +2277,7 @@
     }
     return '<div class="enbox">' +
       '<div class="trhd"><span>강화 <b>+' + elv + '강</b> / +5</span><em>' +
-        (adm ? (max ? '' : '관리자 · 성공 100%') : (elv ? '능력치 +' + (elv * ENH_ADD) : (max ? '' : '성공 ' + Math.round(pct * 100) + '%'))) + '</em></div>' +
+        (adm ? (max ? '' : '관리자 · 성공 100%') : (elv ? '능력치 +' + enhSum(c.id) : (max ? '' : '성공 ' + Math.round(pct * 100) + '%'))) + '</em></div>' +
       (gainTxt ? '<div class="trgain">' + gainTxt + '</div>' : '') +
       (max ? '' : '<div class="enpick">' + picks + '</div>') +
       (max ? '' : (adm

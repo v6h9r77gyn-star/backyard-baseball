@@ -284,12 +284,21 @@
 
   async function bugReports(limit) {
     need();
+    const base = "id, kind, title, body, context, nickname, email, user_id, created_at, diag";
+    const full = "id, kind, title, body, context, nickname, email, user_id, created_at, diag, status, resolved_at, note";
     let res = await sb
       .from("bug_reports")
-      .select("id, kind, title, body, context, nickname, email, user_id, created_at, diag")
+      .select(full)
       .order("created_at", { ascending: false })
       .limit(limit || 50);
-    /* diag 컬럼이 없는 예전 스키마면 컬럼 없이 다시 읽는다 */
+    /* status/resolved_at/note 컬럼이 없는 예전 스키마면 컬럼 없이, 그다음 diag 도 없이 다시 읽는다 */
+    if (res.error && /status|resolved_at|note|column|schema/i.test(res.error.message || "")) {
+      res = await sb
+        .from("bug_reports")
+        .select(base)
+        .order("created_at", { ascending: false })
+        .limit(limit || 50);
+    }
     if (res.error && /diag/i.test(res.error.message || "")) {
       res = await sb
         .from("bug_reports")
@@ -299,6 +308,50 @@
     }
     if (res.error) throw res.error;
     return res.data || [];
+  }
+
+  /* 내가 보낸 신고 + 처리 상태 (BUILD 2026-12-14.2 · 지시 41)
+   * 로그인 사용자 본인의 신고만 RLS 로 읽힌다(bug_reports select own).
+   * 컬럼(status·resolved_at·note)이 없는 예전 스키마에서는 상태 없이 목록만 돌려준다. */
+  async function myBugReports(limit) {
+    need();
+    const u = await currentUser();
+    if (!u) return [];
+    let res = await sb
+      .from("bug_reports")
+      .select("id, kind, title, status, resolved_at, note, created_at")
+      .eq("user_id", u.id)
+      .order("created_at", { ascending: false })
+      .limit(limit || 20);
+    if (res.error && /status|resolved_at|note|column|schema/i.test(res.error.message || "")) {
+      res = await sb
+        .from("bug_reports")
+        .select("id, kind, title, created_at")
+        .eq("user_id", u.id)
+        .order("created_at", { ascending: false })
+        .limit(limit || 20);
+    }
+    if (res.error) throw res.error;
+    return res.data || [];
+  }
+
+  /* 관리자 — 신고 처리 상태 바꾸기 (BUILD 2026-12-14.2 · 지시 41)
+   *   resolveBug({ id: 65, status: 'done' | 'open', note: '처리 메모(선택)' })
+   * bug_reports update 는 RLS 정책(byb bug update admin)이 admin@baseball.com 만 허용한다. */
+  async function resolveBug(o) {
+    need();
+    const opt = o || {};
+    const id = Math.round(+opt.id || 0);
+    if (!id) throw new Error('신고 번호가 없어요');
+    const done = opt.status !== 'open';
+    const row = done
+      ? { status: 'done', resolved_at: new Date().toISOString() }
+      : { status: 'open', resolved_at: null };
+    if (opt.note !== undefined && opt.note !== null) row.note = String(opt.note).slice(0, 500);
+    const res = await sb.from("bug_reports").update(row).eq("id", id)
+      .select("id, status, resolved_at, note").maybeSingle();
+    if (res.error) throw res.error;
+    return res.data;
   }
 
   /* 관리자 — 특정 유저의 보유 카드·팩 지우기 (BUILD 2026-12-11.11)
@@ -376,6 +429,8 @@
     session: function () { return SESSION; },
     reportBug: reportBug,
     bugReports: bugReports,
+    myBugReports: myBugReports,
+    resolveBug: resolveBug,
     notices: notices,
     sendNotice: sendNotice,
     members: members,
