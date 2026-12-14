@@ -1065,7 +1065,9 @@
       }
       for (var j = 0; j < P.runners.length; j++) {
         var rr = P.runners[j];
-        if (rr.out || rr.done || rr.scored) continue;      /* 살아 있는 주자만 */
+        if (rr.out) continue;            /* 아웃된 주자만 뺀다 */
+        /* 베이스에 닿아 멈춘 주자(done)와 홈을 밟은 주자(scored)도 보낸다 —
+           전에는 둘 다 빠져서 수비 화면에서 주자가 사라졌다(홈런 트롯 때 수비 화면에 주자가 아무도 없었다). */
         r.push({
           f: rr.from | 0, b: (rr.base | 0) || 0, u: Math.round((rr.u || 0) * 100) / 100,
           n: rr.p ? rr.p.n : '', k: rr.id || ('r' + j)
@@ -1230,15 +1232,24 @@
   function startMirrorPlay() {
     RR = {}; M.lastVerdict = '';
     MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.last = 0;
-    MIRW = nowMs();
-    /* 새 플레이의 첫 스냅샷은 보간하지 않고 그 자리에 그대로 놓는다.
+    MIRW = nowMs();    /* 새 플레이의 첫 스냅샷은 보간하지 않고 그 자리에 그대로 놓는다.
        전에는 직전 플레이의 공 위치(예: 홈런 뒤 담장 밖)에서 새 타구 위치로
        보간해 공이 담장에서 홈으로 거꾸로 날아오는 장면이 생겼다 (2026-12-10.13). */
     MIR.fresh = true;
     P.ball = null;
     P.active = true; P.t = 0; P.phase = 'flight'; P.type = '';
     P.hit = P.hit || {}; P.chaser = null; P.throw = null; P.verdict = null;
-    P.outsOnPlay = 0; P.endAt = 0; P.runners = [];
+    P.outsOnPlay = 0; P.endAt = 0;
+    /* 첫 스냅이 오기 전(0.1~0.3초)에도 베이스에 서 있던 주자를 그대로 보여 준다 —
+       전에는 이 사이 주자가 화면에서 통째로 사라졌다 */
+    P.runners = [];
+    try {
+      for (var i = 0; i < G.runners.length; i++) {
+        var r = G.runners[i];
+        if (!r || !(r.base >= 1 && r.base <= 3)) continue;
+        P.runners.push({ id: 'seed' + i, p: r.p, from: r.base | 0, base: r.base | 0, u: 0, done: true, out: false, scored: false, dir: 1 });
+      }
+    } catch (e) { }
     G.phase = 'play';
     G.view = 'field'; G.viewFade = 1;
     FSCENE.trail = []; FSCENE.dust = []; FSCENE.sparks = [];
