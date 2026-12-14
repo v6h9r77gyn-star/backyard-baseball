@@ -7852,7 +7852,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-14.5';
+const BUILD = '2026-12-15.1';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -11228,6 +11228,9 @@ function closeHalf() {
   if (G.halfClosed) return;
   G.line[G.off].push(Math.max(0, G.sc[G.off] - (G.halfBase || 0)));
   G.halfClosed = true;
+  /* 실시간 대전: 수비(투구) 측이 마감한 이닝 칸을 바로 상대 화면에 알린다 —
+     교대 패킷까지 기다리면 공격 쪽 점수판이 1.5초쯤 비어 보였다 (BUILD 2026-12-15.1) */
+  try { if (window.BYB_PVP && BYB_PVP.lineChanged) BYB_PVP.lineChanged(); } catch (e) { }
 }
 /* pvp.js 가 반이닝 교대 패킷을 받을 때도 같은 마감을 부를 수 있게 열어 둔다 (9차 보고 N9-1) */
 window.BYB_HOOKS = {
@@ -19388,6 +19391,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-14a"></script>
+<script src="pvp.js?v=2026-12-15a"></script>
 </body>
 </html>
