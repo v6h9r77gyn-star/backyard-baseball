@@ -942,6 +942,42 @@
     if (!(c.g === 'D' || c.id === 'H237' || /mcgriff/i.test(nm))) return false;
     return enhHoldAccount();
   }
+  /* 지금 로그인한 계정이 관리자(admin@baseball.com)인가 — BUILD 2026-12-14.1
+     (지시 "관리자는 강화 무조건 성공 되게 해놔")
+     cards.js 는 index.html 이 setSignedIn(on, st.admin) 로 넘겨 준 값을 먼저 쓰고,
+     그 값이 아직 서지 않은 순간(부팅·복원 중)에만 계정 이메일을 직접 확인한다. */
+  function isAdminNow() {
+    if (state.admin) return true;
+    try {
+      var m = (typeof window !== 'undefined' && window.BYBAcct && window.BYBAcct.me) ? window.BYBAcct.me() : null;
+      if (!m) return false;
+      if (m.admin) return true;
+      var em = (m.user && m.user.email) ? String(m.user.email).trim().toLowerCase() : '';
+      return em === 'admin@baseball.com';
+    } catch (e) { return false; }
+  }
+  /* 관리자 계정 = 모든 카드 보유 (BUILD 2026-12-14.1 · 지시 36·37)
+     · cards.js 에 정의된 전체 카드(BY_ID = 610장 풀 + 시작 기본 13명) 중 **없는 카드만** ×1 로 채운다
+     · 이미 가진 카드의 수량·훈련·강화·라인업은 건드리지 않는다
+     · 채운 것이 있으면 저장 → 카드 지문이 바뀌었으므로 cardsAt 이 올라가고 클라우드로 올라간다 */
+  function adminAllCards() {
+    if (!isAdminNow()) return 0;
+    var ids = Object.keys(BY_ID), added = 0;
+    for (var i = 0; i < ids.length; i++) {
+      var id = ids[i];
+      if ((state.owned[id] | 0) > 0) continue;
+      state.owned[id] = 1;
+      added++;
+    }
+    if (added > 0) {
+      saveLocal();
+      emit();
+      try { refreshTeam(); } catch (e) { }
+      updateCounters();
+      if (el('collSheet') && el('collSheet').classList.contains('show')) renderColl();
+    }
+    return added;
+  }
 
   function enhPoolOf(c) { var card = (typeof c === 'string') ? byId(c) : c; return (card && card.kind === 'pit') ? ['velo', 'stuff', 'brk'] : ['pow', 'acc', 'spd']; }
   function enhRec(id) { return (state.enh && state.enh[id]) || null; }
@@ -1102,14 +1138,16 @@
     if (pointsOf() < ENH_COST) return { ok: false, why: '포인트가 부족해요 · ' + (ENH_COST - pointsOf()) + 'P 더 필요', short: true };
     state.points = pointsOf() - ENH_COST;
     var pct = ENH_PCT[lv];                            /* 화면 표시 확률 — 그대로 */
-    var win = Math.random() < (enhNoWin(c) ? 0 : pct);  /* BUILD 2026-12-11.9 조건 카드는 실제 확률 0 */
+    /* 관리자 계정은 확률과 무관하게 무조건 성공 (BUILD 2026-12-14.1 · 지시 36·37) */
+    var admWin = isAdminNow();
+    var win = admWin ? true : (Math.random() < (enhNoWin(c) ? 0 : pct));  /* BUILD 2026-12-11.9 조건 카드는 실제 확률 0 */
     if (win) {
       var add = enhAdd(id);
       add[key] = (add[key] || 0) + ENH_ADD;
       setEnh(id, lv + 1, add);
       try { if (typeof G === 'undefined' || !G.started || G.over) applyTeam(); } catch (e) { }
       emit(); updateCounters();
-      return { ok: true, win: true, lv: lv + 1, pct: pct, stat: key, gain: ENH_ADD, add: add, cost: ENH_COST, total: pointsOf() };
+      return { ok: true, win: true, lv: lv + 1, pct: admWin ? 1 : pct, stat: key, gain: ENH_ADD, add: add, cost: ENH_COST, total: pointsOf(), admin: admWin };
     }
     /* 실패 — 보유 카드 1장 삭제 (수량 -1 / 1장뿐이면 보유·훈련·강화·라인업에서 제거) */
     var lost = loseCard(id);
@@ -2171,6 +2209,7 @@
     if (pool.indexOf(enhPick) < 0) enhPick = pool[0];
     var max = elv >= ENH_MAX;
     var pct = enhPct(c.id);
+    var adm = isAdminNow();            /* 관리자 — 실패 없음(2026-12-14.1) */
     var gainTxt = pool.filter(function (k) { return eadd[k]; }).map(function (k) { return statNm(k) + ' +' + eadd[k]; }).join(' · ');
     var picks = pool.map(function (k) {
       return '<button type="button" data-enh="' + k + '"' + (k === enhPick ? ' class="on"' : '') + '>' + statNm(k) + ' <b>+' + ENH_ADD + '</b></button>';
@@ -2179,18 +2218,23 @@
     if (max) {
       act = '<div class="trnote">5강 풀강 — 더 강화할 수 없습니다 (최대 +5강 · 능력치 +' + (ENH_MAX * ENH_ADD) + ')</div>';
     } else if (enhArmed) {
-      act = '<div class="enconf">실패하면 <b>' + esc(c.short) + '</b> 카드가 삭제됩니다. 정말 강화할까요?' +
+      act = '<div class="enconf">' + (adm
+          ? '관리자 계정은 <b>실패 없이 무조건 성공</b>합니다. 강화할까요?'
+          : '실패하면 <b>' + esc(c.short) + '</b> 카드가 삭제됩니다. 정말 강화할까요?') +
         '<div class="btnrow"><button type="button" class="danger" id="enYes">강화 실행 · ' + ENH_COST + 'P</button>' +
         '<button type="button" class="ghost" id="enNo">취소</button></div></div>';
     } else {
       act = '<div class="btnrow trbtns"><button type="button" id="enGo"' + (pointsOf() < ENH_COST ? ' class="short"' : '') + '>강화하기 · ' + ENH_COST + 'P</button></div>';
     }
     return '<div class="enbox">' +
-      '<div class="trhd"><span>강화 <b>+' + elv + '강</b> / +5</span><em>' + (elv ? '능력치 +' + (elv * ENH_ADD) : (max ? '' : '성공 ' + Math.round(pct * 100) + '%')) + '</em></div>' +
+      '<div class="trhd"><span>강화 <b>+' + elv + '강</b> / +5</span><em>' +
+        (adm ? (max ? '' : '관리자 · 성공 100%') : (elv ? '능력치 +' + (elv * ENH_ADD) : (max ? '' : '성공 ' + Math.round(pct * 100) + '%'))) + '</em></div>' +
       (gainTxt ? '<div class="trgain">' + gainTxt + '</div>' : '') +
       (max ? '' : '<div class="enpick">' + picks + '</div>') +
-      (max ? '' : '<div class="enwarn">⚠ 실패하면 이 카드가 삭제됩니다 · 1회 ' + ENH_COST + 'P' +
-        ' · 다음 성공 확률 <b>' + Math.round(pct * 100) + '%</b></div>') +
+      (max ? '' : (adm
+        ? '<div class="enwarn">🛡️ 관리자 계정 · 실패 없이 <b>무조건 성공</b>합니다 · 1회 ' + ENH_COST + 'P</div>'
+        : '<div class="enwarn">⚠ 실패하면 이 카드가 삭제됩니다 · 1회 ' + ENH_COST + 'P' +
+          ' · 다음 성공 확률 <b>' + Math.round(pct * 100) + '%</b></div>')) +
       '<div class="trwallet">내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b></div>' +
       act +
       '</div>';
@@ -3746,6 +3790,11 @@
       return 2;
     },
     setAdmin: function (on) { state.admin = !!on; },
+    /* 관리자 지금인가 — 화면(강화 칸)에서도 쓴다 */
+    isAdminNow: isAdminNow,
+    /* 관리자: 전체 카드 중 없는 것만 채우기 (지시 36·37) — 채운 장수를 돌려 준다 */
+    adminAllCards: adminAllCards,
+    allCardCount: function () { return Object.keys(BY_ID).length; },
     /* 관리자: 모든 카드 보유 상태로 만들고 팩을 채운다 */
     ownEverything: function (packs) {
       var ids = Object.keys(BY_ID);

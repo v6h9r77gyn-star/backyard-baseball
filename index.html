@@ -2817,7 +2817,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
     <div class="sheet-card wide">
       <div class="sh-hd">
         <b id="collTitle">선수 보관함</b>
-        <span class="sh-sub" id="collSum">보유 13 / 213</span>
+        <span class="sh-sub" id="collSum">보유 13 / 610</span>
         <span class="pt-chip" id="ptChip"><b>0</b>P</span>
         <button class="sh-x" id="collX" type="button" aria-label="닫기">✕</button>
       </div>
@@ -7830,7 +7830,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-12.2';
+const BUILD = '2026-12-14.1';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15580,7 +15580,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-11j"></script>
+<script src="cards.js?v=2026-12-14a"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -16260,6 +16260,17 @@ window.__test = {
       if (hasCards) window.CardGame.applyCloud(row.lineup);
       /* 포인트·재훈련권·훈련 배분: lineup.cards 에 없으면 stats 쪽에서 되살린다 */
       try { if (window.CardGame && window.CardGame.applyPoints) window.CardGame.applyPoints(sv); } catch (e) { }
+      /* 👑 관리자 계정(admin@baseball.com)은 항상 모든 카드 보유 — 2026-12-14 지시 36·37
+         없는 카드만 기본 상태로 채우고, 있던 카드의 수량·훈련·강화·라인업은 그대로 둔다.
+         채운 게 있으면 저장해 cardsAt 이 올라가고 서버(계정)에도 그대로 남는다. */
+      if (st.admin && window.CardGame && window.CardGame.adminAllCards) {
+        var addAll = 0;
+        try { addAll = window.CardGame.adminAllCards(); } catch (e) { addAll = 0; }
+        if (addAll > 0) {
+          if (!quiet) say('👑 관리자 · 전체 카드 ' + addAll + '장을 채웠어요');
+          pushSoon();
+        }
+      }
       if (hasGames) {
         mergeStats(sv);
         applyLineup(row.lineup);
