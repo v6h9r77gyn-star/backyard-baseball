@@ -7852,7 +7852,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-14.4';
+const BUILD = '2026-12-14.5';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -10008,6 +10008,11 @@ function throwNow() {
 }
 
 function releasePitch(x1, h1, type, spec) {
+  /* 타석이 이미 끝난(삼진·볼넷) 뒤의 허탕 투구를 막는다.
+     삼진 직후 afterOut 이 1.35초 뒤에 카운트를 0-0 으로 되돌리는데,
+     그 사이 화면이 다시 'ready' 가 되면서 공을 던지면 G.strikes 가 4·5 로 늘어
+     한 타석에서 아웃이 두 번·세 번 세어졌다 (BUILD 2026-12-14.5 실측). */
+  if ((G.strikes | 0) >= 3 || (G.balls | 0) >= 4) return;
   type = pitchKey(type);
   const def = pdefOf(type);
   const pit = G.pitcher;
@@ -11090,6 +11095,8 @@ function walkBatter() {
   }
   G.runners.push({ base: 1, p: bat, id: bat.n + 'w' + Math.random() });
   G.balls = 0; G.strikes = 0;
+  /* 실시간 대전: 볼넷으로 주자가 늘어난 것을 공격 화면에도 바로 알린다 (신고 60) */
+  try { if (window.BYB_PVP && BYB_PVP.basesChanged) BYB_PVP.basesChanged(); } catch (e) { }
   updateHud();
   situationSay();
   if (walkOffNow()) return;
@@ -11099,6 +11106,8 @@ function walkBatter() {
 function nextPitch(delay) {
   G.phase = 'ball';
   G.squeezeGo = null;          // 타구가 안 나오면 3루 주자는 베이스로 돌아간다
+  /* 실시간 대전: 바뀐 볼카운트를 공격 화면에도 골바로 알린다 */
+  try { if (window.BYB_PVP && BYB_PVP.metaNow) BYB_PVP.metaNow(); } catch (e) { }
   setTimeout(() => {
     if (G.over || G.ending) return;
     G.phase = 'ready';
@@ -11123,6 +11132,8 @@ function wildAdvance(kind) {
   }
   G.runners = G.runners.filter(r => r.base < 4);
   if (runs) G.sc[G.off] += runs;
+  /* 실시간 대전: 폭투·패스트볼로 주자가 움직인 것도 공격 화면에 알린다 */
+  try { if (window.BYB_PVP && BYB_PVP.basesChanged) BYB_PVP.basesChanged(); } catch (e) { }
   banner(nm + '!', runs ? runs + '점 · 주자가 홈까지 들어왔다' : moved + '명 한 베이스 진루', 'warn');
   if (runs) beep('cheer');
   say('써니', '공이 뒤로 빠졌습니다! 주자들이 틈을 놓치지 않아요.');
@@ -11167,6 +11178,8 @@ function ballOrStrike() {
 
 function afterOut(delay) {
   G.phase = 'ball';
+  /* 실시간 대전: 늘어난 아웃카운트를 공격 화면에 골바로 알린다 */
+  try { if (window.BYB_PVP && BYB_PVP.metaNow) BYB_PVP.metaNow(); } catch (e) { }
   setTimeout(() => {
     if (G.over) return;
     if (G.outs >= 3) { endHalf(); return; }
@@ -13613,8 +13626,10 @@ function updatePlay(dt) {  if (!P.active) return;
       }
     } else P.holdSince = 0;
     if (P.cutHoldAt) {
+      /* 중계수 포구 뒤 이어 던질 주자가 있을 때만 지연으로 본다 — 달리는 주자가 없으면
+         공을 쥐고 정리하는 것이 정상이라 경고를 남기지 않는다 */
       if (P.t - P.cutHoldAt > 1.0) {
-        diagAnomaly('relayDelay', { f: P.holder ? P.holder.p.pos : '', adv: adv.length });
+        if (adv.length) diagAnomaly('relayDelay', { f: P.holder ? P.holder.p.pos : '', adv: adv.length });
         P.cutHoldAt = 0;
       }
     }
@@ -19373,6 +19388,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-11b"></script>
+<script src="pvp.js?v=2026-12-14a"></script>
 </body>
 </html>

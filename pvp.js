@@ -642,6 +642,14 @@
       if (G.off === 'B' && !P.active && G.phase === 'play') {
         endMirrorPlay();
       }
+      /* 타석 정리 대기('ball')에 갇힌 경우 — 3초가 지나면 다시 던질 수 있게 푼다 */
+      if (G.off === 'B' && !P.active && G.phase === 'ball') {
+        if (!M.ballAt) M.ballAt = nowMs();
+        else if (nowMs() - M.ballAt > 3000) {
+          M.ballAt = 0;
+          try { G.phase = 'ready'; G.pitch = null; (window.updateHudFast || updateHud)(); } catch (e) { }
+        }
+      } else M.ballAt = 0;
       /* 공수가 바뀌면 투구 대기 시계도 새로 시작한다 (기권 오판 방지) */
       if (G.off !== M.lastOff) { M.lastOff = G.off; M.waitT = nowMs(); M.warned = 0; }
       /* 공격 측이 5초 넘게 투구를 못 받으면 상태를 다시 달라고 한다 */
@@ -739,6 +747,7 @@
     if (m.t === 'playend') { onPlayEndMsg(m); return; }
     if (m.t === 'cmd') { onCmdMsg(m); return; }
     if (m.t === 'bst') { onBst(m); return; }
+    if (m.t === 'bases') { onBases(m); return; }
     if (m.t === 'sync') {
       /* 상대가 상태를 다시 청한다 — 각자 자기 정본을 답한다.
          공격 측은 반이닝 패킷을 '앞으로만' 보내 두 번 타지 않게 한다 (8차 보고 N8-2). */
@@ -973,6 +982,75 @@
     } catch (e) { }
   }
 
+  /* ---------------- 주자·점수 정본 (수비 → 공격) ----------------
+     볼넷·폭투처럼 '투구 판정(수비)' 쪽에서 주자가 움직이는 사건은 공격 측이 알 방법이
+     없었다. 그래서 볼넷을 골라도 타자 주자가 상대(공격) 화면에는 서지 않고, 밀어내기
+     득점도 반이닝이 끝날 때까지 0점으로 보였다 (신고 60 "볼넷 주자 없는데").
+     주자 목록(이름까지)·점수·아웃·카운트를 한 통으로 보내 공격 화면을 즉시 맞춘다. */
+  function baseList() {
+    var out = [], ps = [];
+    try { ps = teamOf(G.off).players || []; } catch (e) { }
+    try {
+      for (var i = 0; i < G.runners.length; i++) {
+        var r = G.runners[i];
+        if (!r || r.out || r.scored) continue;
+        var b = r.base | 0;
+        if (b < 1 || b > 3) continue;
+        /* 같은 이름의 카드를 두 장 가진 라인업도 있으니 타순 위치(x)를 같이 보낸다 —
+           받는 쪽은 이름이 겹쳐도 정확한 선수를 찾는다 */
+        out.push({ b: b, n: (r.p && r.p.n) || '', x: ps.indexOf(r.p) });
+      }
+    } catch (e) { }
+    return out;
+  }
+  function baseTag(list) {
+    try {
+      return (list || []).map(function (x) { return (x.b | 0) + ':' + (x.n || '') + (x.x === undefined ? '' : ('#' + x.x)); }).join(',');
+    } catch (e) { return ''; }
+  }
+  /* 받은 주자 목록을 내 판에 그대로 세운다 — 이름으로 실제 선수를 찾아 붙인다 */
+  function applyBases(list) {
+    var out = [], ps = [];
+    try { ps = teamOf(G.off).players || []; } catch (e) { }
+    try {
+      for (var i = 0; i < (list || []).length; i++) {
+        var x = list[i];
+        var b = (x && typeof x === 'object') ? (x.b | 0) : (x | 0);
+        var nm = (x && typeof x === 'object') ? x.n : '';
+        var ix = (x && typeof x === 'object') ? (x.x | 0) : -1;
+        if (b < 1 || b > 3) continue;
+        var pl = (ix >= 0 && ix < ps.length && ps[ix] && (!nm || ps[ix].n === nm)) ? ps[ix] : findRunner(nm);
+        out.push({ id: 'pb' + b + '-' + i, base: b, from: b, u: 1, done: true, p: pl });
+      }
+    } catch (e) { }
+    G.runners = out;
+    try { buildMini(false); } catch (e) { }
+  }
+  function basesChanged() {
+    if (!M.active || G.over) return;
+    if (G.off !== 'B') return;           /* 주자 정본을 바꾼 쪽(투구 측)만 알린다 */
+    if (P.active) return;                /* 플레이 중에는 playend 가 정본 */
+    var at = nowMs();
+    M.bpAt = at; M.bpTag = baseTag(baseList());
+    /* 한 통이 유실되면 공격 화면은 반이닝이 끝날 때까지 주자·점수가 어긋난다 — 한 번 더 보낸다 */
+    sendR({
+      t: 'bases', to: M.oppId, at: at, bb: baseList(),
+      sc: [G.sc.A, G.sc.B], outs: G.outs | 0, cnt: [G.balls, G.strikes], idx: [G.idx.A, G.idx.B]
+    }, 1, 240);
+  }
+  function onBases(m) {
+    if (G.off !== 'A' || G.over) return;        /* 공격 화면이 받는다 */
+    if (P.active || G.steal) return;            /* 플레이·도루 장면 중에는 건드리지 않는다 */
+    if (m.at && m.at < (M.bpAt | 0)) return;    /* 늦게 온 옛 소식 */
+    if (m.at) M.bpAt = m.at | 0;
+    applyBases(m.bb);
+    applyScore(m.sc);
+    if (m.outs !== undefined && m.outs !== null) G.outs = m.outs | 0;
+    if (m.cnt) { G.balls = m.cnt[0] | 0; G.strikes = m.cnt[1] | 0; }
+    if (m.idx) { G.idx.A = m.idx[0] | 0; G.idx.B = m.idx[1] | 0; }
+    try { (window.updateHudFast || updateHud)(); } catch (e) { }
+  }
+
   /* ---------------- 상태(수비 → 공격) ---------------- */
   function snapOut() {
     var f = [], r = [];
@@ -1128,8 +1206,9 @@
       }
       P.runners = list;
     }
+    /* 아웃은 타구 판정 정본(공격)을 따른다. 카운트는 투구 정본(이 화면)이 이미 맞으므로
+       공격 측이 한 박자 늦게 보낸 값으로 되돌리지 않는다. */
     if (s.outs != null && s.outs !== G.outs) G.outs = s.outs;
-    if (s.cnt) { G.balls = s.cnt[0] | 0; G.strikes = s.cnt[1] | 0; }
     applyScore(s.sc);
     if (s.v && s.v !== M.lastVerdict) {
       M.lastVerdict = s.v;
@@ -1197,7 +1276,7 @@
       st: {
         inn: G.inning, top: G.top ? 1 : 0, outs: G.outs, b: G.balls, s: G.strikes,
         scA: G.sc.A, scB: G.sc.B, iA: G.idx.A, iB: G.idx.B,
-        bases: bases, over: G.over ? 1 : 0, ending: G.ending ? 1 : 0,
+        bases: baseList(), over: G.over ? 1 : 0, ending: G.ending ? 1 : 0,
         hs: [G.hs.A, G.hs.B], err: [G.err.A, G.err.B], ks: [G.ks.A, G.ks.B],
         line: lineOut(), hc: G.halfClosed ? 1 : 0,
         st: withStats ? statPack() : undefined,
@@ -1218,11 +1297,18 @@
         b: G.balls | 0, s: G.strikes | 0, outs: G.outs | 0,
         iB: idxOf(G.off), iP: idxOf(other(G.off)), bat: batName(),
         ksP: G.ks[other(G.off)] | 0, inn: G.inning, top: G.top ? 1 : 0,
-        ps: pstatPack()
+        ps: pstatPack(), bb: baseList(), sc: [G.sc.A, G.sc.B], at: M.bpAt | 0
       }
     };
   }
   function sendMeta() { if (M.active && G.off === 'B') send(metaOut()); }
+  /* 카운트·아웃이 방금 바뀐 순간 바로 알린다 — 220ms 감시 주기를 기다리지 않아
+     공격 화면의 볼카운트가 한 박자 늦게 보이지 않는다 */
+  function metaNow() {
+    if (!M.active || G.off !== 'B') return;
+    M.lastMetaAt = nowMs();
+    send(metaOut());
+  }
   function metaTag() {
     try {
       return G.inning + (G.top ? '초' : '말') + '|' + G.outs + '|' + G.balls + G.strikes + '|' +
@@ -1234,6 +1320,12 @@
     if (!s || G.off !== 'A') return;      /* 공격 측이 수비 측의 투구 판정을 받아들인다 */
     if (m.ps || s.ps) { try { applyPstat(s.ps || m.ps); } catch (e) { } }
     if (P.active) return;                 /* 플레이 중에는 내 기록이 우선 */
+    /* 주자 목록 수리 — 볼넷·폭투 패킷이 유실돼도 4초 안에 다시 맞춘다 */
+    if (s.bb && !G.steal) {
+      var tg = baseTag(s.bb);
+      if (tg !== baseTag(baseList())) { applyBases(s.bb); M.bpAt = Math.max(M.bpAt | 0, s.at | 0); }
+    }
+    if (s.sc) applyScore(s.sc);      /* 밀어내기·폭투 득점도 여기서 수리된다 */
     var moved = false;
     if (s.b !== undefined) { if (G.balls !== (s.b | 0)) moved = true; G.balls = s.b | 0; }
     if (s.s !== undefined) { if (G.strikes !== (s.s | 0)) moved = true; G.strikes = s.s | 0; }
@@ -1353,20 +1445,30 @@
     if (s.over && !G.over) { finishRemote(); return; }
     /* 반이닝 진행 중 카운트/아웃/타순 반영 — 날아오는 공은 건드리지 않는다 */
     if (P.active && s.ph !== 'play') endMirrorPlay();
-    if (!P.active && G.phase !== 'pitch' && G.phase !== 'contact' && G.phase !== 'windup') {
+    /* 'ball' 은 방금 타석이 끝나 카운트를 정리하는 짧은 사이(post-pitch pause)다.
+       여기서 'ready' 로 되돌리면 삼진 직후에 또 던질 수 있게 되어 아웃이 더 세어졌다. */
+    if (!P.active && G.phase !== 'pitch' && G.phase !== 'contact' && G.phase !== 'windup' && G.phase !== 'ball') {
       G.phase = 'ready'; G.pitch = null; G.view = 'bat';
     }
     if (s.bat && s.bat !== M.lastBat) { M.lastBat = s.bat; M.waitT = nowMs(); }
     try { updateHud(); } catch (e) { }
   }
   function buildMirrorRunners(bases) {
-    var out = [];
-    for (var i = 0; i < bases.length; i++) {
-      var b = bases[i] | 0;
+    var out = [], ps = [];
+    try { ps = teamOf(G.off).players || []; } catch (e) { }
+    for (var i = 0; i < (bases || []).length; i++) {
+      var x = bases[i];
+      var b = (x && typeof x === 'object') ? (x.b | 0) : (x | 0);
+      var nm = (x && typeof x === 'object') ? x.n : '';
+      var ix = (x && typeof x === 'object') ? (x.x | 0) : -1;
       if (b < 1 || b > 3) continue;
-      out.push({ id: 'm' + b + '-' + i, base: b, from: b, u: 1, done: true, p: findRunnerAtBase(b) });
+      /* 이름이 실려 오면 그 선수를 그대로 세운다 — 전에는 베이스 번호만 받아
+         타순과 무관한 선수(예: 1루 주자가 늘 같은 이름)로 보였다. */
+      var pl = (ix >= 0 && ix < ps.length && ps[ix] && (!nm || ps[ix].n === nm)) ? ps[ix] : findRunner(nm);
+      out.push({ id: 'm' + b + '-' + i, base: b, from: b, u: 1, done: true, p: pl || findRunnerAtBase(b) });
     }
     G.runners = out;
+    try { buildMini(false); } catch (e) { }
   }
   function findRunnerAtBase(b) {
     try {
@@ -1860,6 +1962,8 @@
     batterStat: batterStat,
     applyLineup: applyOpp,
     applyOpp: applyOpp,
+    basesChanged: basesChanged,
+    metaNow: metaNow,
     afterStealEnd: afterStealEnd,
     pauseCpuAi: pauseCpuAi,
     _debug: function () { return { me: ME, m: M, ch: chState, peers: peers(), stealNow: applyStealQueue }; }
