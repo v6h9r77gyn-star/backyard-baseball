@@ -292,6 +292,21 @@ grant usage on sequence public.gifts_id_seq to authenticated;
 -- 8. 오류 신고 자동 진단 로그 (2026-12-09 추가)
 -- ─────────────────────────────────────────────────────────────
 alter table public.bug_reports add column if not exists diag jsonb;
+alter table public.bug_reports add column if not exists status      text        not null default 'open';  -- open(대기 중) | done(완료) — 2026-12-14 (지시 41)
+alter table public.bug_reports add column if not exists resolved_at timestamptz;
+alter table public.bug_reports add column if not exists note        text;                                  -- 관리자 처리 메모
+
+drop policy if exists "byb bug select own" on public.bug_reports;
+create policy "byb bug select own" on public.bug_reports
+  for select to authenticated
+  using (user_id = auth.uid());
+
+drop policy if exists "byb bug update admin" on public.bug_reports;
+create policy "byb bug update admin" on public.bug_reports
+  for update to authenticated
+  using (auth.email() = 'admin@baseball.com');
+
+grant update on public.bug_reports to authenticated;
 comment on column public.bug_reports.diag is '신고 시점 자동 진단 로그(블랙박스): build, screen, state, events[], errors[]';
 -- 표 단위 insert 권한이 이미 있어 anon 도 diag 를 함께 넣을 수 있다.
 

@@ -2235,6 +2235,26 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .bug-row .kind{display:inline-block;font-style:normal;font-size:7.5px;font-weight:700;line-height:1.45;padding:0 4px;border-radius:5px;
   background:#ffe0b8;color:#7a3a00;margin-right:4px;vertical-align:1px}
 .bug-row .kind.sug{background:#d6e8fb;color:#134a7a}
+/* 신고 처리 상태 · 내 신고 목록 · 관리자 완료 처리 (BUILD 2026-12-14.2 · 지시 41) */
+.bug-row .st{display:inline-block;font-style:normal;font-size:7.5px;font-weight:700;line-height:1.45;padding:0 4px;border-radius:5px;
+  background:#e3e6ea;color:#39434f;margin-left:4px;vertical-align:1px}
+.bug-row .st.done{background:#cdeccd;color:#1c5c25}
+.bug-mine{margin-top:9px;border-top:1px dashed rgba(74,52,19,.28);padding-top:6px}
+.bug-mine .hd{display:flex;align-items:baseline;gap:5px;font-family:var(--ui);font-size:8.5px;color:#6a4a1a;margin-bottom:4px}
+.bug-mine .hd b{font-size:9.5px;color:#2a1c06}
+.bug-mine .hd span{margin-left:auto;font-size:8px;white-space:nowrap}
+.bug-mine .row{display:flex;flex-direction:column;gap:1px;padding:5px 6px;border-radius:8px;background:rgba(74,52,19,.06);
+  margin-bottom:4px;font-family:var(--ui);font-size:9px;color:#2a1c06}
+.bug-mine .row b{font-size:9.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bug-mine .row span{font-size:8px;color:#7a5a24}
+.bug-mine .row u{font-size:8.5px;color:#3a2a10;text-decoration:none;line-height:1.45;word-break:break-word}
+.bug-adm{display:flex;gap:4px;align-items:center;margin-top:5px}
+.bug-adm input{flex:1 1 auto;min-width:0;padding:4px 6px;border-radius:7px;border:1.5px solid rgba(74,52,19,.3);
+  background:#fffdf7;font-family:var(--ui);font-size:9px;color:#2a1c06;outline:none}
+.bug-adm button{flex:0 0 auto;padding:3px 8px;border-radius:7px;border:1.5px solid #2b5c8c;background:#e7f1fb;color:#123a5e;
+  font-family:var(--ui);font-size:8.5px;font-weight:700}
+.bug-adm button.done{border-color:#1f6b31;background:#dff3e2;color:#1c5c25}
+.bug-adm button[disabled]{opacity:.55}
 .bugbtn{background:rgba(10,26,12,.62);color:#ffd9c8;border-color:rgba(255,160,120,.55)}
 .bug-fld{display:block;margin-bottom:7px;font-family:var(--ui)}
 .bug-fld span{display:block;font-size:9px;color:#6a4a1a;margin-bottom:3px}
@@ -2431,7 +2451,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js?v=2026-12-10k"></script>
-<script src="byb-cloud.js?v=2026-12-11a"></script>
+<script src="byb-cloud.js?v=2026-12-14a"></script>
 </head>
 <body>
 <div id="stage">
@@ -3080,6 +3100,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </form>
       <button class="sh-guest" id="bugClose" type="button">닫기</button>
       <p class="sh-note">보낸 신고는 서버에 저장되고 관리자만 볼 수 있어요. 이 순간의 플레이·수비·타격·투구·오류 로그도 함께 저장됩니다.</p>
+      <!-- 내가 보낸 신고의 처리 상태 (BUILD 2026-12-14.2 · 지시 41 "오류 신고 완료여부 확인가능하게") -->
+      <div class="bug-mine" id="bugMine"></div>
     </div>
   </div>
 
@@ -7830,7 +7852,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-14.1';
+const BUILD = '2026-12-14.2';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -15580,7 +15602,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-14a"></script>
+<script src="cards.js?v=2026-12-14b"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15606,7 +15628,7 @@ window.__test = {
     oppX: q('oppX'), oppClose: q('oppClose'),
     bugBtn: q('bugBtn'), toBug: q('toBug'), bugGame: q('bugGame'), bugSheet: q('bugSheet'), bugForm: q('bugForm'),
     bugTtl: q('bugTtl'), bugBody: q('bugBody'), bugCtx: q('bugCtx'), bugMsg: q('bugMsg'),
-    bugGo: q('bugGo'), bugX: q('bugX'), bugClose: q('bugClose'), bugSub: q('bugSub'),
+    bugGo: q('bugGo'), bugX: q('bugX'), bugClose: q('bugClose'), bugSub: q('bugSub'), bugMine: q('bugMine'),
     rec: q('recBtn'), admin: q('adminBtn'),
     recSheet: q('recSheet'), recTop: q('recTop'), recGrid: q('recGrid'), recRecent: q('recRecent'),
     recSub: q('recSub'), recNote: q('recNote'), recX: q('recX'), recClose: q('recClose'),
@@ -16602,7 +16624,7 @@ window.__test = {
     if (p.bench && p.bench.length) h += '<div class="ps-sec">후보 ' + p.bench.length + '명</div>' + p.bench.map(oppRow).join('');
     h += '<div class="ps-sec">선발 투수</div>' + p.starters.map(oppRow).join('');
     if (p.bull.length) h += '<div class="ps-sec">불펜</div>' + p.bull.map(oppRow).join('');
-    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>네 팀 모두 <b>CPU 전용 카드</b> — 쉬움 브론즈 · 보통·어려움·매우 어려움 골드 (평균 55 · 72 · 81 · 96)</p>';
+    h += '<p class="rank-hint">난이도를 바꾸면 상대 팀도 함께 바뀝니다.<br>네 팀 모두 <b>CPU 전용 카드</b> — 쉬움 브론즈 · 보통·어려움·매우 어려움 골드 (평균 57 · 74 · 83 · 98)</p>';
     ui.oppBody.innerHTML = h;
     ui.oppSheet.classList.add('show');
   }
@@ -16653,6 +16675,38 @@ window.__test = {
       }
     } catch (e) { }
   }
+  /* 내가 보낸 신고의 처리 상태 — 대기 중 / 완료 · 처리 시각 · 관리자 메모
+     (BUILD 2026-12-14.2 · 지시 41 "오류 신고 완료여부 확인가능하게")
+     로그인 계정 본인 신고만 RLS(bug_reports select own)로 읽히고, 비로그인은 안내만 보여 준다. */
+  function bugStatusTag(s) {
+    return s === 'done' ? '<i class="st done">✅ 완료</i>' : '<i class="st">⏳ 대기 중</i>';
+  }
+  async function renderMyBugs() {
+    var box = ui.bugMine;
+    if (!box) return;
+    if (!st.user) {
+      box.innerHTML = '<div class="hd"><b>내가 보낸 신고</b><span>로그인하면 처리 상태를 볼 수 있어요</span></div>';
+      return;
+    }
+    if (!BYBCloud.myBugReports) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div class="hd"><b>내가 보낸 신고</b><span>불러오는 중…</span></div>';
+    try {
+      var rows = (await BYBCloud.myBugReports(8)) || [];
+      var h = '<div class="hd"><b>내가 보낸 신고</b><span>' + rows.length + '건 · 최신순</span></div>';
+      if (!rows.length) h += '<div class="row"><b>아직 보낸 신고가 없어요</b><span>위에 적어 보내면 여기서 처리 상태를 확인할 수 있어요</span></div>';
+      else rows.forEach(function (r) {
+        var done = r.status === 'done';
+        var stamp = fmtDT(r.created_at) + (done && r.resolved_at ? ' · 처리 ' + fmtDT(r.resolved_at) : '');
+        h += '<div class="row" data-mb="' + (r.id | 0) + '"><b>' + (r.kind === 'suggest' ? '[민원]' : '[오류]') + ' ' +
+          esc(String(r.title || '').slice(0, 40)) + bugStatusTag(r.status) + '</b>' +
+          '<span>' + esc(stamp) + '</span>' +
+          (r.note ? '<u>🤖 ' + esc(String(r.note).slice(0, 200)) + '</u>' : '') + '</div>';
+      });
+      box.innerHTML = h;
+    } catch (e) {
+      box.innerHTML = '<div class="hd"><b>내가 보낸 신고</b><span>불러오지 못했어요 · ' + esc(shortErr(e)) + '</span></div>';
+    }
+  }
   function openBug() {
     if (!ui.bugSheet) return;
     ui.bugMsg.textContent = '';
@@ -16664,6 +16718,7 @@ window.__test = {
     ui.bugCtx.textContent = bugContext();
     ui.bugSub.textContent = (st.user && st.nick) ? (st.nick + ' 님으로 기록됩니다') : '로그인 없이도 접수됩니다';
     ui.bugSheet.classList.add('show');
+    renderMyBugs();
     setTimeout(function () { if (ui.bugTtl) ui.bugTtl.focus(); }, 90);
   }
   function closeBug() {
@@ -16730,6 +16785,7 @@ window.__test = {
       } else if (!st.user) {
         ui.bugMsg.textContent += ' · 로그인하면 신고 보상 200⭐를 받을 수 있어요';
       }
+      renderMyBugs();          /* 방금 접수한 신고가 '대기 중'으로 목록에 바로 뜼다 (지시 41) */
     } catch (e) {
       ui.bugMsg.className = 'bug-msg';
       ui.bugMsg.textContent = '보내지 못했어요 · ' + shortErr(e);
@@ -17505,7 +17561,7 @@ window.__test = {
     h += '<div class="ps-sec">보낸 오류 신고·민원 (' + bugs.length + '건)</div>';
     if (!bugs.length) h += '<div class="rv-empty">보낸 신고가 없어요.</div>';
     else bugs.slice(0, 8).forEach(function (b) {
-      h += '<div class="sess-row"><b>' + (b.kind === 'suggest' ? '[민원]' : '[오류]') + ' ' + esc(String(b.title || '').slice(0, 40)) + '</b>' +
+      h += '<div class="sess-row"><b>' + (b.kind === 'suggest' ? '[민원]' : '[오류]') + ' ' + esc(String(b.title || '').slice(0, 40)) + bugStatusTag(b.status) + '</b>' +
         '<em>' + fmtDT(b.created_at) + '</em><u>' + esc(String(b.body || '').slice(0, 60)) + '</u></div>';
     });
     return h;
@@ -18295,7 +18351,8 @@ window.__test = {
     }
     try {
       var rows = (await BYBCloud.bugReports(50)) || [];
-      var h = '<div class="rm-hd"><b>오류 신고</b><span>' + rows.length + '건 · 최신순</span></div>';
+      var nOpen = rows.filter(function (r) { return r.status !== 'done'; }).length;
+      var h = '<div class="rm-hd"><b>오류 신고</b><span>' + rows.length + '건 · 대기 ' + nOpen + '건 · 최신순</span></div>';
       if (!rows.length) {
         h += '<div class="rank-empty" style="padding:12px 6px">접수된 신고가 없어요.</div>';
       } else {
@@ -18304,6 +18361,7 @@ window.__test = {
           var who = (r.nickname || '').trim() || '익명';
           if (r.email) who += ' · ' + r.email;
           var tag = r.kind === 'suggest' ? '<i class="kind sug">민원</i>' : '<i class="kind">오류</i>';
+          var done = r.status === 'done';
           var d = r.diag || null;
           var nev = (d && d.events && d.events.length) ? d.events.length : 0;
           var nerr = (d && d.errors && d.errors.length) ? d.errors.length : 0;
@@ -18315,15 +18373,53 @@ window.__test = {
               (nerr ? ' · 오류 <b>' + nerr + '</b>건' : '') + ' · 빌드 ' + esc(String(d.build || '?')) + '</summary>' +
               '<pre>' + esc(json) + '</pre></details>';
           }
-          return '<div class="bug-row"><div class="h"><b>' + tag + esc(r.title || '(제목 없음)') + '</b><span>' + esc(when) + '</span></div>' +
+          /* 처리 상태 + 완료/대기 전환 · 처리 메모 (BUILD 2026-12-14.2 · 지시 41) */
+          var adm = '<div class="bug-adm">' +
+            '<input type="text" maxlength="200" data-bnote="' + (r.id | 0) + '" placeholder="처리 메모 (선택)" value="' + esc(String(r.note || '')) + '">' +
+            (done
+              ? '<button type="button" data-bst="open" data-bid="' + (r.id | 0) + '">↩ 대기로</button>'
+              : '<button type="button" class="done" data-bst="done" data-bid="' + (r.id | 0) + '">✅ 완료</button>') +
+            '</div>';
+          return '<div class="bug-row" data-bugrow="' + (r.id | 0) + '"><div class="h"><b>' + tag + esc(r.title || '(제목 없음)') + bugStatusTag(r.status) + '</b><span>' + esc(when) + '</span></div>' +
             '<div class="w">' + esc(who) + '</div>' +
             '<p>' + esc(r.body || '') + '</p>' +
             (r.context ? '<div class="w">' + esc(r.context) + '</div>' : '') +
+            (done && r.resolved_at ? '<div class="w">✅ 처리 ' + esc(fmtDT(r.resolved_at)) + '</div>' : '') +
+            (r.note ? '<div class="w">🤖 ' + esc(String(r.note)) + '</div>' : '') +
+            adm +
             blk +
             '</div>';
         }).join('');
       }
       wrap.innerHTML = h;
+      /* 완료/대기 전환 — RLS(byb bug update admin)가 관리자만 허용한다 */
+      Array.prototype.forEach.call(wrap.querySelectorAll('[data-bst]'), function (b) {
+        b.addEventListener('click', async function () {
+          var id = b.getAttribute('data-bid'), want = b.getAttribute('data-bst');
+          var inp = wrap.querySelector('[data-bnote="' + id + '"]');
+          var note = inp ? String(inp.value || '').trim() : '';
+          b.disabled = true;
+          var before = b.textContent;
+          b.textContent = '저장 중…';
+          try {
+            var out = await BYBCloud.resolveBug({ id: id, status: want, note: note });
+            (ADMIN_BUGS || []).forEach(function (x) {
+              if (String(x.id) === String(id)) {
+                x.status = (out && out.status) || (want === 'done' ? 'done' : 'open');
+                x.resolved_at = out ? out.resolved_at : (want === 'done' ? new Date().toISOString() : null);
+                if (out && out.note !== undefined) x.note = out.note;
+              }
+            });
+            say(want === 'done' ? '신고 완료 처리' : '신고를 대기로 되돌렸어요');
+            try { beep(want === 'done' ? 'safe' : 'catch'); } catch (e) { }
+            renderAdminBugs();
+          } catch (e) {
+            b.disabled = false;
+            b.textContent = before;
+            say('상태를 바꾸지 못했어요 · ' + shortErr(e));
+          }
+        });
+      });
     } catch (e) {
       wrap.innerHTML = '<div class="rm-hd"><b>오류 신고</b></div><div class="rank-empty" style="padding:12px 6px">신고 목록을 불러오지 못했어요.<br>' + esc(shortErr(e)) + '</div>';
     }
