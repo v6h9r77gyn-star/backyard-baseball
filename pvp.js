@@ -560,6 +560,16 @@
     M.matchId = o.matchId; M.oppId = o.id; M.oppNick = o.nick || '상대';
     M.userTop = !!o.top; M.seq = 0; M.lastRx = nowMs(); M.waitT = nowMs();
     M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0; M.pvGotSeq = 0; M.pvGotAt = 0; M.pvGotWait = 0;
+    /* 연속 경기(새 상대와 재입장) — 앞 판의 남은 값·타이머가 새 판에 끼어들지 않게 비운다.
+       특히 M.pi(플레이 번호)와 M.lastPi, 반이닝 예약(M.halfT), 이탈 유예(M.goneT),
+       중단 사유(M.abortReason), 미러 시계(MIR/MIRW)는 판이 바뀌면 의미가 없다. */
+    M.pi = 0; M.lastPi = 0; M.lastBat = ''; M.lastStateTag = null; M.lastStateAt = 0; M.lastMetaAt = 0;
+    M.abortReason = ''; M.lastVerdict = ''; M.lastCmd = null; M.bstQ = 0; M.qSteal = [];
+    MIRW = 0; MIR = { t: 1, dur: 0.24, last: 0, f: {}, ball: null };
+    if (M.halfT) { clearTimeout(M.halfT); M.halfT = 0; }
+    if (M.goneT) { clearTimeout(M.goneT); M.goneT = 0; }
+    if (M.resumeT) { clearTimeout(M.resumeT); M.resumeT = 0; }
+    clearInterval(M.pendT);
     closeSheet();
     byId('over') && byId('over').classList.remove('show');
     try {
@@ -669,12 +679,14 @@
         M.lastSync = nowMs();
         try { diag('pvpPrepMiss', { seq: M.pvGotSeq }); } catch (e) { }
       }
-      if (nowMs() - M.lastRx > 16000) { abortMatch('상대 연결이 끊긴 것 같아요'); return; }
+      /* 회선이 끊긴 경우는 '기권'이 아니다 — 상대 화면에도 끊김으로 알린다 (.12 이전에는 resign 을 보내
+         멀쩡한 상대가 '상대가 기권했습니다'로 보는 오해가 있었다) */
+      if (nowMs() - M.lastRx > 16000) { abortMatch('상대 연결이 끊긴 것 같아요', 'gone'); return; }
       /* 공격 중인데 상대(투수)의 투구가 오지 않는다 — 바로 끊지 않고 한 번 되물어 본다
          (반이닝 교대 패킷을 놓친 경우가 대부분이라 sync 로 되살아난다) */
       if (G.off === 'A' && G.phase === 'ready' && !G.over && nowMs() - M.waitT > PITCH_WAIT_MS) {
         if (!M.warned) { M.warned = 1; M.waitT = nowMs(); send({ t: 'sync', to: M.oppId }); M.lastSync = nowMs(); }
-        else abortMatch('상대가 투구하지 않아 경기를 마칩니다 (상대 입력 없음)');
+        else abortMatch('상대 입력이 없어 경기를 마칩니다', 'stall');
       }
     }, 2000);
     M.waitT = nowMs();
@@ -736,6 +748,9 @@
       return;
     }
     if (m.t === 'bye') { oppGone(); return; }
+    /* 상대가 오래 입력하지 않아 판을 닫았다 — 기권이 아니라 '입력 없음'으로 알린다
+       (받는 쪽은 자기가 던지지 않은 쪽일 수도 있으니 누구 탓도 하지 않는 문구) */
+    if (m.t === 'stall') { abortMatch('오래 입력이 없어 경기가 중단됐습니다', 'stall'); return; }
     if (m.t === 'pitchprep') { onPitchPrep(m); return; }
     if (m.t === 'pitch') { onPitchMsg(m); return; }
     if (m.t === 'swing') { onSwingMsg(m); return; }
@@ -1395,6 +1410,14 @@
     sendR(halfOut(1), 3, 240);
     if (G.off === 'A') setTimeout(function () { if (M.active) sendState(); }, 60);
   }
+  /* 수비(투구) 측이 어떤 이유로든(삼진 3아웃 포함) 반이닝을 마감한 순간 — 이닝별 점수를 바로 알린다.
+     교대 패킷(1.4초 뒤 startHalf)까지 기다리면 공격 화면의 이닝 칸이 그동안 비어 있어 두 화면의
+     점수판이 1.5초쯤 달라 보였다. 같은 반이닝 패킷이라 받는 쪽은 흐름을 바꾸지 않고 점수판만 채운다
+     (onHalf 의 hNew <= hCur 가지). */
+  function lineChanged() {
+    if (!M.active || G.over || G.off !== 'B') return;
+    sendR(halfOut(1), 1, 200);
+  }
 
   function adoptState(s) {
     var sInn = s.inn | 0, sTop = !!s.top;
@@ -1712,10 +1735,10 @@
     try { if (window.console) console.log('[pvp] abort:', reason); } catch (e) { }
     clearInterval(M.hbT); clearInterval(M.watchT);
     M.pvSeq = 0; M.pvWait = 0; M.pvSentAt = 0; M.pvGotAt = 0;
-    /* 회선 문제로 끝는 경우에는 'resign(기권)'을 보내지 않는다 —
+    /* 회선 문제(bye)·무응답(stall)으로 끝는 경우에는 'resign(기권)'을 보내지 않는다 —
        상대는 아직 멀쩡한데 기권으로 보이거나, 서로 기권을 주고받아 판이 같이 죽었다.
        연결이 끊긴 쪽은 bye 만 알리고, 상대는 자기 하트비트 한도로 조용히 정리한다. */
-    send({ t: kind === 'gone' ? 'bye' : 'resign', to: M.oppId, why: reason });
+    send({ t: kind === 'gone' ? 'bye' : kind === 'stall' ? 'stall' : 'resign', to: M.oppId, why: reason });
     M.active = false;
     paintChip();
     try {
@@ -1975,6 +1998,7 @@
     basesChanged: basesChanged,
     metaNow: metaNow,
     afterStealEnd: afterStealEnd,
+    lineChanged: lineChanged,
     pauseCpuAi: pauseCpuAi,
     _debug: function () { return { me: ME, m: M, ch: chState, peers: peers(), stealNow: applyStealQueue }; }
   };
