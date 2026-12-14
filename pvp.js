@@ -1232,7 +1232,8 @@
   function startMirrorPlay() {
     RR = {}; M.lastVerdict = '';
     MIR.f = {}; MIR.ball = null; MIR.t = 1; MIR.last = 0;
-    MIRW = nowMs();    /* 새 플레이의 첫 스냅샷은 보간하지 않고 그 자리에 그대로 놓는다.
+    MIRW = nowMs();
+    /* 새 플레이의 첫 스냅샷은 보간하지 않고 그 자리에 그대로 놓는다.
        전에는 직전 플레이의 공 위치(예: 홈런 뒤 담장 밖)에서 새 타구 위치로
        보간해 공이 담장에서 홈으로 거꾸로 날아오는 장면이 생겼다 (2026-12-10.13). */
     MIR.fresh = true;
@@ -1280,8 +1281,6 @@
 
   /* 경기 상태 — 스코어·아웃·카운트·주자·타순·이닝·이닝별 점수 (공격 측 = 기록 정본) */
   function stateOut(withStats) {
-    var bases = [];
-    try { for (var i = 0; i < G.runners.length; i++) bases.push(G.runners[i].base | 0); } catch (e) { }
     return {
       t: 'state', to: M.oppId,
       st: {
