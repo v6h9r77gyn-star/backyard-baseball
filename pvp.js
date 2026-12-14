@@ -683,8 +683,12 @@
          멀쩡한 상대가 '상대가 기권했습니다'로 보는 오해가 있었다) */
       if (nowMs() - M.lastRx > 16000) { abortMatch('상대 연결이 끊긴 것 같아요', 'gone'); return; }
       /* 공격 중인데 상대(투수)의 투구가 오지 않는다 — 바로 끊지 않고 한 번 되물어 본다
-         (반이닝 교대 패킷을 놓친 경우가 대부분이라 sync 로 되살아난다) */
-      if (G.off === 'A' && G.phase === 'ready' && !G.over && nowMs() - M.waitT > PITCH_WAIT_MS) {
+         (반이닝 교대 패킷을 놓친 경우가 대부분이라 sync 로 되살아난다)
+         '준비(ready)'와 '타석 정리(ball)' 둘 다 기다리는 상태다. 공격 화면은 스윙하지 않은 공을
+         받으면 판정을 수비에 맡기고 'ball' 로 서 있는데(투구가 와야만 풀린다), 여기서 'ready' 만
+         보면 공 하나를 지나친 뒤 상대가 던지지 않을 때 감시가 아예 돌지 않아 화면이 그대로 멈춘다
+         (2026-12-15 라이브 재현: 65초 넘게 중단도 경고도 없음). */
+      if (G.off === 'A' && (G.phase === 'ready' || G.phase === 'ball') && !G.over && nowMs() - M.waitT > PITCH_WAIT_MS) {
         if (!M.warned) { M.warned = 1; M.waitT = nowMs(); send({ t: 'sync', to: M.oppId }); M.lastSync = nowMs(); }
         else abortMatch('상대 입력이 없어 경기를 마칩니다', 'stall');
       }
