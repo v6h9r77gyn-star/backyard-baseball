@@ -442,6 +442,9 @@
     stars: 0,
     /* 특수 지그재그 공 — 상점에서 사서 투구할 때 1개씩 쓰는 특수구 */
     zigzagBalls: 0,
+    /* 다른 특수 공 보유 수량 (BUILD 2026-12-21.2 · 지시 54)
+       specBalls[FIRE|FREEZE|CORK|SPIT|ELEV|SLOMO|CRAZY|LAUGH] — 지그재그(ZIG)는 기존 zigzagBalls */
+    specBalls: {},
     /* 3시간 접속 보상 — 마지막으로 받은 시각(ms). 3시간이 지나야 다음 1회분 */
     lastLoginRewardAt: 0,
     /* 카드 강화 — enh[카드ID] = { lv: 0~5, add: { 파워/정확/주루 | 구속/구위/변화 } } */
@@ -538,8 +541,36 @@
   /* 난이도별 승리 보상 — 쉬움 브론즈 / 보통·어려움 브론즈·실버 / 매우 어려움 브론즈·실버·골드 */
   function difficultyPack(diff) { return diff >= 3 ? 'gold' : diff === 0 ? 'bronze' : 'silver'; }
 
+  /* ---------- 특수 공 전체 (BUILD 2026-12-21.2 · 지시 54) ----------
+     "다른 특수 공들도 상점에서 살 수 있고 플레이 중에도 살 수 있게"
+     · 지그재그(ZIG)는 기존 zigzagBalls/zigzag 상품, 나머지 8종은 specBalls 에 쌓인다.
+     · 상점(타이틀)·경기 중 특수구 상점(수비 투구 중) 모두 이 표 하나를 쓴다.
+     · 던지는 방식은 기존 특수구(SPECIALS)와 같다 — 장전하면 다음 투구 1개 소모, PvP 도 같음. */
+  var SPEC_BALLS = {
+    ZIG: { k: 'ZIG', shop: 'zigzag', nm: '지그재그 공', em: '⚡', cur: 'points', price: 200,
+      desc: '좌우로 크게 갈지자로 휜다 · 타격 정확도 −0.13', tag: '200 포인트' },
+    FIRE: { k: 'FIRE', shop: 'fire', nm: '파이어볼', em: '🔥', cur: 'points', price: 400,
+      desc: '불꽃 강속구 · 가장 빠르게 꽂힌다 · 타격 정확도 −0.26', tag: '400 포인트' },
+    FREEZE: { k: 'FREEZE', shop: 'freeze', nm: '빅 프리즈', em: '❄️', cur: 'points', price: 350,
+      desc: '홈 앞에서 공이 얼어붙는다 · 타격 정확도 −0.45', tag: '350 포인트' },
+    CORK: { k: 'CORK', shop: 'cork', nm: '코크스크류', em: '🌀', cur: 'points', price: 300,
+      desc: '나선으로 감기며 휜다 · 타격 정확도 −0.16', tag: '300 포인트' },
+    SPIT: { k: 'SPIT', shop: 'spit', nm: '스피트볼', em: '💧', cur: 'points', price: 250,
+      desc: '홈 앞에서 뚝 떨어진다 · 타격 정확도 −0.14', tag: '250 포인트' },
+    ELEV: { k: 'ELEV', shop: 'elev', nm: '엘리베이터', em: '🛗', cur: 'points', price: 250,
+      desc: '떴다가 뚝 떨어진다 · 타격 정확도 −0.11', tag: '250 포인트' },
+    SLOMO: { k: 'SLOMO', shop: 'slomo', nm: '슬로모', em: '🐢', cur: 'points', price: 200,
+      desc: '아주 느린 공 · 타이밍을 빼앗는다', tag: '200 포인트' },
+    CRAZY: { k: 'CRAZY', shop: 'crazy', nm: '크레이지볼', em: '🎈', cur: 'points', price: 350,
+      desc: '흔들리며 야수들이 혼란 · 타격 정확도 −0.20', tag: '350 포인트' },
+    LAUGH: { k: 'LAUGH', shop: 'laugh', nm: '러핑볼', em: '🤣', cur: 'points', price: 200,
+      desc: '갸웃갸웃 웃음소리가 나는 공 · 타격 정확도 −0.09', tag: '200 포인트' }
+  };
+  var SPEC_KEYS = ['ZIG', 'FIRE', 'FREEZE', 'CORK', 'SPIT', 'ELEV', 'SLOMO', 'CRAZY', 'LAUGH'];
+  var SPEC_POWER_KEYS = ['FIRE', 'FREEZE', 'CORK', 'SPIT', 'ELEV', 'SLOMO', 'CRAZY', 'LAUGH'];
+
   /* ---------- 상점 (🛒) ----------
-     재분배권 = 재훈련권 1장 · 특수 지그재그 공 1개 · 브론즈·실버·골드 랜덤팩 1개
+     재분배권 = 재훈련권 1장 · 특수 공 9종(지그재그 + 파이어볼·빅프리즈·코크스크류·스피트볼·엘리베이터·슬로모·크레이지볼·러핑볼) · 랜덤팩 2종
      값은 포인트(P)와 스타(⭐) 두 재화로 나뉜다. */
   var SHOP = {
     retrain: {
@@ -547,8 +578,40 @@
       desc: '훈련 배분을 새로 굴립니다 · 재훈련권 1장', tag: '500 포인트'
     },
     zigzag: {
-      key: 'zigzag', nm: '특수 지그재그 공', em: '⚡', cur: 'points', price: 200, amount: 1,
+      key: 'zigzag', nm: '특수 지그재그 공', em: '⚡', cur: 'points', price: 200, amount: 1, spec: 'ZIG',
       desc: '좌우로 크게 휘는 특수구 1개 · 투구 1회마다 1개 사용', tag: '200 포인트'
+    },
+    fire: {
+      key: 'fire', nm: '파이어볼', em: '🔥', cur: 'points', price: 400, amount: 1, spec: 'FIRE',
+      desc: '불꽃 강속구 · 가장 빠르게 꽂힌다 · 투구 1회마다 1개 사용', tag: '400 포인트'
+    },
+    freeze: {
+      key: 'freeze', nm: '빅 프리즈', em: '❄️', cur: 'points', price: 350, amount: 1, spec: 'FREEZE',
+      desc: '홈 앞에서 공이 얼어붙는다 · 투구 1회마다 1개 사용', tag: '350 포인트'
+    },
+    cork: {
+      key: 'cork', nm: '코크스크류', em: '🌀', cur: 'points', price: 300, amount: 1, spec: 'CORK',
+      desc: '나선으로 감기며 휜다 · 투구 1회마다 1개 사용', tag: '300 포인트'
+    },
+    spit: {
+      key: 'spit', nm: '스피트볼', em: '💧', cur: 'points', price: 250, amount: 1, spec: 'SPIT',
+      desc: '홈 앞에서 뚝 떨어진다 · 투구 1회마다 1개 사용', tag: '250 포인트'
+    },
+    elev: {
+      key: 'elev', nm: '엘리베이터', em: '🛗', cur: 'points', price: 250, amount: 1, spec: 'ELEV',
+      desc: '떴다가 뚝 떨어진다 · 투구 1회마다 1개 사용', tag: '250 포인트'
+    },
+    slomo: {
+      key: 'slomo', nm: '슬로모', em: '🐢', cur: 'points', price: 200, amount: 1, spec: 'SLOMO',
+      desc: '아주 느린 공 · 타이밍을 빼앗는다 · 투구 1회마다 1개 사용', tag: '200 포인트'
+    },
+    crazy: {
+      key: 'crazy', nm: '크레이지볼', em: '🎈', cur: 'points', price: 350, amount: 1, spec: 'CRAZY',
+      desc: '흔들리며 야수들이 혼란 · 투구 1회마다 1개 사용', tag: '350 포인트'
+    },
+    laugh: {
+      key: 'laugh', nm: '러핑볼', em: '🤣', cur: 'points', price: 200, amount: 1, spec: 'LAUGH',
+      desc: '갸웃갸웃 웃음소리가 나는 공 · 투구 1회마다 1개 사용', tag: '200 포인트'
     },
     goldpack: {
       key: 'goldpack', nm: '브론즈·실버·골드 랜덤팩', em: '🎁', cur: 'stars', price: 1000, amount: 1, pk: 'gold',
@@ -559,7 +622,7 @@
       desc: '실버 75 · 골드 20 · 다이아 5% — 실버 이상 확정', tag: '2,000 스타'
     }
   };
-  var SHOP_ORDER = ['retrain', 'zigzag', 'goldpack', 'sgpack'];
+  var SHOP_ORDER = ['retrain', 'zigzag', 'fire', 'freeze', 'cork', 'spit', 'elev', 'slomo', 'crazy', 'laugh', 'goldpack', 'sgpack'];
 
   /* ---------- 매일 출석 (KST 하루 1회 · 브론즈·실버 팩 1개) ---------- */
   function todayKST() {
@@ -807,6 +870,7 @@
     state.rest = {};              // 선발 로테이션 휴식 경기 수
     state.stars = 0;              // 스타 재화
     state.zigzagBalls = 0;        // 특수 지그재그 공
+    state.specBalls = {};         // 다른 특수 공 보유 수량
     state.lastLoginRewardAt = 0;  // 3시간 접속 보상 시각
     state.walletAt = 0;           // 지갑 변동 시각
     state.coin = coinZero();      // 동전게임 전적
@@ -835,6 +899,7 @@
     /* 스타 · 특수 지그재그 공 · 접속 보상 시각 */
     state.stars = Math.max(0, Math.round(+raw.stars || 0));
     state.zigzagBalls = Math.max(0, Math.round(+raw.zigzagBalls || 0));
+    state.specBalls = sanitizeSpecBalls(raw.specBalls);
     state.lastLoginRewardAt = Math.max(0, Math.round(+raw.lastLoginRewardAt || 0));
     state.walletAt = Math.max(0, Math.round(+raw.walletAt || 0));
     /* 동전게임 전적 — 승·패 수, 재화별 합계, 최근 결과 20건을 남긴다.
@@ -1227,14 +1292,18 @@
     var v = cl(Math.round(+n || 0), 0, REST_GAMES);
     if (v > 0) state.rest[id] = v; else delete state.rest[id];
   }
-  /* 이번 경기 선발 — 선발진 순서에서 휴식 없는 첫 투수. 전원 휴식이면 남은 휴식이 가장 적은 투수 */
+  /* 이번 경기 선발 — 선발진 순서에서 휴식 없는 첫 투수. 전원 휴식이면 남은 휴식이 가장 적은 투수
+     (BUILD 2026-12-21.2 · 지시 55) — 일반 경기뿐 아니라 실시간 대전·유저 덱·랭킹 마스터에서도
+     휴식 중인 선발(rest > 0)은 건넌다. 로테이션 소모(휴식 3경기 부여)는 일반 경기에서만 한다. */
   function rotationPick(startIds) {
     var ids = (startIds || (state.lineup && state.lineup.start) || []).filter(function (id) {
       var c = byId(id); return c && c.kind === 'pit' && !c.cpu && owned(id) > 0;
     });
     if (!ids.length) return null;
-    /* 일반 모드가 아니면 휴식 제한 없이 라인업 1번 선발 그대로 */
-    if (!rotNorm()) return { id: ids[0], rest: 0, fallback: false, noRot: true };
+    var prac = false;
+    try { prac = !!(typeof G !== 'undefined' && G && G.prac); } catch (e) { }
+    /* 연습 경기만 휴식 제한 없이 라인업 1번 선발 그대로 */
+    if (prac) return { id: ids[0], rest: 0, fallback: false, noRot: true };
     var best = '', bestRest = 99;
     for (var i = 0; i < ids.length; i++) {
       var r = restOf(ids[i]);
@@ -1253,6 +1322,9 @@
     return { ids: [pick.id].concat(ids.filter(function (x) { return x !== pick.id; })), pick: pick };
   }
   /* 경기 종료 정산 — 등판한 선발은 3경기 휴식, 나머지 휴식 중 투수는 1경기씩 회복
+     · BUILD 2026-12-21.2 (지시 55): 휴식 차감은 경기 종료 때 이번 선발을 뺀 나머지에게만.
+       (시작 때 차감하던 예전 방식은 다음 3경기 중 2경기만 쉬고 4번째 경기에 돌아와
+        "3경기 출장 불가"보다 한 경기 짧았다.)
      · 선발 ID 없이 부르면 아무것도 깎지 않는다 (엉뚱한 호출로 휴식이 줄어들지 않게) */
   function finishGame(startId) {
     if (!rotNorm()) {                       /* 일반 모드가 아니면 휴식 정산 없음 */
@@ -1263,6 +1335,7 @@
     if (!state.rest) state.rest = {};
     var changed = false;
     Object.keys(state.rest).forEach(function (k) {
+      if (k === startId) return;                      /* 이번 선발은 3경기 휴식 부여(아래) */
       var v = Math.round(+state.rest[k] || 0);
       if (v <= 0) { delete state.rest[k]; return; }
       if (v - 1 > 0) state.rest[k] = v - 1; else delete state.rest[k];
@@ -1281,19 +1354,15 @@
     return out;
   }
   /* 경기 진입 시 로테이션 소모 (BUILD 2026-10.9) — 도중에 나가도(새로고침·앱 종료·기권)
-     선발 차감이 남도록 경기 시작 순간에 미리 정산한다. 규칙은 finishGame 과 같다.
-     경기 시작 직후라 팀을 다시 짜지 않는다 — 방금 확정한 선발이 그대로 마운드에 서야 한다. */
+     선발 차감이 남도록 경기 시작 순간에 미리 정산한다.
+     · BUILD 2026-12-21.2: 이번 선발에게 3경기 휴식만 부여하고, 다른 투수의 휴식 차감은
+       경기 종료(finishGame)에서 한다 — 3경기 휴식이 정확히 3경기가 되게. */
   function chargeRest(startId) {
     var out = { id: startId || '', name: '', rest: 0, left: 0, ok: false };
     if (!rotNorm()) return out;             /* 일반 모드 전용 */
     var c = startId ? byId(startId) : null;
     if (!c || c.kind !== 'pit' || c.cpu || owned(startId) <= 0) return out;
     if (!state.rest) state.rest = {};
-    Object.keys(state.rest).forEach(function (k) {
-      var v = Math.round(+state.rest[k] || 0);
-      if (v <= 0) { delete state.rest[k]; return; }
-      if (v - 1 > 0) state.rest[k] = v - 1; else delete state.rest[k];
-    });
     state.rest[startId] = REST_GAMES;
     saveLocal(); emit(); updateCounters();
     out.name = c.short; out.rest = REST_GAMES; out.left = REST_GAMES; out.ok = true;
@@ -1449,6 +1518,71 @@
     saveLocal(); emit(); updateCounters();
     return true;
   }
+
+  /* ---------- 특수 공 보유 수량 (BUILD 2026-12-21.2 · 지시 54) ----------
+     지그재그(ZIG)는 기존 zigzagBalls, 나머지 8종은 state.specBalls[K]. */
+  function sanitizeSpecBalls(raw) {
+    var out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    SPEC_POWER_KEYS.forEach(function (k) {
+      var n = Math.max(0, Math.round(+raw[k] || 0));
+      if (n > 0) out[k] = n;
+    });
+    return out;
+  }
+  function specCount(k) {
+    if (k === 'ZIG') return zigzagOf();
+    if (SPEC_POWER_KEYS.indexOf(k) < 0) return 0;
+    var n = state.specBalls && state.specBalls[k];
+    return Math.max(0, Math.round(+n || 0));
+  }
+  function specTotal() {
+    var t = 0;
+    SPEC_KEYS.forEach(function (k) { t += specCount(k); });
+    return t;
+  }
+  function addSpec(k, n) {
+    var v = Math.round(+n || 0);
+    if (!v) return 0;
+    if (k === 'ZIG') return addZigzag(v);
+    if (SPEC_POWER_KEYS.indexOf(k) < 0) return 0;
+    if (!state.specBalls || typeof state.specBalls !== 'object') state.specBalls = {};
+    state.specBalls[k] = Math.max(0, specCount(k) + v);
+    saveLocal(); emit(); updateCounters();
+    return v;
+  }
+  /* 특수 공 1개 소모 — 보유가 모자라면 false (던지지 않는다) */
+  function useSpec(k, n) {
+    var v = Math.max(1, Math.round(+n || 1));
+    if (k === 'ZIG') return useZigzag(v);
+    if (SPEC_POWER_KEYS.indexOf(k) < 0) return false;
+    if (specCount(k) < v) return false;
+    if (!state.specBalls || typeof state.specBalls !== 'object') state.specBalls = {};
+    var left = specCount(k) - v;
+    if (left > 0) state.specBalls[k] = left; else delete state.specBalls[k];
+    saveLocal(); emit(); updateCounters();
+    return true;
+  }
+  /* 상점·인게임 특수구 상점이 함께 쓰는 진열 목록 */
+  function specList() {
+    return SPEC_KEYS.map(function (k) {
+      var it = SPEC_BALLS[k];
+      var own = specCount(k);
+      var have = it.cur === 'stars' ? starsOf() : pointsOf();
+      return {
+        k: k, nm: it.nm, em: it.em, desc: it.desc, tag: it.tag,
+        cur: it.cur, price: it.price, own: own,
+        can: !!state.signedIn && have >= it.price
+      };
+    });
+  }
+  /* 인게임 특수구 상점 구매 — 상점 키 대신 특수 공 키(FIRE 등)로도 산다 */
+  function buySpec(k) {
+    if (k === 'ZIG') return buyShop('zigzag');
+    var it0 = SPEC_BALLS[k];
+    if (!it0) return { ok: false, why: '없는 특수 공이에요' };
+    return buyShop(it0.shop);
+  }
   /* 상점 구매 — 재화가 모자라면 아무것도 바꾸지 않고 이유를 돌려준다 */
   function buyShop(key) {
     var it = SHOP[key];
@@ -1466,11 +1600,15 @@
     else state.points = pointsOf() - it.price;
     if (key === 'retrain') state.retrain = retrainOf() + it.amount;
     else if (key === 'zigzag') state.zigzagBalls = zigzagOf() + it.amount;
+    else if (it.spec) {
+      if (!state.specBalls || typeof state.specBalls !== 'object') state.specBalls = {};
+      state.specBalls[it.spec] = specCount(it.spec) + it.amount;
+    }
     else if (it.pk) { addPack(it.pk, it.amount); }
     saveLocal(); emit(); updateCounters();
     return {
       ok: true, item: it, points: pointsOf(), stars: starsOf(),
-      retrain: retrainOf(), zigzag: zigzagOf(),
+      retrain: retrainOf(), zigzag: zigzagOf(), spec: it.spec || '', specOwn: it.spec ? specCount(it.spec) : 0,
       text: it.nm + ' ' + it.amount + '개 구매 · ' + (it.cur === 'stars' ? '-' + it.price.toLocaleString('ko-KR') + '⭐' : '-' + it.price.toLocaleString('ko-KR') + 'P')
     };
   }
@@ -1478,13 +1616,13 @@
   function shopState() {
     return {
       signedIn: !!state.signedIn, points: pointsOf(), stars: starsOf(),
-      retrain: retrainOf(), zigzag: zigzagOf(),
+      retrain: retrainOf(), zigzag: zigzagOf(), specTotal: specTotal(),
       items: SHOP_ORDER.map(function (k) {
         var it = SHOP[k];
         var have = it.cur === 'stars' ? starsOf() : pointsOf();
-        var own = k === 'retrain' ? retrainOf() : k === 'zigzag' ? zigzagOf() : (state.packsBy[it.pk || 'gold'] | 0);
+        var own = k === 'retrain' ? retrainOf() : k === 'zigzag' ? zigzagOf() : it.spec ? specCount(it.spec) : (state.packsBy[it.pk || 'gold'] | 0);
         return {
-          key: k, nm: it.nm, em: it.em, desc: it.desc, tag: it.tag,
+          key: k, nm: it.nm, em: it.em, desc: it.desc, tag: it.tag, spec: it.spec || '',
           cur: it.cur, price: it.price, own: own,
           can: !!state.signedIn && have >= it.price
         };
@@ -2155,7 +2293,7 @@
     state.lineup = autoLineup();
     state.signedIn = false; state.admin = false;
     state.points = 0; state.retrain = 0; state.rtPaid = null; state.train = {}; state.enh = {}; state.rest = {};
-    state.stars = 0; state.zigzagBalls = 0; state.lastLoginRewardAt = 0;
+    state.stars = 0; state.zigzagBalls = 0; state.specBalls = {}; state.lastLoginRewardAt = 0;
     state.walletAt = 0; state.coin = { w: 0, l: 0, last: [] };
     state.notice = null;             /* 📢 공고 보상 플래그 — 다른 계정으로 넘어갈 때 초기화 */
     state.cardsAt = 0; cardsSnap = cardsSig();
@@ -2176,7 +2314,8 @@
     if (wl) wl.innerHTML = '<span>💰 <b>' + pointsOf().toLocaleString('ko-KR') + '</b> P</span>' +
       '<span>⭐ <b>' + starsOf().toLocaleString('ko-KR') + '</b> 스타</span>' +
       (retrainOf() ? '<span>🎟 <b>' + retrainOf() + '</b> 재분배권</span>' : '') +
-      (zigzagOf() ? '<span>⚡ <b>' + zigzagOf() + '</b> 지그재그 공</span>' : '');
+      (zigzagOf() ? '<span>⚡ <b>' + zigzagOf() + '</b> 지그재그 공</span>' : '') +
+      (specTotal() ? '<span>✦ <b>' + specTotal() + '</b> 특수 공</span>' : '');
     var sw = el('shopWallet');
     if (sw) sw.textContent = pointsOf().toLocaleString('ko-KR') + 'P · ' + starsOf().toLocaleString('ko-KR') + '⭐';
     var p = el('packCnt'); if (p) p.textContent = state.packs;
@@ -2441,17 +2580,41 @@
 
   /* ---------- 라인업 ---------- */
   var L2 = { order: [], bench: [], start: [], bull: [], slot: -1, readOnly: false, pick: -1, pickKind: 'order' };
+  /* 라인업 탭 바로 훈련·강화 (지시 56·57 · BUILD 2026-12-21.2) — 인라인 강화 패널 상태 */
+  var LUENH = { id: '', pick: '', armed: false };
+  function luActHTML(c) {
+    if (!c || L2.readOnly) return '';
+    var tlv = trainLv(c.id), tmx = trainMaxOf(c), tcost = trainNextCost(c.id);
+    var elv = enhLv(c.id), eok = enhOkCard(c);
+    var tFull = tlv >= tmx, eFull = elv >= ENH_MAX;
+    return '<div class="lu-act">' +
+      '<button type="button" data-lutrain="' + c.id + '"' + (tFull ? ' disabled' : '') +
+        ' title="' + (tFull ? '훈련을 더 할 수 없어요' : '포인트 ' + tcost + 'P로 바로 훈련 (+' + TRAIN_UNIT + ')') + '">🎯 훈련 <b>' + tlv + '/' + tmx + '</b><i>' + (tFull ? '풀강' : tcost + 'P') + '</i></button>' +
+      '<button type="button" class="enh" data-luenh="' + c.id + '"' + ((!eok || eFull) ? ' disabled' : '') +
+        ' title="' + (eok ? (eFull ? '5강 풀강' : '바로 강화 — 능력치를 고르고 실행 (1회 ' + ENH_COST + 'P)') : '기본 13명 카드는 강화할 수 없어요') + '">🔨 강화 <b>' + elv + '/5</b><i>' + (eok ? (eFull ? '풀강' : ENH_COST + 'P') : '기본') + '</i></button>' +
+      '</div>';
+  }
 
   function openLineup2(readOnly) {
     if (!ready) return;
     L2.readOnly = !!readOnly;
+    LUENH.id = ''; LUENH.armed = false;
     L2.order = currentOrder().map(function (s) { return { id: s.id, pos: s.pos }; });
     L2.bench = (state.lineup.bench || []).slice();
     L2.start = (state.lineup.start || []).slice();
     L2.bull = (state.lineup.bull || []).slice();
     L2.slot = -1;
     var box = el('lineup');
-    if (box) box.classList.add('show');
+    if (box) {
+      box.classList.add('show');
+      if (!el('luEnh')) {
+        var pe = doc.createElement('div');
+        pe.id = 'luEnh'; pe.className = 'lu-enh';
+        var ft = box.querySelector('.lu-ft');
+        if (ft && ft.parentNode) ft.parentNode.insertBefore(pe, ft); else box.appendChild(pe);
+      }
+      ensureLuEnhHandlers();
+    }
     var sub = el('luSub');
     if (sub) sub.textContent = L2.readOnly
       ? '경기 중에는 보기만 됩니다 · 타순은 경기 전에 정합니다'
@@ -2485,6 +2648,7 @@
         '<span class="t"><b>' + esc(who) + (c ? '<em class="ovrmini">' + ovrOf(c) + '</em>' : '') + '</b><i>' + (c ? esc(c.nm !== c.short ? c.nm : posLabel(c)) : '') + '</i></span>' +
       '</button>' +
       '<div class="lu-st">' + st + '</div>' +
+      luActHTML(c) +
     '</div>';
   }
 
@@ -2526,6 +2690,7 @@
         '<span class="t"><b>' + (c ? esc(c.short) : '＋ 비어 있음') + (c ? '<em class="ovrmini">' + ovrOf(c) + '</em>' : '') + '</b>' +
         '<i>' + (c ? esc(posLabel(c)) + rotTxt : '눌러서 선수를 넣으세요') + '</i></span></div>' +
       '<div class="lu-st">' + tags + '</div>' +
+      luActHTML(c) +
     '</div>';
   }
 
@@ -2550,7 +2715,9 @@
   }
   function renderLineup2() {
     var box = el('luList');
-    if (!box) return;    var html = '<div class="lu-sec"><b>타순</b><span>타자 9명 · ▲▼ 순서, 수비 칩으로 자리 변경</span></div>';
+    if (!box) return;
+    var scroll0 = box.scrollTop || 0;
+    var html = '<div class="lu-sec"><b>타순</b><span>타자 9명 · ▲▼ 순서, 수비 칩으로 자리 변경</span></div>';
     html += L2.order.map(rowHTML).join('');
     html += '<div class="lu-sec"><b>후보</b><span>벤치 3명 · 경기 중 대타·수비로 투입</span></div>';
     for (var i = 0; i < 3; i++) html += slotRow('bench', i, L2.bench[i], '후보');
@@ -2559,9 +2726,115 @@
     html += '<div class="lu-sec"><b>불펜</b><span>불펜 4명 · 경기 중 불펜 버튼으로 교체</span></div>';
     for (var k = 0; k < 4; k++) html += slotRow('bull', k, L2.bull[k], '불펜', L2.bull[k] ? 'P' : '–');
     box.innerHTML = html;
+    box.scrollTop = scroll0;
     bindLuRows(box);
     renderLuMap();
     syncBenchStrip();
+    renderLuEnhPanel();
+  }
+
+  /* ---------- 라인업 탭 바로 훈련·강화 (지시 56·57) ----------
+     기존 CardGame.train / enhance 로직을 그대로 쓴다 — 5강 달성 시 enhance 안에서
+     BYBMission.onFive 가 불려 실골다 랜덤팩까지 그대로 지급된다. */
+  function runLuTrain(id) {
+    var res = train(id);
+    if (!res.ok) { ctoast(res.why || '훈련하지 못했어요'); try { beep('out'); } catch (e) { } return; }
+    var g = Object.keys(res.gain).map(function (k) { return statNm(k) + ' +' + res.gain[k]; }).join(' · ');
+    ctoast(res.lv + '훈 완료! ' + g + ' (−' + res.cost + 'P)');
+    try { beep('safe'); } catch (e) { }
+    renderLineup2();
+    try { refreshTeam(); } catch (e) { }
+    updateCounters();
+  }
+  function syncL2FromState() {
+    if (!state.lineup) return;
+    L2.order = currentOrder().map(function (s) { return { id: s.id, pos: s.pos }; });
+    L2.bench = (state.lineup.bench || []).slice();
+    L2.start = (state.lineup.start || []).slice();
+    L2.bull = (state.lineup.bull || []).slice();
+  }
+  function runLuEnhance() {
+    var id = LUENH.id, pick = LUENH.pick, c = byId(id);
+    if (!c) { LUENH.id = ''; renderLuEnhPanel(); return; }
+    var res = enhance(id, pick);
+    LUENH.armed = false;
+    if (!res.ok) {
+      ctoast(res.why || '강화하지 못했어요');
+      if (res.needPick) renderLineup2(); else renderLuEnhPanel();
+      return;
+    }
+    if (res.win) {
+      ctoast('강화 성공! +' + res.lv + '강 · ' + statNm(res.stat) + ' +' + res.gain + ' (−' + res.cost + 'P)');
+      try { banner('강화 성공', '+' + res.lv + '강 · ' + statNm(res.stat) + ' +' + res.gain); beep('hr'); } catch (e) { }
+      if (res.lv >= ENH_MAX) LUENH.id = '';
+      renderLineup2();
+      try { refreshTeam(); } catch (e) { }
+      updateCounters();
+      return;
+    }
+    try { beep('out'); } catch (e) { }
+    try { banner('강화 실패 · 카드 삭제', res.name + (res.deleted ? ' 카드를 잃었습니다' : ' 1장 삭제 (×' + res.left + ' 남음)'), 'warn'); } catch (e) { }
+    ctoast('강화 실패 · ' + res.name + (res.deleted ? ' 카드가 삭제됐어요' : ' 1장 삭제 (×' + res.left + ' 남음)'));
+    if (res.deleted) { LUENH.id = ''; syncL2FromState(); }
+    renderLineup2();
+    try { refreshTeam(); } catch (e) { }
+    updateCounters();
+  }
+  function renderLuEnhPanel() {
+    var p = el('luEnh');
+    if (!p) return;
+    var c = LUENH.id ? byId(LUENH.id) : null;
+    if (!c || !owned(c.id) || L2.readOnly) { LUENH.id = ''; LUENH.armed = false; p.classList.remove('show'); p.innerHTML = ''; return; }
+    var elv = enhLv(c.id), pool = enhPoolOf(c), eadd = enhAdd(c.id);
+    if (pool.indexOf(LUENH.pick) < 0) LUENH.pick = pool[0];
+    var adm = isAdminNow();
+    var picks = pool.map(function (k) {
+      return '<button type="button" data-lupick="' + k + '"' + (k === LUENH.pick ? ' class="on"' : '') + '>' + statNm(k) + ' +' + ENH_ADD + (eadd[k] ? ' <em>+' + eadd[k] + '</em>' : '') + '</button>';
+    }).join('');
+    p.innerHTML =
+      '<div class="lu-enh-hd"><b>' + esc(c.short) + ' 강화</b><span>+' + elv + '강 / +' + ENH_MAX + (elv ? ' · 능력치 +' + enhSum(c.id) : '') + '</span><button type="button" id="luEnhClose" aria-label="닫기">✕</button></div>' +
+      '<div class="lu-enh-pick">' + picks + '</div>' +
+      '<div class="lu-enh-msg">' + (adm
+        ? '🛡️ 관리자 계정 · 실패 없이 <b>무조건 성공</b>'
+        : '⚠ 실패하면 이 카드가 삭제됩니다 · 다음 성공 확률 <b>' + Math.round(enhPct(c.id) * 100) + '%</b>') +
+        ' · 1회 ' + ENH_COST + 'P · 내 포인트 <b>' + pointsOf().toLocaleString('ko-KR') + 'P</b></div>' +
+      (LUENH.armed
+        ? '<div class="lu-enh-conf">' + (adm ? '강화할까요?' : '실패하면 <b>' + esc(c.short) + '</b> 카드가 삭제됩니다. 정말 강화할까요?') + '</div>' +
+          '<div class="lu-enh-btns"><button type="button" class="go" id="luEnhGo">강화 실행 · ' + ENH_COST + 'P</button><button type="button" class="gh" id="luEnhNo">취소</button></div>'
+        : '<div class="lu-enh-btns"><button type="button" class="go" id="luEnhGo">강화하기 · ' + ENH_COST + 'P</button><button type="button" class="gh" id="luEnhClose2">닫기</button></div>');
+    p.classList.add('show');
+  }
+  function openLuEnh(id) {
+    var c = byId(id);
+    if (!c || !owned(id)) { ctoast('보유한 카드만 강화할 수 있어요'); return; }
+    if (!enhOkCard(c)) { ctoast('기본 13명 카드는 강화할 수 없어요 — 뽑기에서 얻은 카드부터'); return; }
+    if (enhLv(id) >= ENH_MAX) { ctoast('이미 5강 풀강이에요 (최대 +5강)'); return; }
+    LUENH.id = id; LUENH.pick = enhPoolOf(c)[0]; LUENH.armed = false;
+    var p = el('luEnh');
+    if (p) p.classList.add('show');
+    renderLuEnhPanel();
+    try { beep('catch'); } catch (e) { }
+  }
+  function ensureLuEnhHandlers() {
+    var p = el('luEnh');
+    if (!p || p.dataset.bound) return;
+    p.dataset.bound = '1';
+    p.addEventListener('click', function (ev) {
+      var b = ev.target.closest ? ev.target.closest('button') : null;
+      if (!b || !LUENH.id) return;
+      var pk = b.getAttribute('data-lupick');
+      if (pk) { LUENH.pick = pk; LUENH.armed = false; renderLuEnhPanel(); return; }
+      if (b.id === 'luEnhClose' || b.id === 'luEnhClose2') { LUENH.id = ''; LUENH.armed = false; renderLuEnhPanel(); return; }
+      if (b.id === 'luEnhNo') { LUENH.armed = false; renderLuEnhPanel(); return; }
+      if (b.id === 'luEnhGo') {
+        if (!LUENH.pick) { ctoast('강화할 능력치를 먼저 골라 주세요'); return; }
+        if (!LUENH.armed) {
+          if (pointsOf() < ENH_COST) { ctoast('포인트가 부족해요 · ' + (ENH_COST - pointsOf()) + 'P 더 필요'); return; }
+          LUENH.armed = true; renderLuEnhPanel(); return;
+        }
+        runLuEnhance();
+      }
+    });
   }
 
   function bindLuRows(box) {
@@ -2598,6 +2871,21 @@
       b.addEventListener('click', function () {
         if (L2.readOnly) return;
         openPosMenu(parseInt(b.getAttribute('data-posrow'), 10));
+      });
+    });
+    /* 지시 56·57 — 라인업 탭에서 바로 훈련·강화 */
+    Array.prototype.forEach.call(box.querySelectorAll('[data-lutrain]'), function (b) {
+      b.addEventListener('click', function () {
+        if (L2.readOnly) return;
+        var id = b.getAttribute('data-lutrain');
+        if (id) runLuTrain(id);
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-luenh]'), function (b) {
+      b.addEventListener('click', function () {
+        if (L2.readOnly) return;
+        var id = b.getAttribute('data-luenh');
+        if (id) openLuEnh(id);
       });
     });
   }
@@ -3093,15 +3381,9 @@
     }
     function endRotation() {
       if (!pendingStarter) return;
-      var res;
-      if (rotationCharged(pendingToken)) {
-        /* 경기 시작 때 이미 소모했다 — 종료에서는 중복 차감하지 않고 안내 줄만 만든다 */
-        var cc = byId(pendingStarter);
-        res = { id: pendingStarter, name: cc ? cc.short : '', rest: restOf(pendingStarter), left: restOf(pendingStarter) };
-        if (!res.rest) res.rest = REST_GAMES;
-      } else {
-        res = finishGame(pendingStarter);
-      }
+      /* BUILD 2026-12-21.2 — 경기 시작 때 이미 선발 차감을 했든 아니든,
+         종료 때 finishGame 으로 나머지 투수의 휴식을 1경기씩 회복한다 (선발은 3경기 유지) */
+      var res = finishGame(pendingStarter);
       pendingStarter = ''; pendingToken = '';
       if (!res.rest) return;
       pendingRotLine = '선발 로테이션 · ' + res.name + ' 다음 ' + res.rest + '경기 휴식';
@@ -3225,6 +3507,17 @@
     if (!G.started || G.over || P.active) return false;
     if (G.off !== 'B') { ctoast('수비 중에만 투수를 바꿀 수 있어요'); return false; }
     var cur = G.pitcher;
+    /* 지시 55 (BUILD 2026-12-21.2) — 선발로 등판한 투수는 3경기 휴식 중에는
+       투수 교체 탭에서 다시 올릴 수 없다 (마운드에 있는 현재 투수는 제외) */
+    if (!cur || cardId !== (cur && cur.cardId)) {
+      var rst = restOf(cardId);
+      if (rst > 0) {
+        var rc = byId(cardId);
+        ctoast((rc ? rc.short : '이 투수') + '은 선발 등판 후 휴식 ' + rst + '경기 중이에요');
+        try { beep('out'); } catch (e) { }
+        return false;
+      }
+    }
     var who = null;
     benchPlayers.forEach(function (p) { if (p.cardId === cardId) who = p; });
     if (!cur || !who || cur.cardId === cardId) { closeBullpen(); return false; }
@@ -3270,6 +3563,7 @@
     var best = null, bestStam = 0;
     benchPlayers.forEach(function (p) {
       if (!p || p === cur) return;
+      if (p.cardId && restOf(p.cardId) > 0) return;      /* 휴식 중인 선발은 올리지 않는다 (지시 55) */
       var q = null;
       try { q = pstatOf(p); } catch (e) { }
       var st = q ? q.stam : 100;
@@ -3431,7 +3725,7 @@
         ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy,
         lastCheckin: state.lastCheckin || '',
         points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train || {},
-        stars: starsOf(), zigzagBalls: zigzagOf(), lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)),
+        stars: starsOf(), zigzagBalls: zigzagOf(), specBalls: sanitizeSpecBalls(state.specBalls), lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)),
         enh: state.enh || {},
         rest: state.rest || {},
         masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)),
@@ -3475,6 +3769,10 @@
     /* 별도 재화·접속 보상 시각도 stats 쪽에서 되살린다 */
     var svZig = Math.max(0, Math.round(+sv.zigzagBalls || 0));
     if (svZig > zigzagOf()) { state.zigzagBalls = svZig; changed = true; }
+    var svSp = sanitizeSpecBalls(sv.specBalls);
+    Object.keys(svSp).forEach(function (k) {
+      if (specCount(k) < svSp[k]) { if (!state.specBalls || typeof state.specBalls !== 'object') state.specBalls = {}; state.specBalls[k] = svSp[k]; changed = true; }
+    });
     var svLr = Math.max(0, Math.round(+sv.lastLoginRewardAt || 0));
     if (svLr > Math.max(0, Math.round(+state.lastLoginRewardAt || 0))) { state.lastLoginRewardAt = svLr; changed = true; }
     if (sv.rtPaid !== undefined && sv.rtPaid !== null) {
@@ -3592,6 +3890,10 @@
       state.stars = Math.max(starsOf(), cS);
     }
     state.zigzagBalls = Math.max(zigzagOf(), Math.max(0, Math.round(+c.zigzagBalls || 0)));
+    var csp = sanitizeSpecBalls(c.specBalls);
+    Object.keys(csp).forEach(function (k) {
+      if (specCount(k) < csp[k]) { if (!state.specBalls || typeof state.specBalls !== 'object') state.specBalls = {}; state.specBalls[k] = csp[k]; }
+    });
     /* 접속 보상 시각 — 더 최근에 받은 쪽이 정본 (두 기기에서 두 번 받지 않게) */
     var lrAt = Math.max(0, Math.round(+c.lastLoginRewardAt || 0));
     if (lrAt > Math.max(0, Math.round(+state.lastLoginRewardAt || 0))) state.lastLoginRewardAt = lrAt;
@@ -3722,7 +4024,7 @@
     applyCloud: applyCloud,
     cloudStats: cloudStats,
     cloudLineup: cloudLineup,
-    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), walletAt: Math.max(0, Math.round(+state.walletAt || 0)), zigzagBalls: zigzagOf(), lastCheckin: state.lastCheckin || '', lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)), masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)), masterStarDay: state.masterStarDay || '', masterStarToday: Math.max(0, Math.round(+state.masterStarToday || 0)) }; },
+    cloudState: function () { return { ownedCards: state.owned, packs: state.packs, packsBy: state.packsBy, points: pointsOf(), retrain: retrainOf(), rtPaid: state.rtPaid, train: state.train, enh: state.enh, rest: state.rest, stars: starsOf(), walletAt: Math.max(0, Math.round(+state.walletAt || 0)), zigzagBalls: zigzagOf(), specBalls: sanitizeSpecBalls(state.specBalls), lastCheckin: state.lastCheckin || '', lastLoginRewardAt: Math.max(0, Math.round(+state.lastLoginRewardAt || 0)), masterPtsDay: state.masterPtsDay || '', masterPtsToday: Math.max(0, Math.round(+state.masterPtsToday || 0)), masterStarDay: state.masterStarDay || '', masterStarToday: Math.max(0, Math.round(+state.masterStarToday || 0)) }; },
     points: pointsOf,
     retrain: retrainOf,
     stars: starsOf,
@@ -3735,6 +4037,14 @@
     zigzag: zigzagOf,
     addZigzag: addZigzag,
     useZigzag: useZigzag,
+    /* 특수 공 9종 (지시 54 · BUILD 2026-12-21.2) — 상점·인게임 특수구 상점·장전·소모 */
+    specCount: specCount,
+    specTotal: specTotal,
+    addSpec: addSpec,
+    useSpec: useSpec,
+    specList: specList,
+    buySpec: buySpec,
+    specKeys: SPEC_KEYS.slice(),
     shop: shopState,
     shopOrder: SHOP_ORDER,
     buyShop: buyShop,
