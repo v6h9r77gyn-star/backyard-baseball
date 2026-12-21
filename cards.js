@@ -1171,6 +1171,8 @@
       setEnh(id, lv + 1, add);
       try { if (typeof G === 'undefined' || !G.started || G.over) applyTeam(); } catch (e) { }
       emit(); updateCounters();
+      /* 🏅 5강 미션 — 5강(+5)을 달성할 때마다(횟수 제한 없이) 실골다 랜덤팩 1장 (2026-12-21.1 · 지시 52·53) */
+      if (lv + 1 >= ENH_MAX) { try { if (window.BYBMission && window.BYBMission.onFive) window.BYBMission.onFive(id); } catch (e) { } }
       return { ok: true, win: true, lv: lv + 1, pct: admWin ? 1 : pct, stat: key, gain: ENH_ADD, add: add, cost: ENH_COST, total: pointsOf(), admin: admWin };
     }
     /* 실패 — 보유 카드 1장 삭제 (수량 -1 / 1장뿐이면 보유·훈련·강화·라인업에서 제거) */
@@ -1492,12 +1494,13 @@
 
   /* ---------- 🪙 동전게임 (앞/뒷면 배팅 · BUILD 2026-12-11.7) ----------
      플레이어 화면에는 앞/뒷면 반반(50%)으로 보여 준다(확률 숫자는 화면에 내지 않는다).
-     실제 성공 확률은 배팅액과 관계없이 항상 같은 값이다 (사용자 지시 2026-12-11
-     "앞으로 무조건 40%로해") — 값은 아래 COIN_P 상수가 정본이고,
+     실제 성공 확률은 배팅액과 관계없이 항상 같은 값이다 — 값은 아래 COIN_P 상수가 정본이고,
      스타(⭐)·포인트(P) 배팅이 같은 상수를 쓴다.
+       · 2026-12-11 지시 "앞으로 무조건 40%로해" → 0.40
+       · 2026-12-21 지시 51 "동전게임 승리확률 넘 높아 30%로해" → 0.30 (BUILD 2026-12-21.1)
      이길 때는 고른 면, 질 때는 반대 면이 나오게 결과 면을 정한다.
      승리 = 배팅액의 2배 지급(순이익 +배팅액) · 패배 = 배팅액 소멸(순손실 -배팅액). */
-  var COIN_P = 0.40;
+  var COIN_P = 0.30;
   /* 최근 동전게임 기록 보관 수 — 관리자 상세에서 최근 내역으로 보여 준다 (2026-12-11.8) */
   var COIN_LAST_MAX = 20;
   function coinSide1(v) { return v === 'back' ? 'back' : 'front'; }
