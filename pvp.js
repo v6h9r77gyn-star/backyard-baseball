@@ -790,6 +790,8 @@
       dur: p.dur, x0: p.x0, z0: p.z0, h0: p.h0, x1: p.x1, z1: p.z1, h1: p.h1,
       bend: p.bend, type: p.type, arc: p.arc, drop: p.drop, wob: p.wob,
       arm: p.arm, hand: p.hand, special: p.special || null, specPow: p.specPow === undefined ? 1 : p.specPow,
+      /* 투수의 구속·제구(구위)·변화 — 공격 화면의 타격 판정(스위트스팟·정타)에 그대로 반영된다 (지시 54 · 2026-12-21.2) */
+      pv: p.pv === undefined ? 3 : p.pv, pc: p.pc === undefined ? 3 : p.pc, pb: p.pb === undefined ? 3 : p.pb,
       stam: p.stam, wild: !!p.wild, inZone: !!p.inZone
     };
   }
@@ -876,6 +878,7 @@
       bend: p.bend, type: p.type, arc: p.arc, drop: p.drop, wob: p.wob,
       arm: p.arm, hand: p.hand,
       fire: false, special: p.special || null, specPow: p.specPow, freezeT: 0, frozen: false,
+      pv: (p.pv === undefined ? 3 : p.pv), pc: (p.pc === undefined ? 3 : p.pc), pb: (p.pb === undefined ? 3 : p.pb),
       wild: !!p.wild, wildKind: null, stam: p.stam,
       resolved: false, cpuSwing: false, cpuSwingAt: 0,
       u: 0, x: 0, h: p.h0, z: p.z0, inZone: !!p.inZone, __seq: m.seq

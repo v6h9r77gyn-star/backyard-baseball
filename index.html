@@ -296,6 +296,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .acts.pitchmode .act.p-zig .tagx{color:#8a5a10;font-weight:700}
 .acts.pitchmode .act.p-zig.soldout{opacity:.5}
 .acts.pitchmode .act.p-zig.soldout .tagx{color:#7a5a24;font-weight:400}
+.acts.pitchmode .act.p-shop{border-left:4px solid #b06a10}
+.acts.pitchmode .act.p-shop b{color:#6d4400}
+.acts.pitchmode .act.p-shop .tagx{color:#8a5a10;font-weight:700}
 
 .juice{
   width:100%;height:30px;border-radius:7px;position:relative;
@@ -588,6 +591,9 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
   box-shadow:0 2px 0 #3a280e;text-align:left;color:#2a1c06;
 }
 .bp-row.cur{background:linear-gradient(#fff3c0,#ffd964);border-color:#a06a00}
+.bp-row.rest{opacity:.55;filter:saturate(.45)}
+.bp-row.rest:active{transform:none}
+.bp-row.rest .bp-r b{color:#8a2b12}
 .bp-row .bp-f{width:24px;height:24px;flex:0 0 auto}
 .bp-row .bp-f svg{width:100%;height:100%;display:block}
 .bp-row .bp-n{min-width:0;flex:1 1 auto}
@@ -1064,6 +1070,35 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .lu-who.get{border-radius:5px;box-shadow:inset 0 0 0 1.5px rgba(255,210,63,.75);background:rgba(255,210,63,.14)}
 .lu-st{display:grid;grid-template-columns:1fr 1fr;gap:0 3px;font-family:var(--ui);font-size:7px;line-height:1.25;color:#5a3a10}
 .lu-st b{font-weight:400;color:#2a1c06}
+/* 라인업 탭 바로 훈련·강화 (지시 56·57 · BUILD 2026-12-21.2) */
+.lu-row{grid-auto-rows:auto}
+.lu-act{grid-column:1/-1;display:flex;gap:3px;justify-content:flex-end;margin-top:1px}
+.lu-act button{height:20px;padding:0 7px;border-radius:8px;font-family:var(--ui);font-size:8px;line-height:1;white-space:nowrap;
+  background:linear-gradient(#eef5de,#cadcb2);border:1.5px solid #3d5a2a;color:#24401a;box-shadow:0 1.5px 0 #2c4220}
+.lu-act button.enh{background:linear-gradient(#ffeaa4,#ffc42e);border-color:#5e3d00;color:#3f2400;box-shadow:0 1.5px 0 #4a3000}
+.lu-act button:disabled{opacity:.42;box-shadow:none;filter:saturate(.4)}
+.lu-act button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
+.lu-act button b{font-weight:700}
+.lu-act button i{font-style:normal;opacity:.72;margin-left:3px;font-size:7.5px}
+.lu-enh{display:none;flex:0 0 auto;margin:4px 6px 0;padding:7px 8px;border-radius:9px;
+  background:linear-gradient(#fff8e3,#f0e0b6);border:2px solid #4a3413;box-shadow:0 2px 0 #3a280e;
+  font-family:var(--ui);color:#2a1c06}
+.lu-enh.show{display:block}
+.lu-enh-hd{display:flex;align-items:center;gap:6px;font-size:9px}
+.lu-enh-hd b{font-size:10.5px}
+.lu-enh-hd span{flex:1 1 auto;min-width:0;font-size:8px;color:#6a4a1a}
+.lu-enh-hd button{width:20px;height:20px;border-radius:50%;font-size:9px;background:rgba(0,0,0,.07);border:1.5px solid rgba(74,52,19,.35);color:#4a3413}
+.lu-enh-pick{display:flex;gap:3px;margin:5px 0}
+.lu-enh-pick button{flex:1 1 0;height:24px;border-radius:7px;font-size:9px;background:#fff6d8;border:1.5px solid #bfa676;color:#4a3413}
+.lu-enh-pick button.on{background:linear-gradient(#ffeaa4,#ffc42e);border-color:#5e3d00;color:#3f2400;font-weight:700}
+.lu-enh-pick button em{font-style:normal;font-size:7.5px;opacity:.75}
+.lu-enh-msg{font-size:8px;line-height:1.35;color:#6a4a1a}
+.lu-enh-conf{margin-top:4px;font-size:9px;font-weight:700;color:#8a2b12}
+.lu-enh-btns{display:flex;gap:4px;margin-top:5px}
+.lu-enh-btns button{flex:1 1 0;height:27px;border-radius:8px;font-size:9.5px;border:1.5px solid #5e3d00}
+.lu-enh-btns .go{background:linear-gradient(#ffeaa4,#ffc42e);color:#3f2400;box-shadow:0 2px 0 #4a3000;font-weight:700}
+.lu-enh-btns .gh{background:rgba(74,52,19,.08);color:#4a3413;border-color:rgba(74,52,19,.35)}
+.lu-enh-btns button:active{transform:translateY(1px);box-shadow:none}
 .lu-ft{display:flex;align-items:center;gap:6px;padding:5px 2px 0;font-family:var(--ui);font-size:8px;color:#cfe9b8}.lu-ft span{flex:1 1 auto;min-width:0;line-height:1.3}
 .lu-ft button{
   flex:0 0 auto;height:24px;padding:0 10px;border-radius:12px;font-family:var(--ui);font-size:9px;
@@ -2138,6 +2173,20 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .shop-row .buy:disabled{opacity:.5;filter:saturate(.35);box-shadow:0 3px 0 #6b5636}
 .shop-row .buy:active:not(:disabled){transform:translateY(1px);box-shadow:0 2px 0 #4a3000}
 .shop-row .buy i{display:block;font-style:normal;font-size:8px;font-weight:400;opacity:.85}
+/* 경기 중 특수구 상점 (지시 54 · BUILD 2026-12-21.2) */
+.sp-list{display:flex;flex-direction:column;gap:6px;margin:2px 0}
+.sp-row{display:flex;align-items:center;gap:7px;padding:7px 8px;border-radius:11px;background:linear-gradient(#fffdf3,#f6eacb);border:1.5px solid #b8964f}
+.sp-row .em{font-size:20px;line-height:1;flex:0 0 auto}
+.sp-row .info{flex:1 1 auto;min-width:0}
+.sp-row .info b{display:block;font-family:var(--ui);font-size:11px;color:#2a1c06;line-height:1.2}
+.sp-row .info b u{text-decoration:none;font-size:8px;color:#8a6a22;margin-left:4px}
+.sp-row .info span{display:block;font-size:8px;line-height:1.3;color:#6a4a1a;word-break:keep-all}
+.sp-btns{flex:0 0 auto;display:flex;flex-direction:column;gap:3px}
+.sp-btns button{min-width:76px;height:24px;border-radius:8px;padding:0 6px;font-family:var(--ui);font-size:8.5px;line-height:1;
+  background:linear-gradient(#ffeaa4,#ffc42e);border:1.5px solid #5e3d00;color:#3f2400;box-shadow:0 2px 0 #4a3000}
+.sp-btns button.arm{background:linear-gradient(#dcefff,#b8ddf7);border-color:#2b5c8c;color:#123a5e;box-shadow:0 2px 0 #1d4266}
+.sp-btns button:disabled{opacity:.45;box-shadow:none;filter:saturate(.4)}
+.sp-btns button:active:not(:disabled){transform:translateY(1px);box-shadow:none}
 .walletline{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;margin-top:7px;font-family:var(--ui);font-size:9px;color:#f6e9c0}
 .walletline span{padding:3px 8px;border-radius:9px;background:rgba(255,255,255,.13);border:1px solid rgba(255,255,255,.28)}
 .walletline b{color:#ffe89a;font-size:10px}
@@ -2494,8 +2543,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="config.js?v=2026-12-10k"></script>
-<script src="byb-cloud.js?v=2026-12-14a"></script>
+<script src="config.js?v=2026-12-21b"></script>
+<script src="byb-cloud.js?v=2026-12-21b"></script>
 </head>
 <body>
 <div id="stage">
@@ -2958,6 +3007,20 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <p class="sh-note" id="shopNext"></p>
       <p class="sh-note">포인트는 경기 승리·접속 보상으로, 스타(⭐)는 오류 신고·일반 승리(보통 100 · 어려움 200 · 매우 어려움 500)·랭킹 마스터 승리(1승 50, 하루 500)·3시간 접속 보상·주간 미션(일반 10승 1,000)으로 모읍니다. 동전게임에서 스타로 번 만큼도 주간 미션(1,000⭐ → 실버·골드·다이아 팩)에 쌓입니다.<br>브론즈·실버·골드 랜덤팩은 3시간 접속 보상과 어려움·매우 어려움 승리로도 받을 수 있어요.</p>
       <button class="sh-guest" id="shopClose" type="button">닫기</button>
+    </div>
+  </div>
+
+  <!-- 경기 중 특수구 상점 (지시 54 · BUILD 2026-12-21.2) -->
+  <div class="sheet" id="specSheet" role="dialog" aria-modal="true" aria-labelledby="specTitle">
+    <div class="sheet-card">
+      <div class="sh-hd">
+        <b id="specTitle">🛒 특수구 상점</b>
+        <span class="sh-sub" id="specWallet">0P</span>
+        <button class="sh-x" id="specX" type="button" aria-label="닫기">✕</button>
+      </div>
+      <p class="sh-note" style="margin:0 0 6px">경기 중에도 바로 사서 다음 투구에 던질 수 있어요 · 구매 후 [장전]을 누르면 다음 투구 1개로 나갑니다 (투구 1회마다 1개 소모).</p>
+      <div class="sp-list" id="specList"></div>
+      <button class="sh-guest" id="specClose" type="button">닫기</button>
     </div>
   </div>
 
@@ -7914,7 +7977,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-21.1';
+const BUILD = '2026-12-21.2';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8566,7 +8629,17 @@ function buildPups() {
   if (!bar || !box) return;
   let items = [];
   if (G.off === 'B') {
-    items = (G.pspec.A || []).map(k => ({ k: k, nm: SPECIALS[k].nm, em: SPECIALS[k].em, kind: 'spec', on: G.armSpec === k }));
+    /* 삼진으로 얻은 무료 특수구 + 상점에서 산 보유 특수구(지시 54 · BUILD 2026-12-21.2) */
+    const free = (G.pspec.A || []).slice();
+    items = free.map(k => ({ k: k, nm: SPECIALS[k].nm, em: SPECIALS[k].em, kind: 'spec', on: G.armSpec === k }));
+    try {
+      if (window.CardGame && CardGame.specList) {
+        CardGame.specList().forEach(function (it) {
+          if (it.k === 'ZIG' || !it.own || free.indexOf(it.k) >= 0) return;   /* ZIG 는 구종 패널의 지그재그 공 버튼 */
+          items.push({ k: it.k, nm: it.nm, em: it.em, ct: it.own, kind: 'spec', inv: true, on: G.armSpec === it.k });
+        });
+      }
+    } catch (e) { }
   } else if (G.off === 'A') {
     items = (G.bpower || []).map((b, i) => ({ k: i, nm: BPOW[b.kind].nm, em: BPOW[b.kind].em, ct: b.uses, kind: 'bat', on: G.armPow === i }));
   }
@@ -8577,6 +8650,7 @@ function buildPups() {
   for (const it of items) {
     const b = document.createElement('button');
     b.className = 'pup' + (it.on ? ' on' : '');
+    b.title = (it.inv ? '상점에서 산 특수 공 · 보유 ' + it.ct + '개 · 다음 투구 1개 소모' : (it.kind === 'spec' ? '특수구 · 다음 투구에 장전' : '타격 파워업'));
     b.innerHTML = '<span class="em">' + it.em + '</span><span class="nm">' + it.nm + '</span>' + (it.ct ? '<span class="ct">' + it.ct + '</span>' : '');
     b.addEventListener('click', () => onPup(it));
     box.appendChild(b);
@@ -8585,6 +8659,14 @@ function buildPups() {
 function onPup(it) {
   if (it.kind === 'spec') {
     if (G.phase !== 'ready') { banner('다음 투구에', '투구 준비 때 다시 누르세요'); return; }
+    if (G.armSpec !== it.k) {
+      if (it.inv) {
+        let own = 0; try { own = CardGame.specCount ? CardGame.specCount(it.k) : 0; } catch (e) { own = 0; }
+        if (own <= 0) { banner('특수 공 없음', '상점에서 살 수 있어요'); return; }
+      } else if (!(G.pspec.A || []).includes(it.k)) {
+        banner('특수 공 없음', '상점에서 살 수 있어요'); return;
+      }
+    }
     G.armSpec = (G.armSpec === it.k) ? null : it.k;
     banner(G.armSpec ? SPECIALS[it.k].nm + ' 장전' : '특수구 해제', G.armSpec ? '다음 투구에 나간다' : '평범한 구종으로');
   } else {
@@ -8720,6 +8802,13 @@ function refreshSwapBtn() {
   if (sub) sub.textContent = pit ? (pit.n + ' · ' + s + '% · ' + ARM_NAME[pit.arm] ) : '불펜';
   b.classList.toggle('hot', !!ps && s < 25);
 }
+/* 카드 투수의 선발 로테이션 휴식 경기 수 (지시 55 · BUILD 2026-12-21.2) */
+function restOfPitcher(p) {
+  try {
+    if (p && p.cardId && window.CardGame && window.CardGame.restOf) return window.CardGame.restOf(p.cardId) | 0;
+  } catch (e) { }
+  return 0;
+}
 function openBullpen() {
   if (G.off !== 'B' || G.over) { banner('교체 불가', '수비 중에만 투수를 바꿀 수 있다'); return; }
   if (P.active) { banner('플레이 중', '플레이가 끝난 뒤 교체하세요'); return; }
@@ -8739,16 +8828,21 @@ function openBullpen() {
     const ps = pstatOf(p);
     const isCur = p === cur;
     const rt = pitchRat(p);
+    /* 지시 55 — 선발로 등판했던 투수는 3경기 휴식이 끝나기 전에는 다시 올릴 수 없다.
+       마운드에 있는 현재 투수(경기 시작 때 미리 3경기 휴식이 붙어 있다)는 제외. */
+    const rest = isCur ? 0 : restOfPitcher(p);
+    const isRest = rest > 0;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'bp-row' + (isCur ? ' cur' : '');
+    b.className = 'bp-row' + (isCur ? ' cur' : '') + (isRest ? ' rest' : '');
+    if (isRest) b.disabled = true;
     b.innerHTML =
       '<span class="bp-f">' + faceSVG(p) + '</span>' +
-      '<span class="bp-n"><b>' + p.n + (isCur ? ' · 마운드' : '') + '</b><i>' +
-      (isCur ? '선발' : '불펜') + ' · ' + (ARM_NAME[p.arm] || '') +
+      '<span class="bp-n"><b>' + p.n + (isCur ? ' · 마운드' : (isRest ? ' · 선발 휴식' : '')) + '</b><i>' +
+      (isCur ? '선발' : (isRest ? '휴식 ' + rest + '경기' : '불펜')) + ' · ' + (ARM_NAME[p.arm] || '') +
       ' · 구속 ' + dispStat(p, 'velo', rt.vel) + ' · 구위 ' + dispStat(p, 'stuff', rt.ctl) + '</i>' +
       '<span class="sta"><u style="width:' + Math.max(4, Math.round(clamp(ps.stam, 0, 100))) + '%"></u></span></span>' +
-      '<span class="bp-r"><b>' + Math.round(ps.stam) + '%</b>' + ps.pitches + '구</span>';
+      '<span class="bp-r">' + (isRest ? '<b>휴식 ' + rest + '경기</b>' : '<b>' + Math.round(ps.stam) + '%</b>' + ps.pitches + '구') + '</span>';
     b.addEventListener('click', () => {
       if (isCur) { closeBullpen(); return; }
       swapPitcherTo(p);
@@ -8768,6 +8862,14 @@ function swapPitcherTo(who) {
   const t = teamOf(other(G.off));
   if (!cur || who === cur) { closeBullpen(); return false; }
   if (teamPitchers(t).indexOf(who) < 0) { closeBullpen(); return false; }
+  /* 지시 55 — 선발로 등판한 투수는 3경기 휴식 중에는 투수 교체로 다시 올릴 수 없다 */
+  const rest = restOfPitcher(who);
+  if (rest > 0) {
+    banner('선발 휴식', who.n + '은(는) 선발 등판 후 휴식 ' + rest + '경기 중입니다', 'warn');
+    beep('out');
+    closeBullpen();
+    return false;
+  }
   const ps = pstatOf(who);
   if (t.staff && ((t.staff.start || []).length || (t.staff.bull || []).length)) {
     /* 투수진 정리: 새 투수를 선발 첫 자리로, 내려온 투수를 불펜으로
@@ -9255,6 +9357,7 @@ function iconFor(k) {
   if (k === 'LH') return '<svg viewBox="0 0 24 24"><path d="M20 5C10 6 5 11 5 19" stroke="#2f6fc0" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="20" cy="5" r="2.5" fill="#fff" stroke="#2f6fc0" stroke-width="1.3"/></svg>';
   if (k === 'RH') return '<svg viewBox="0 0 24 24"><path d="M4 5c10 1 15 6 15 14" stroke="#2f6fc0" stroke-width="2.2" fill="none" stroke-linecap="round"/><circle cx="4" cy="5" r="2.5" fill="#fff" stroke="#2f6fc0" stroke-width="1.3"/></svg>';
   if (k === 'ZIGBALL') return '<svg viewBox="0 0 24 24"><path d="M3 17l4-9 4 9 4-9 4 9" stroke="#d4a017" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="6" r="2.3" fill="#fff" stroke="#a06a00" stroke-width="1.3"/></svg>';
+  if (k === 'SPECSHOP') return '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#fff" stroke="#b06a10" stroke-width="1.5"/><path d="M12 7v10M7 12h10" stroke="#b06a10" stroke-width="2" stroke-linecap="round"/></svg>';
   return '<svg viewBox="0 0 24 24"><circle cx="12" cy="7" r="3.2" fill="#fff" stroke="#7a4a12" stroke-width="1.3"/><path d="M5 18h13" stroke="#7a4a12" stroke-width="2.2"/></svg>';
 }
 /* 구종 성격별 테두리 색 — 빠른 공(붉은) · 횡변화(파란) · 완급(초록) · 너클(보라) */
@@ -9263,6 +9366,7 @@ function pitchCls(k) {
   if (k === 'SL' || k === 'SV' || k === 'LH' || k === 'RH') return 'p-break';
   if (k === 'KN') return 'p-knuckle';
   if (k === 'ZIGBALL') return 'p-zig';
+  if (k === 'SPECSHOP') return 'p-shop';
   if (k === 'CB' || k === 'CH' || k === 'FS' || k === 'SB') return 'p-off';
   return '';
 }
@@ -9277,24 +9381,28 @@ function buildActs() {
   let keys = pitching ? arsenalFor(G.pitcher).concat(['WALK']) : ['POWER', 'LINE', 'GROUND', 'BUNT'];
   if (pitching) {
     const w = keys.indexOf('WALK');
-    if (w >= 0) keys.splice(w, 0, 'ZIGBALL'); else keys.push('ZIGBALL');   /* 상점에서 산 특수 지그재그 공 */
+    if (w >= 0) keys.splice(w, 0, 'SPECSHOP', 'ZIGBALL'); else keys.push('SPECSHOP', 'ZIGBALL');   /* 특수구 상점 · 특수 지그재그 공 */
   }
   if (pitching && G.pitchType === 'ZIGBALL' && zigN <= 0) G.pitchType = arsenalFor(G.pitcher)[0] || 'FF';
   if (pitching && keys.indexOf(G.pitchType) < 0) G.pitchType = arsenalFor(G.pitcher)[0] || 'FF';
+  let specTot = 0;
+  try { specTot = (window.CardGame && CardGame.specTotal) ? (CardGame.specTotal() | 0) : 0; } catch (e) { specTot = 0; }
   box.classList.toggle('pitchmode', pitching);
   for (const k of keys) {
     const b = document.createElement('button');
-    const d = pitching && k !== 'WALK' ? pdefOf(k) : ACT_DEF[k];
+    const d = pitching && k !== 'WALK' && k !== 'SPECSHOP' ? pdefOf(k) : ACT_DEF[k];
     const isZig = k === 'ZIGBALL';
-    const label = isZig ? '지그재그 공' : (pitching && k !== 'WALK' ? d.nm : d.label);
-    const sub = isZig ? (zigN > 0 ? '보유 ' + zigN + '개' : '상점에서 구매') : (pitching && k !== 'WALK' ? d.en : d.sub);
+    const isShop = k === 'SPECSHOP';
+    const label = isShop ? '특수구 상점' : (isZig ? '지그재그 공' : (pitching && k !== 'WALK' ? d.nm : d.label));
+    const sub = isShop ? ('보유 ' + specTot + '개 · 구입') : (isZig ? (zigN > 0 ? '보유 ' + zigN + '개' : '상점에서 구매') : (pitching && k !== 'WALK' ? d.en : d.sub));
     b.className = 'act' + (k === 'FF' || k === 'POWER' ? ' heat' : '') + (k === 'WALK' ? ' walk' : '') +
       (pitching ? ' ' + pitchCls(k) : '');
     b.dataset.k = k;
     if (isZig) {
-      b.title = zigN > 0 ? '특수 지그재그 공 · 보유 ' + zigN + '개 · 투구 1회마다 1개 사용' : '특수 지그재그 공이 없어요 · 상점에서 200P에 살 수 있어요';
+      b.title = zigN > 0 ? '특수 지그재그 공 · 보유 ' + zigN + '개 · 투구 1회마다 1개 사용' : '특수 지그재그 공이 없어요 · 상점 또는 특수구 상점에서 200P에 살 수 있어요';
       if (zigN <= 0) { b.disabled = true; b.classList.add('soldout'); }
     }
+    else if (isShop) b.title = '특수 공을 사서 바로 다음 투구에 던집니다 (경기 중 구매 가능)';
     else if (pitching && k !== 'WALK') b.title = d.nm + ' · ' + d.tag;
     b.innerHTML = '<span class="ic">' + iconFor(k) + '</span><b>' + label + '</b><span class="tagx">' + sub + '</span>';
     b.addEventListener('click', () => onAct(k));
@@ -9321,6 +9429,7 @@ function onAct(k) {
     return;
   }
   /* 실시간 대전: 준비 신호 뒤 1~3초 대기 중에는 구종을 바꿀 수 없다 — 이 공은 이미 정해졌다 */
+  if (k === 'SPECSHOP') { openSpecSheet(); return; }
   if (G.pitchDelayT) { markAct(); return; }
   G.pitchType = k; markAct();
   if (k === 'WALK' && G.phase === 'ready') doWalk();
@@ -9883,7 +9992,7 @@ function newGame() {
   G.steal = null; G.stealPlans = []; G.pickoffFx = null;
   closeLineup();
   G.alu = false;
-  G.pspec = { A: [], B: [] }; G.armSpec = null;
+  G.pspec = { A: [], B: [] }; G.armSpec = null; G.pendingSpecInv = null;
   G.bpower = []; G.armPow = null;
   PSWAPS.A = 0; PSWAPS.B = 0;
   closeBullpen();
@@ -9927,6 +10036,7 @@ function startHalf(first) {
   G.view = 'bat';
   G.pitch = null;
   G.armSpec = null;   // 장전해 둔 특수구는 이닝이 바뀌면 풀린다 (보유 목록은 투수 교체 전까지 유지)
+  G.pendingSpecInv = null;
   P.active = false; G.selRunner = null;
   showThrowPad(false);
   buildFielders();
@@ -10037,7 +10147,7 @@ function beginWindup() {
   });
   const type = pickWeighted(cand);
   const tiring = clamp((45 - ps.stam) / 45, 0, 1);
-  const spread = (1.15 - ctl * 0.15 + tiring * 0.55) * dc.cmd;   // 어려움은 제구가 더 섬세하다
+  const spread = (1.22 - ctl * 0.18 + tiring * 0.55) * dc.cmd;   // 어려움은 제구가 더 섬세하다 (스탯 차 폭 확대)
   G.windDur = rnd(0.5, 0.75) + tiring * 0.22;
   let x1 = rnd(-1, 1) * (ZONE_X + 0.2);
   let h1 = rnd(ZONE_H0 - 0.25, ZONE_H1 + 0.25);
@@ -10101,7 +10211,9 @@ function releasePitch(x1, h1, type, spec) {
   /* 6이닝 경기는 투구 수가 두 배라, 투구당 소모를 0.65배로 줄여
      2~3회 만에 방전되지 않게 한다 (원작 Game Options의 6이닝) */
   const stamScale = (G.innings >= 6 ? 0.65 : 0.78);   // 3이닝도 선발이 한 이닝에 방전되지 않게
-  const cost = (def.cost + (spec ? (SPECIALS[spec].cost || 0) * 0.45 : 0)) * stamScale;
+  /* 투수 구위·제구(ctl)가 좋을수록 같은 공을 던져도 체력 소모가 적다 (지시 54 · BUILD 2026-12-21.2) */
+  const endurance = clamp(1.18 - 0.07 * (pit.ctl || 3), 0.78, 1.08);
+  const cost = (def.cost + (spec ? (SPECIALS[spec].cost || 0) * 0.45 : 0)) * stamScale * endurance;
   ps.stam = clamp(ps.stam - cost, 0, 100);
   const tired = clamp((60 - ps.stam) / 60, 0, 1);            // 0 = full tank, 1 = empty
   const cpuArm = (G.off === 'A') ? DIFF() : DIFFS[1];        // CPU가 던질 때만 난이도 반영
@@ -10111,13 +10223,13 @@ function releasePitch(x1, h1, type, spec) {
   /* 지친 투수의 특수구는 위력이 떨진다 (스태미나 100 → 1.0, 20 → 0.70) */
   const specPow = spec ? clamp(0.62 + ps.stam / 260, 0.45, 1) : 1;
   const mul = 1 + (mulRaw - 1) * specPow;
-  const dur = clamp(base * mul + (5 - velo) * 0.075 + tired * 0.11 + rnd(-0.03, 0.03), 0.5, 2.6);
+  const dur = clamp(base * mul + (4.8 - velo) * 0.085 + tired * 0.11 + rnd(-0.03, 0.03), 0.5, 2.6);
   const arm = pit.arm || 'three';
   const handSgn = pit.hand === 'L' ? -1 : 1;
   const armH = arm === 'over' ? 0.42 : arm === 'side' ? -1.15 : arm === 'under' ? -1.60 : 0;  // 릴리스 높이
   const armX = (arm === 'side' ? 1.20 : arm === 'over' ? 0.35 : arm === 'under' ? 1.05 : 0.75) * handSgn; // 릴리스 좌우
   /* 변화구의 휘는 폭 = 투수의 변화(brk). 브론즈의 밋밋한 변화구와 골드의 큰 변화구가 다르게 보인다 */
-  const brkK = clamp(0.45 + ((pit.brk || 3) - 1) * 0.16, 0.35, 1.35);
+  const brkK = clamp(0.38 + ((pit.brk || 3) - 1) * 0.19, 0.30, 1.42);
   /* 구종마다 꾀는 방향이 다르다 — 글러브 쪽(커터·슬라이더·스위퍼·커브)은 오른손 투수면 3루 쪽,
      팔 쪽(투심·체인지업)은 1루 쪽. 레프트/라이트 훅은 원작처럼 방향 고정. */
   let sideSign = 0;
@@ -10152,6 +10264,7 @@ function releasePitch(x1, h1, type, spec) {
     x1: x1, z1: PLATE_Z, h1: h1, bend: bend, type: type, arc: arc, drop: drop, wob: wob,
     arm: arm, hand: pit.hand,
     fire: false, special: spec || null, specPow: specPow, freezeT: 0, frozen: false,
+    pv: +((pit.vel || 3)).toFixed(2), pc: +((pit.ctl || 3)).toFixed(2), pb: +((pit.brk || 3)).toFixed(2),
     wild: wild, wildKind: wildKind, stam: ps.stam,
     resolved: false, cpuSwing: false, cpuSwingAt: 0,
     u: 0, x: 0, h: h0, z: 57,
@@ -10164,6 +10277,14 @@ function releasePitch(x1, h1, type, spec) {
     try { if (window.CardGame && window.CardGame.useZigzag) window.CardGame.useZigzag(1); } catch (e) { }
     try { banner('특수 지그재그 공!', '좌우로 크게 휘며 날아갑니다', 'warn'); } catch (e) { }
     try { buildActs(); } catch (e) { }
+  }
+  /* 상점·경기 중 구매한 특수 공 소모 — 실제로 이 공이 나갔을 때 1개 차감 (PvP 지연 투구도 여기로 온다) */
+  if (spec && G.pendingSpecInv === spec) {
+    G.pendingSpecInv = null;
+    try { if (window.CardGame && CardGame.useSpec) CardGame.useSpec(spec); } catch (e) { }
+    try { buildPups(); } catch (e) { }
+  } else if (G.pendingSpecInv) {
+    G.pendingSpecInv = null;
   }
   if (stamBefore >= 30 && ps.stam < 30 && !ps.warned) {
     ps.warned = true;
@@ -10225,7 +10346,7 @@ function zoneFromTap(px, py) {
    구종에 따라 조금씩 달라진다 (직구가 가장 정확하고 느린 공·변화구가 흔들린다). */
 function controlErr(pit, ps, type) {
   const ctl = (pit.ctl || 3) + (ps.stam < 25 ? -1.6 : ps.stam < 55 ? -0.7 : 0);
-  const base = (1.02 - ctl * 0.11) * 0.55 + (ps.stam < 18 ? 0.12 : 0);   // 제구력 차이가 손에 잡히게 (ctl 5 ≈ 0.26ft)
+  const base = (1.06 - ctl * 0.13) * 0.55 + (ps.stam < 18 ? 0.12 : 0);   // 제구력 차이 (ctl 1.9≈0.45 · 5.57≈0.19)
   return base * pdefOf(type).ctl;
 }
 
@@ -10260,10 +10381,20 @@ function playerPitchAt(px, py) {
   const h1 = clamp(z.h + rnd(-1, 1) * err, 0.5, 4.5);
   diag('aim', { t: type, tx: r2(z.x), th: r2(z.h), x: r2(x1), h: r2(h1), err: r2(err) });
   let spec = null;
-  if (G.armSpec && G.pspec.A && G.pspec.A.indexOf(G.armSpec) >= 0) {
-    spec = G.armSpec;
-    G.pspec.A.splice(G.pspec.A.indexOf(spec), 1);
-    G.armSpec = null;
+  if (G.armSpec) {
+    if (G.pspec.A && G.pspec.A.indexOf(G.armSpec) >= 0) {
+      /* 삼진으로 얻은 무료 특수구를 먼저 쓴다 */
+      spec = G.armSpec;
+      G.pspec.A.splice(G.pspec.A.indexOf(spec), 1);
+      G.armSpec = null;
+    } else if (window.CardGame && CardGame.specCount && CardGame.specCount(G.armSpec) > 0) {
+      /* 상점·경기 중 구매한 특수 공 — 실제로 던질 때 releasePitch 에서 1개 차감 */
+      spec = G.armSpec;
+      G.pendingSpecInv = spec;
+      G.armSpec = null;
+    } else {
+      G.armSpec = null;
+    }
   }
   /* 수비 중: 투구 직전에 CPU 주자가 도루를 걸었는지 판단한다 */
   maybeCpuSteal();
@@ -10478,7 +10609,7 @@ function beginSteal(force) {
     const leadJump = plan.to === 3 ? 0.88 : 1;
     /* 도루는 투구와 함께 이미 달리고 있어 90ft를 2.4~3.8초에 끊는다 —
        포수 송구(포구 0.5~0.6초 + 2루까지 1.3초)와 진짜 승부가 나도록 주자 쪽도 빠릿하게 */
-    const leg = Math.max(1.5, legTime(r.p, r.base, r.base + 1) * (0.80 - spd * 0.012) * leadJump * jumpMul + rnd(-0.04, 0.08));
+    const leg = Math.max(1.5, legTime(r.p, r.base, r.base + 1) * (0.82 - spd * 0.016) * leadJump * jumpMul + rnd(-0.04, 0.08));
     S.entries.push({
       r: r, id: r.id, from: r.base, to: plan.to, u: 0, legDur: leg,
       delay: rnd(-0.08, 0.28), run: 0, arrived: false, arrivedT: 0, out: false, safe: false
@@ -10531,7 +10662,7 @@ function updateSteal(dt) {
    갈렸다. 그래서 시간 차(m)를 확률로 옮겨(0.63 + 0.25×m) 승부가 실제로 갈리게 하고,
    화면의 송구는 그 판정에 맞춰 도착 시각을 조금 늘리거나 줄여 아슬아슬한 승부로 보여 준다. */
 const STEAL_TAG = 0.14;                 // 포구 뒤 태그까지 걸리는 시간
-const STEAL_WIN = 0.25;                 // 1초 차이가 성공률을 몇 %p 옮기는가
+const STEAL_WIN = 0.32;                 // 1초 차이가 성공률을 몇 %p 옮기는가 (스탯 차가 도루 승부에 더 크게)
 const STEAL_BASE_P = 0.63;              // 기준(평균 주자 · 평균 포수) 성공률
 function stealFldOf(cf) {
   const fld = (cf && cf.p ? cf.p.fld : 3) || 3;
@@ -10548,7 +10679,7 @@ function startCatcherThrow() {
   const pop = Math.max(0.42, 0.86 - 0.22 * fm + rnd(-0.05, 0.08))
     + (lead.to >= 4 && Math.random() < 0.40 ? 1.15 : 0);      // 홈 스틸은 투수가 방심해야 산다
   /* 송구 속도: 70~94 ft/s (2루 127ft → 1.35~1.82초) */
-  const armSpd = 70 + 24 * fm;
+  const armSpd = 64 + 34 * fm;   // 포수 수비력에 따른 송구 속도 (64~98 ft/s)
   const tgt = lead.to >= 4 ? { x: 0, z: 0.5 } : BASES[lead.to];
   const dist = Math.hypot(tgt.x, tgt.z);
   const baseDur = lead.to >= 4 ? 0.24 : dist / armSpd + 0.10 + (lead.to === 3 ? 0.18 : 0);   // 3루 송구는 타자·주자를 피해 던진다
@@ -10763,12 +10894,21 @@ function playerSwing() {
   const dhh = Math.abs(p.h - 2.4) / ((ZONE_H1 - ZONE_H0) / 2);
   /* 스윙 타입별 정타 폭: 파워는 짧고 날카롭게, 그라운더는 넓게.
      난이도는 내 타격 타이밍에도 적용된다: 쉬움은 폭이 넓고, 어려움은 좁다 (원작 Easy는 타이밍을 봐준다). */
+  /* 스탯 차이 보정 (BUILD 2026-12-21.2 · 지시 54 "스탯 차이 나면 경기력에 차이가 있게, 특히 실시간 대결에서"):
+     적중(정확도) — 스위트스팟(타이밍 폭)과 정타 판정을 함께 키운다.
+     구속(p.pv) — 빠른 투수의 공은 스위트스팟을 좁힌다. */
+  const pVel = (p.pv === undefined || p.pv === null || !isFinite(+p.pv)) ? 3 : +p.pv;
+  const pCtl = (p.pc === undefined || p.pc === null || !isFinite(+p.pc)) ? 3 : +p.pc;
+  const accK = clamp(0.84 + bat.bat * 0.052, 0.90, 1.18);     // 스위트스팟 폭 (적중 1.9 → 0.94 · 5.57 → 1.13)
+  const velK = clamp(1.06 - (pVel - 3) * 0.034, 0.84, 1.10);  // 빠른 구속은 타이밍 폭을 줄인다
   const TW = (G.swingType === 'POWER' ? 0.17 : G.swingType === 'LINE' ? 0.20 : G.swingType === 'GROUND' ? 0.225 : 0.235)
-    * (DIFF().tw || 1);
+    * (DIFF().tw || 1) * accK * velK;
   let q = 1 - Math.abs(tau) / TW * 0.92 - Math.max(0, dxx - 0.32) * 0.45 - Math.max(0, dhh - 0.85) * 0.22;
   if (dxx > 0.78) q -= 0.05;      // 존 코너는 맞히기 어렵다
   else if (dhh > 0.82) q -= 0.04;
-  q *= (0.78 + bat.bat * 0.05);
+  q *= (0.62 + bat.bat * 0.085);  // 정확도 — 브론즈 0.78 · 레전드 1.09 (예전 0.875~1.06보다 폭을 넓혔다)
+  /* 투수의 구위·제구(pc)와 구속(pv)이 좋을수록 정타가 어렵다 — PvP 공격 화면에도 pitch 패킷으로 전달된다 */
+  q -= clamp((pCtl - 3) * 0.038 + (pVel - 3) * 0.020, -0.11, 0.14);
   const stMul = G.swingType === 'POWER' ? 0.84 : G.swingType === 'LINE' ? 1.10 : G.swingType === 'GROUND' ? 1.06 : 1.18;
   q *= stMul;
   if (p.type === 'SB' || p.type === 'SLOWBALL') q += 0.05;
@@ -10784,6 +10924,7 @@ function playerSwing() {
   else if (sp === 'ELEV') spPen = -0.11;
   else if (sp === 'SLOMO') spPen = 0.10;
   else if (sp === 'LAUGH') spPen = -0.09;
+  if (!sp && p.type === 'ZIGBALL') spPen = -0.13;   // 상점 특수 지그재그 공도 같은 정확도 페널티
   q += spPen * spw;
   q = clamp(q, 0, 1.2);
   /* 원작 《Backyard Baseball '97》의 스탠스 규칙:
@@ -10827,7 +10968,9 @@ function cpuSwingResolve() {
   const tau = p.t - p.dur;
   const b = batterOf('B');
   const dc = DIFF();
-  let q = 0.30 + b.bat * 0.048 - Math.abs(tau) * 1.05;
+  const pCtl2 = (p.pc === undefined || p.pc === null || !isFinite(+p.pc)) ? 3 : +p.pc;
+  const pVel2 = (p.pv === undefined || p.pv === null || !isFinite(+p.pv)) ? 3 : +p.pv;
+  let q = 0.27 + b.bat * 0.054 - Math.abs(tau) * 1.05 - clamp((pCtl2 - 3) * 0.034 + (pVel2 - 3) * 0.018, -0.10, 0.12);
   if (!p.inZone) q -= 0.24;
   if (G.strikes === 2) q += 0.02;      // 2스트라이크에서는 배트를 짧게 쥐고 커트
   q += rnd(-0.22, 0.22);
@@ -10844,6 +10987,7 @@ function cpuSwingResolve() {
   else if (sp2 === 'ELEV') spPen2 = -0.11;
   else if (sp2 === 'SLOMO') spPen2 = 0.10;
   else if (sp2 === 'LAUGH') spPen2 = -0.09;
+  if (!sp2 && p.type === 'ZIGBALL') spPen2 = -0.13;
   q += spPen2 * spw2;
   /* 존 밖으로 크게 벗어난 공을 수비 타자가 쫓아 치면 약한 타구만 된다 (신고 56) */
   if (!p.inZone) {
@@ -10967,7 +11111,9 @@ function resolveContact(q, tau, who, bat) {
   if (q < pr.miss) { banner('스트라이크', who === 'A' ? '헛스윙!' : '배트가 돌았습니다'); beep('strike'); swingMiss(who, tau); return; }
   if (q < pr.foul) { foulBall(who, st, tau, '아쉬운 타구'); return; }
 
-  let speed = (19 + q * 27 + bat.pow * 2.6 * pr.pow + (who === 'A' && G.alu ? 6 : 0)) * pr.mul;
+  /* 파워(pow) 기울기 2.6 → 3.6, 기본값 19 → 15 (BUILD 2026-12-21.2 · 지시 54):
+     약한 타자는 조금 더 약하게, 강한 타자는 같은 비거리 — 파워 차이를 키우면서 홈런 총량은 예전 수준 유지 */
+  let speed = (15 + q * 27 + bat.pow * 3.6 * pr.pow + (who === 'A' && G.alu ? 6 : 0)) * pr.mul;
   if (who === 'B') speed *= 0.96 * DIFF().pow;    // the kids next door are good, not superhuman
   let ang = pr.ang + q * pr.angQ + rnd(-pr.angJ, pr.angJ) + (who === 'B' ? DIFF().ang : 0);
   /* 빗맞은 타구는 땅으로 붙지 않고 하늘로 떠오르는 경우가 많다 (신고 45·57 '플라이 아웃도 없냐')
@@ -10979,7 +11125,7 @@ function resolveContact(q, tau, who, bat) {
     if (Math.random() < 0.50) ang += miss * (pr.lift || 26) * rnd(0.75, 1.15);   // 떠오르는 빗맞은 공
     else ang -= Math.max(0, 0.62 - q) * pr.top * 0.55;                            // 나머지는 낮게 깔린다
   }
-  if (st === 'BUNT') speed = 12 + bat.spd * 1.7 + q * 2.4;   // 번트는 더 느리게 굴러가 야수가 달려와야 한다 (신고 63)
+  if (st === 'BUNT') speed = 10.5 + bat.spd * 2.4 + q * 2.4;   // 번트: 주루가 빠른 타자일수록 내야 안타가 된다
   speed *= batPop();                 // 배트 반발력: 타구 초기 속도·비거리에 그대로 곱한다
   speed *= (PARK().pow || 1);        // 구장이 깊아진 만큼 타구도 그만큼 멀리 (홈런 빈도 유지)
   const spread = pr.spread;
@@ -11760,7 +11906,7 @@ function predictBall(hit) {
 function legTime(p, a, b) {
   // 90 ft on a kid's legs: about 4.4s for spd 3 (5.0s slow, 3.4s fast)
   const surf = PARK().surface === 'sand' ? 0.90 : PARK().surface === 'dirt' ? 0.96 : 1;      // 모래에서는 발이 빠지고, 흙바닥은 살짝 미끄럽다
-  const sp = (16.0 + (p.spd || 3) * 2.15) * surf;   // 전체 주루 +7%, spd 1~5 차이를 더 크게
+  const sp = (14.6 + (p.spd || 3) * 2.6) * surf;   // 주루 스피드 차이 확대: 1.9→19.5 · 5.57→29.1 ft/s
   return 90 / sp;
 }
 
@@ -11878,7 +12024,7 @@ function groundMeet(hit) {
       /* 투수는 자기 구역 안에서만 공을 만난다 — 구역 밖 땅볼은 내야수가 맡는다 (신고 35) */
       if (f.p.pos === 'P' && !pitcherCanField(pt.x, pt.z)) continue;
       const d = Math.hypot(f.x - pt.x, f.z - pt.z);
-      const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd * (f.p.pos === 'C' ? 0.86 : 1);
+      const sp = fldMoveSpd(f.p.fld || 3) * defDiff().fldSpd * (f.p.pos === 'C' ? 0.86 : 1);
       const lag = clamp(0.26 - ((f.p.fld || 3)) * 0.035, 0.04, 0.32);
       const arrive = d / sp + lag + posFit(f.p.pos, pt.x, pt.z);
       if (arrive > pt.t + 0.30) continue;                 // 공이 지나가 버린다
@@ -11973,7 +12119,7 @@ function startPlay(hit) {
     if (f.p.pos === 'C' && !(grounder && catcherCanField(tgt.z, hit.speed))) continue;
     if (f.p.pos === 'P' && !pitcherCanField(tgt.x, tgt.z)) continue;      // 투수 수비 구역 밖 (신고 35)
     const d = Math.hypot(f.x - tgt.x, f.z - tgt.z);
-    const sp = (13.4 + f.p.fld * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
+    const sp = fldMoveSpd(f.p.fld, errFree() * 0.5) * defDiff().fldSpd;
     // 실제 수비처럼 첫 발 지연까지 계산에 넣는다 (수비력 높을수록 바로 반응)
     const lag = clamp(0.18 - f.p.fld * 0.030 + defDiff().react, 0, 0.22);
     const tt = d / sp + (grounder ? 0.12 : 0.22) + lag + zoneFit(f.p.pos, tgt.x, tgt.z) + (f.p.pos === 'C' ? 0.10 : 0);
@@ -11985,7 +12131,7 @@ function startPlay(hit) {
   if (best && isInfPos(best) && tgt.z > DEEP_Z + 20) {
     const of = G.fielders.filter(f => isOutPos(f) && f.p.pos !== 'C')
       .map(f => ({ f: f, d: Math.hypot(f.x - tgt.x, f.z - tgt.z) })).sort((x, y) => x.d - y.d)[0];
-    if (of) { best = of.f; bestT = of.d / (13.4 + of.f.p.fld * 2.0); }
+    if (of) { best = of.f; bestT = of.d / fldMoveSpd(of.f.p.fld); }
   }
   P.chaser = best;
   if (best) { best.chase = true; best.role = 'chase'; }
@@ -12015,7 +12161,7 @@ function startPlay(hit) {
      공이 담장 밖으로 계속 날아가 플레이가 멈춘 것처럼 보였다 */
   else if (pred.over) type = 'hr';
   else if (!grounder && !pred.wall && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
-  else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 3) type = 'triple';
+  else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 2.8) type = 'triple';
   else if (grounder && !infGround && dist > fenceR(hit.dir) * 0.90) type = 'double';   // 갭을 가른 빠른 땅볼
   else if (!grounder && dist > fenceR(hit.dir) * 0.80) type = 'double';
   if (P.under && !pred.over) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
@@ -12061,8 +12207,8 @@ function startPlay(hit) {
       if (base === 3) adv = 1;
       /* 2루 주자는 안타에 3루까지 — 홈까지 달려 아웃되던 진루(선고 54·65).
          2아웃에 깊은 안타일 때만 홈을 노린다. */
-      else if (base === 2) adv = (G.outs === 2 && dist > 120 && spd >= 3) ? 2 : 1;
-      else adv = (dist > 112 && spd >= 4) ? 2 : 1;
+      else if (base === 2) adv = (G.outs === 2 && dist > 118 && spd >= 2.8) ? 2 : 1;
+      else adv = (dist > 108 && spd >= 3.5) ? 2 : 1;
     }
     else if (type === 'flyout') adv = 1;
     const se = stealMap[r.id];
@@ -12071,7 +12217,7 @@ function startPlay(hit) {
     if (sqr) startU = Math.max(startU, 0.34);
     if (se) {
       startU = clamp(se.u, 0, 0.86);      // 이미 달리고 있던 주자는 그 자리에서 이어 달린다
-      if (type === 'single' && startU > 0.35 && (r.p.spd || 3) >= 3) adv = Math.max(adv, 2);
+      if (type === 'single' && startU > 0.35 && (r.p.spd || 3) >= 2.8) adv = Math.max(adv, 2);
       if (type === 'double' || type === 'triple' || type === 'hr') adv = Math.max(adv, se.to - base);
     }
     P.runners.push({
@@ -12418,12 +12564,15 @@ function throwTime(d, arm) {
    같은 값을 쓰도록 여기 한 곳에서만 계산한다. */
 const CATCHER_ARM_K = 1.38;          // 같은 수비력의 내야수보다 38% 빠른 송구
 function isCatcher(f) { return !!(f && f.p && f.p.pos === 'C'); }
+/* 수비력(fld) 이동 속도 — BUILD 2026-12-21.2 (지시 54): 11.4 + fld×2.75 (1.9→16.6 · 5.57→26.7 ft/s) */
+function fldMoveSpd(fld, extra) { return 11.4 + clamp(+fld || 3, 1.5, 6) * 2.75 + (extra || 0); }
 function throwArmOf(f) {
   const fld = (f && f.p && f.p.fld) || 3;
   /* 동네 아이들의 송구 — 프로 선수(80ft/s)보다 느리다 (52~70ft/s).
      외야가 190ft뿐인 이 구장에서 송구가 너무 빨라 태그업·희생플라이·추가 진루가
-     모조리 막히던 것을 풀었다 (2026-12-14.4). 내야 땅불 아웃은 그대로다. */
-  return (54 + fld * 3.2) * defDiff().arm * (isCatcher(f) ? CATCHER_ARM_K : 1);
+     모조리 막히던 것을 풀었다 (2026-12-14.4). 내야 땅불 아웃은 그대로다.
+     BUILD 2026-12-21.2: 수비력 차이를 더 크게 (1.9→54.3 · 5.57→74.1 ft/s) */
+  return (44 + fld * 5.4) * defDiff().arm * (isCatcher(f) ? CATCHER_ARM_K : 1);
 }
 
 /* 방금 같은 베이스로 던졌는가 — 공회전 방지. 시간이 지나 상황이 바뀌면 다시 던질 수 있다. */
@@ -12775,7 +12924,7 @@ function chargeError(f, kind) {
 /* 실책 뒤 공을 다시 줍고 송구하는 데 걸리는 시간 — 수비력이 낮을수록 더디다 */
 function errorRecover(f) {
   const fld = (f && f.p && f.p.fld) || 3;
-  return 0.62 + (4 - fld) * 0.20 + rnd(-0.08, 0.12);
+  return 0.62 + (4.5 - fld) * 0.26 + rnd(-0.08, 0.12);
 }
 
 /* ============================================================
@@ -12810,7 +12959,7 @@ function setupBackup(spot, skip, noLoose) {
     .sort((a, b) => a.d - b.d);
   if (!cands.length) return 0.55;
   const f = cands[0].f, f2 = cands[1] ? cands[1].f : null;
-  const sp = (13.4 + ((f.p.fld || 3) * 2.0) + errFree() * 0.5) * defDiff().fldSpd;
+  const sp = fldMoveSpd(f.p.fld || 3, errFree() * 0.5) * defDiff().fldSpd;
   const tt = clamp(cands[0].d / sp + 0.24, 0.30, 1.55);
   f.chase = true; f.tx = spot.x; f.tz = spot.z;
   if (f2) {
@@ -13015,7 +13164,7 @@ function updatePlay(dt) {  if (!P.active) return;
         ? clamp(0.10 - fld * 0.012 + (f.reactJit || 0) * 0.6 - errFree() * 0.02 + dDef.react, 0, 0.18)
         : 0);
     }
-    const maxSp = (13.4 + fld * 2.0 + errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
+    const maxSp = fldMoveSpd(fld, errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
     /* 가감속: 먼 거리는 전력으로 달리고, 공 근처에서만 줄여 들어간다 */
     let want = 0;
     if (P.t >= f.moveAt && d > 0) {
@@ -13204,7 +13353,7 @@ function updatePlay(dt) {  if (!P.active) return;
     }
     if (P.type === 'flyout' && P.chaser && !P.errFly && !(isInfPos(P.chaser) && ball.z > DEEP_Z + 10)) {
       const d = Math.hypot(P.chaser.x - ball.x, P.chaser.z - ball.z);
-      const reachF = 3.45 + (((P.chaser.p && P.chaser.p.fld) || 3) * 0.14) - HITTUNE.reach + errFree() * 0.30;   // 수비 범위
+      const reachF = 3.10 + (((P.chaser.p && P.chaser.p.fld) || 3) * 0.20) - HITTUNE.reach + errFree() * 0.30;   // 수비 범위 (스탯 차 확대)
       if (ball.h <= 7.5 && ball.h > -0.3 && d < reachF) {
         // 포구 실책: 어려운 타구를 놓치면 플라이 아웃 대신 실책으로 출루
         if (!P.infieldFly && !P.errFly && Math.random() < errChance(P.chaser, 'fly')) {
@@ -13313,7 +13462,7 @@ function updatePlay(dt) {  if (!P.active) return;
         if (f.p.pos === 'P' && !pitcherCanField(ball.x, ball.z)) continue;   // 투수 구역 밖 (신고 35)
         if (isInfPos(f) && ball.z > DEEP_Z) continue;      // 깊은 외야 공은 내야수가 받지 않는다 (신고 26)
         const dd = Math.hypot(f.x - ball.x, f.z - ball.z);
-        const sp = (13.4 + ((f.p.fld || 3)) * 2.0) * defDiff().fldSpd;
+        const sp = fldMoveSpd(f.p.fld || 3) * defDiff().fldSpd;
         const tt = dd / sp;
         if (tt < bt) { bt = tt; best = f; }
       }
@@ -13355,7 +13504,7 @@ function updatePlay(dt) {  if (!P.active) return;
     }
     if (P.chaser && !P.picked && P.t - (P.cmdT || -9) > 1.2) {
       const ch0 = P.chaser;
-      const sp0 = (13.4 + ((ch0.p && ch0.p.fld) || 3) * 2.0 + errFree() * 0.5) * defDiff().fldSpd;
+      const sp0 = fldMoveSpd((ch0.p && ch0.p.fld) || 3, errFree() * 0.5) * defDiff().fldSpd;
       /* 차단 각도로 달린다: "지금부터 1초 뒤 공"이 아니라,
          내가 그 자리에 먼저 도착할 수 있는 가장 이른 지점을 찾아 그리로 간다.
          (전에는 공의 뒤꿈무니를 따라가 2.2초 넘게 걸렸다) */
@@ -13410,7 +13559,7 @@ function updatePlay(dt) {  if (!P.active) return;
     const ch = P.chaser;
     if (ch && !P.picked) {
       const d = Math.hypot(ch.x - ball.x, ch.z - ball.z);
-      const reachG = 2.62 + (((ch.p && ch.p.fld) || 3) * 0.13) - HITTUNE.reach + errFree() * 0.30;      // 수비 범위
+      const reachG = 2.35 + (((ch.p && ch.p.fld) || 3) * 0.19) - HITTUNE.reach + errFree() * 0.30;      // 수비 범위 (스탯 차 확대)
       if (d < reachG && P.t > (P.recoverAt || -9)) {
         // 땅볼 포구 실책: 공이 글러브에서 튰어나간다 (한 플레이 한 번)
         if (!P.errRolled && P.type === 'ground') {
@@ -13446,10 +13595,10 @@ function updatePlay(dt) {  if (!P.active) return;
         if (ch.p.pos === '1B') {
           const bag1 = baseTarget(1);
           const dSelf = Math.hypot(ch.x - bag1.x, ch.z - bag1.z);
-          const selfT = dSelf / (13.4 + ((ch.p.fld || 3)) * 2.0);
+          const selfT = dSelf / fldMoveSpd(ch.p.fld || 3);
           const pitF = G.fielders.find(f => f.p.pos === 'P' && f !== ch);
           const pitD = pitF ? Math.hypot(pitF.x - bag1.x, pitF.z - bag1.z) : 1e9;
-          const throwT = Math.min(selfT, 0.10 + dSelf / throwArmOf(ch) + pitD / (13.4 + 3 * 2.0) * 0.5);
+          const throwT = Math.min(selfT, 0.10 + dSelf / throwArmOf(ch) + pitD / fldMoveSpd(3) * 0.5);
           P.firstChoice = { selfT: r2(selfT), throwT: r2(throwT), d1: r1(dSelf), mode: '' };
           const batRun = br0 && !br0.out && br0.target === 1;
           if (dSelf >= 8 && batRun && pitF && throwT < selfT - 0.04) {
@@ -14226,7 +14375,7 @@ function startThrow(base, forced, ai) {
   let tx1 = tgt.x, tz1 = tgt.z, over = false;
   if (!cutTo && ((G.errOn && !P.overThrown) || P.forceOver)) {
     const fld = (ch.p && ch.p.fld) || 3;
-    let op = 0.010 + (4 - fld) * 0.017;
+    let op = 0.006 + (4.5 - fld) * 0.024;
     if (P.dive) op += 0.022;                                          // 다이빙 후 급한 송구
     if (d > 112) op += 0.016;                                         // 깊은 외야에서 먼 거리
     if (P.type === 'ground' && (P.throwCount || 0) >= 1) op += 0.010;  // 중계 송구
@@ -15807,7 +15956,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-21a"></script>
+<script src="cards.js?v=2026-12-21b"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15843,7 +15992,9 @@ window.__test = {
     masterSheet: q('masterSheet'), masterTitle: q('masterTitle'), masterBody: q('masterBody'), masterSub: q('masterSub'),
     masterX: q('masterX'), masterClose: q('masterClose'),
     shopSheet: q('shopSheet'), shopList: q('shopList'), shopWallet: q('shopWallet'),
-    shopX: q('shopX'), shopClose: q('shopClose'), shopNext: q('shopNext')
+    shopX: q('shopX'), shopClose: q('shopClose'), shopNext: q('shopNext'),
+    specSheet: q('specSheet'), specList: q('specList'), specWallet: q('specWallet'),
+    specX: q('specX'), specClose: q('specClose')
   };
 
   var st = { user: null, nick: '', mode: 'in', busy: false, saving: false, timer: 0, admin: false, qa: false, dirty: false, rankTab: 'normal', saveFail: 0, retryT: 0 };
@@ -15907,6 +16058,7 @@ window.__test = {
           s.lastCheckin = cs2.lastCheckin || '';
           s.masterStarDay = cs2.masterStarDay || '';
           s.masterStarToday = Math.max(0, Math.round(+cs2.masterStarToday || 0));
+          s.specBalls = cs2.specBalls || {};
         }
         if (window.CardGame.masterPoints) {
           var mp2 = window.CardGame.masterPoints();
@@ -17080,6 +17232,79 @@ window.__test = {
     pushSoon();
   }
 
+  /* ---------- 🛒 경기 중 특수구 상점 (지시 54 · BUILD 2026-12-21.2) ----------
+     "다른 특수 공들도 상점에서 살 수 있고 플레이 중에도 살 수 있게"
+     수비(투구) 중 구종 패널의 [특수구 상점] 버튼으로 열어, 보유 포인트로 바로 사고
+     그 자리에서 [장전]해 다음 투구에 던진다. PvP 수비에서도 같다. */
+  function openSpecSheet() {
+    if (!G.started || G.over) { say('경기 중에만 특수구 상점을 열 수 있어요'); return; }
+    if (G.off === 'A') { say('특수구는 수비(투구) 중에만 장전할 수 있어요'); return; }
+    renderSpecSheet();
+    var sh = q('specSheet');
+    if (sh) sh.classList.add('show');
+    try { beep('catch'); } catch (e) { }
+  }
+  function closeSpecSheet() {
+    var sh = q('specSheet');
+    if (sh) sh.classList.remove('show');
+  }
+  function renderSpecSheet() {
+    var box = q('specList');
+    if (!box) return;
+    var list = [];
+    var pts = 0;
+    try {
+      list = (window.CardGame && window.CardGame.specList) ? window.CardGame.specList() : [];
+      pts = (window.CardGame && window.CardGame.points) ? window.CardGame.points() : 0;
+    } catch (e) { list = []; }
+    var w = q('specWallet');
+    if (w) w.textContent = pts.toLocaleString('ko-KR') + 'P';
+    box.innerHTML = list.map(function (it) {
+      return '<div class="sp-row" data-k="' + it.k + '">' +
+        '<span class="em">' + it.em + '</span>' +
+        '<span class="info"><b>' + esc(it.nm) + '<u>보유 ' + it.own + '개</u></b><span>' + esc(it.desc) + '</span></span>' +
+        '<span class="sp-btns">' +
+          '<button type="button" data-buy="' + it.k + '"' + (it.can ? '' : ' disabled') + '>' + (it.can ? it.price.toLocaleString('ko-KR') + 'P 구매' : '잔액 부족') + '</button>' +
+          '<button type="button" class="arm" data-arm="' + it.k + '"' + (it.own > 0 ? '' : ' disabled') + '>장전</button>' +
+        '</span></div>';
+    }).join('') || '<div class="rv-empty">특수구 목록을 불러오지 못했어요.</div>';
+    Array.prototype.forEach.call(box.querySelectorAll('[data-buy]'), function (b) {
+      b.addEventListener('click', function () {
+        var k = b.getAttribute('data-buy');
+        var r = null;
+        try { r = (window.CardGame && window.CardGame.buySpec) ? window.CardGame.buySpec(k) : null; } catch (e) { r = null; }
+        if (!r || !r.ok) { say('🛒 ' + ((r && r.why) || '구매하지 못했어요')); try { beep('out'); } catch (e) { } renderSpecSheet(); return; }
+        say('🛒 ' + r.text + ' · 보유 ' + r.specOwn + '개');
+        try { beep('safe'); } catch (e) { }
+        renderSpecSheet(); buildPups(); updateHud(); pushSoon();
+      });
+    });
+    Array.prototype.forEach.call(box.querySelectorAll('[data-arm]'), function (b) {
+      b.addEventListener('click', function () { armSpecBall(b.getAttribute('data-arm')); });
+    });
+  }
+  /* 보유 특수 공을 다음 투구에 장전 — ZIG(지그재그)는 구종 패널의 ZIGBALL 구종으로 */
+  function armSpecBall(k) {
+    if (!k || G.off === 'A') return false;
+    if (G.pitchDelayT) { banner('이번 투구는 정해졌어요', '다음 투구에 장전하세요', 'warn'); return false; }
+    var own = 0;
+    try { own = (window.CardGame && window.CardGame.specCount) ? window.CardGame.specCount(k) : 0; } catch (e) { own = 0; }
+    if (own <= 0) { say('보유한 특수 공이 없어요'); return false; }
+    if (k === 'ZIG') {
+      G.pitchType = 'ZIGBALL';
+    } else {
+      G.armSpec = k;
+    }
+    closeSpecSheet();
+    buildActs(); buildPups(); updateHud();
+    var nm = (SPECIALS[k] && SPECIALS[k].nm) || '특수 공';
+    banner('특수 공 장전', nm + ' · 다음 투구에 나갑니다');
+    try { beep('catch'); } catch (e) { }
+    return true;
+  }
+  /* 구종 패널(onAct)이 부르는 이름 — 이 블록은 IIFE 안이라 전역으로 열어 둔다 */
+  try { window.openSpecSheet = openSpecSheet; window.closeSpecSheet = closeSpecSheet; window.armSpecBall = armSpecBall; } catch (e) { }
+
   /* ---------- 🪙 동전게임 ----------
      앞·뒷면 중 원하는 면에 스타(⭐)·포인트(P)를 배팅한다. 화면에는 반반(50%)으로 보이고,
      정산(2배 지급 / 소멸)은 cards.js 의 CardGame.coinFlip 이 한다 (BUILD 2026-12-11.7 — 실확률은 COIN_P 상수 하나). */
@@ -17259,7 +17484,7 @@ window.__test = {
         hrs: +(s.hrs || 0), best: +(s.best || 0), runs: +(s.runs || 0), innings: +(s.innings || 0),
         hits: +(s.hits || 0), ra: +(s.ra || 0), ks: +(s.ks || 0), errs: +(s.errs || 0), psec: +(s.psec || 0),
         points: +(s.points || 0), retrain: +(s.retrain || 0), train: s.train || {},
-        stars: +(s.stars || 0), zigzag: +(s.zigzagBalls || 0), lastCheckin: s.lastCheckin || '',
+        stars: +(s.stars || 0), zigzag: +(s.zigzagBalls || 0), specBalls: s.specBalls || {}, lastCheckin: s.lastCheckin || '',
         lastLoginRewardAt: +(s.lastLoginRewardAt || 0), weekly: s.weekly || null,
         enh: s.enh || {},
         byDiff: s.byDiff || {}, masterPtsToday: +(s.masterPtsToday || 0), masterPtsDay: s.masterPtsDay || '',
@@ -17732,6 +17957,7 @@ window.__test = {
     h += infoRow('포인트', (row.points | 0).toLocaleString('ko-KR') + 'P');
     h += infoRow('스타', (row.stars | 0).toLocaleString('ko-KR') + '⭐');
     h += infoRow('지그재그 공', (row.zigzag | 0) + '개');
+    h += infoRow('다른 특수 공', (function () { var sb = row.specBalls || {}, t = 0; Object.keys(sb).forEach(function (k) { t += Math.max(0, Math.round(+sb[k] || 0)); }); return t + '개'; })());
     h += infoRow('재훈련권', (row.retrain | 0) + '장');
     h += infoRow('보유 팩 합계', esc(packTxt));
     h += infoRow('팩 종류별', esc(packAll));
@@ -18864,6 +19090,8 @@ window.__test = {
   on(q('shopBtn'), 'click', openShop);
   on(ui.shopX, 'click', closeShop);
   on(ui.shopClose, 'click', closeShop);
+  on(q('specX'), 'click', closeSpecSheet);
+  on(q('specClose'), 'click', closeSpecSheet);
   /* 🪙 동전게임 */
   on(q('coinBtn'), 'click', openCoin);
   on(q('coinX'), 'click', closeCoin);
@@ -19074,7 +19302,7 @@ window.__test = {
   })();
 })();
 </script>
-<script src="chat.js?v=2026-12-10k"></script>
+<script src="chat.js?v=2026-12-21b"></script>
 <script>
 /* ============================================================
    🎯 주간 미션 (2026-12-11.6)
@@ -19886,6 +20114,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-21a"></script>
+<script src="pvp.js?v=2026-12-21b"></script>
 </body>
 </html>
