@@ -2322,6 +2322,28 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .notice-bar b{display:block;font-family:var(--disp);font-weight:400;font-size:11.5px;letter-spacing:.06em;color:#6b3d00;margin-bottom:1px}
 .notice-bar em{font-style:normal;display:block;font-size:8px;color:#8a5a00;margin-top:2px}
 
+/* ---- 경기 중 오류 신고 안내 (경기 시작 · 공수교대마다 5초 · BUILD 2026-12-21.1) ----
+   미니 다이아몬드(왼쪽)와 투수 카드·구종 버튼(오른쪽) 사이의 빈 하늘에 놓아
+   플레이 화면·버튼을 가리지 않는다. 터치는 그대로 통과(pointer-events:none). */
+.promo-bar{position:absolute;left:50%;top:calc(34px + env(safe-area-inset-top));z-index:8;
+  transform:translate(-50%,-10px);max-width:min(260px,calc(100% - 220px));padding:3px 9px;border-radius:11px;
+  text-align:center;background:linear-gradient(#fff7cf,#ffd23f);border:2px solid #6b4a00;color:#3a2800;
+  font-family:var(--ui);font-size:9px;line-height:1.28;font-weight:700;letter-spacing:.01em;
+  box-shadow:0 5px 14px rgba(0,0,0,.45);opacity:0;pointer-events:none;transition:transform .22s ease,opacity .22s}
+.promo-bar.show{transform:translate(-50%,0);opacity:1}
+.promo-bar b{display:block;font-family:var(--disp);font-weight:400;font-size:8.5px;line-height:1.1;
+  letter-spacing:.08em;color:#6b3d00}
+#stage.title-mode .promo-bar{opacity:0!important}
+/* 실시간 대전 칩(왼쪽 위 64px)이 떠 있으면 안내를 그 아래로 내려 겹치지 않게 */
+#stage:has(.duel-chip.show) .promo-bar{top:calc(92px + env(safe-area-inset-top))}
+@media (max-width:420px){
+  .promo-bar{left:calc(50% - 16px);max-width:calc(100% - 240px)}
+}
+@media (max-width:360px){
+  .promo-bar{left:calc(50% - 20px);max-width:calc(100% - 234px);font-size:8.5px}
+}
+@media (max-height:640px){ .promo-bar{top:calc(30px + env(safe-area-inset-top))} }
+
 /* 짧은 화면(660 안팎)에서도 잘리지 않게 PLAY BALL 줄을 줄인다 */
 @media (max-height:790px){
   .title .ctarow{margin-top:12px}
@@ -2357,6 +2379,28 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .wmiss.done .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#cfe0b8;border-color:rgba(255,255,255,.22);box-shadow:none}
 .wmiss.ready{border-color:#ffd23f;box-shadow:0 0 0 2px rgba(255,210,63,.22),0 2px 0 rgba(0,0,0,.35)}
 .wmiss.ready .cta{animation:wmPulse 1.3s infinite}
+/* 📅 일일 미션 (BUILD 2026-12-21.1 · 지시 47·48) — 하루 9이닝 → 실버·골드·다이아 랜덤팩 */
+.wmiss.dmiss{margin-top:5px;border-color:#ffd23f;
+  background:linear-gradient(rgba(50,36,8,.88),rgba(28,20,5,.94));
+  box-shadow:0 0 0 2px rgba(255,210,63,.20),0 2px 0 rgba(0,0,0,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+.wmiss.dmiss .hd{color:#ffe066}
+.wmiss.dmiss .hd i{color:#f0dfb2}
+.wmiss.dmiss .body{color:#fff1c9}
+.wmiss.dmiss .bar u{background:linear-gradient(90deg,#ff9f43,#ffe066)}
+.wmiss.dmiss .rt{color:#ffe680}
+.wmiss.dmiss .cta{background:linear-gradient(#ffe08a,#e8b93c)}
+.wmiss.dmiss.done .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#e6d9a8}
+/* 🪙 동전 미션 · 🏅 5강 미션 (BUILD 2026-12-21.1 · 지시 51~53) */
+.wmiss.xmiss{margin-top:5px}
+.wmiss.cmiss{border-color:#8fc6ff;background:linear-gradient(rgba(12,34,48,.88),rgba(7,20,30,.94))}
+.wmiss.cmiss .hd{color:#a9dcff}
+.wmiss.cmiss .body{color:#dff2ff}
+.wmiss.cmiss .bar u{background:linear-gradient(90deg,#5cb8ff,#ffe066)}
+.wmiss.cmiss .rt{color:#ffe680}
+.wmiss.fmiss{border-color:#d8a8ff;background:linear-gradient(rgba(34,20,50,.88),rgba(20,11,32,.94));cursor:default}
+.wmiss.fmiss .hd{color:#ecc9ff}
+.wmiss.fmiss .body.fm{display:block;margin-top:3px;font-size:9.5px;color:#f1e3ff;line-height:1.3}
+.wmiss.fmiss .cta{background:linear-gradient(rgba(255,255,255,.16),rgba(255,255,255,.06));color:#ecdcff;border-color:rgba(255,255,255,.22);box-shadow:none;animation:none}
 @keyframes wmPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(1.22)}}
 /* 짧은 화면(390x660): 주간 미션 상자까지 한 화면에 들어오게 타이틀을 더 조인다 */
 @media (max-height:710px){
@@ -2515,6 +2559,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 
   <div class="banner" id="banner"><div class="big"></div><div class="small"></div></div>
   <div class="say" id="say"><b id="sayWho">써니</b><span id="sayTxt"></span></div>
+  <!-- 경기 시작·공수교대마다 5초 뜨는 오류 신고 안내 (지시 49·50 · BUILD 2026-12-21.1) -->
+  <div class="promo-bar" id="promoBar" role="status" aria-live="polite"><b>📣 공지</b><span>🐛 신고하면 스타⭐<br>+ 랜덤팩 선물!</span></div>
 
   <button class="mute" id="muteBtn" aria-label="소리 끄기"></button>
 
@@ -2734,6 +2780,21 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       <i>접속 중인 상대와 3이닝 <span id="duelNet" class="duel-net off">연결 중…</span></i>
     </button>
     <div class="rec" id="titleRec"></div>
+    <button class="wmiss dmiss" id="dmiss" type="button">
+      <span class="hd">📅 일일 미션 <i id="dmDay">매일 0시 초기화</i></span>
+      <span class="body"><span id="dmTxt">오늘 0이닝 / 9</span><span class="bar"><u id="dmBar"></u></span><span class="rt" id="dmRt">0/9</span></span>
+      <span class="cta" id="dmCta">🎁 하루 9이닝 → 실버·골드·다이아 랜덤팩</span>
+    </button>
+    <button class="wmiss xmiss cmiss" id="cmiss" type="button">
+      <span class="hd">🪙 동전 미션 <i id="cmCool">3일에 1회</i></span>
+      <span class="body"><span id="cmTxt">동전게임 0⭐ / 3,000</span><span class="bar"><u id="cmBar"></u></span><span class="rt" id="cmRt">0/3,000</span></span>
+      <span class="cta" id="cmCta">🎁 동전게임 3,000⭐ 마다 실버·골드·다이아 랜덤팩</span>
+    </button>
+    <div class="wmiss xmiss fmiss" id="fmiss">
+      <span class="hd">🏅 5강 미션 <i id="fmCnt">달성 0장</i></span>
+      <span class="body fm"><span id="fmTxt">5강 달성하기 · 달성할 때마다 실버·골드·다이아 랜덤팩 1장</span></span>
+      <span class="cta" id="fmCta">🔨 강화로 +5강 달성 시 자동 지급 (횟수 제한 없음)</span>
+    </div>
     <button class="wmiss" id="wmiss" type="button">
       <span class="hd">🎯 주간 미션 <i id="wmWeek"></i></span>
       <span class="body"><span id="wmTxt">이번 주 0이닝 / 15</span><span class="bar"><u id="wmBar"></u></span><span class="rt" id="wmRt">0/15</span></span>
@@ -2928,6 +2989,7 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
       </div>
       <button class="sh-go" id="coinGo" type="button">던지기</button>
       <p class="sh-note">배팅한 재화의 2배를 돌려받거나(순이익 +배팅액) 배팅한 만큼 없어져요. 동전의 앞·뒷면은 반반(50%)으로 나옵니다.</p>
+      <p class="sh-note" id="coinMissionNote">🪙 동전 미션 · 3,000⭐ 마다 실버·골드·다이아 랜덤팩 (3일에 1회)</p>
       <div class="coin-hist" id="coinHist"></div>
       <button class="sh-guest" id="coinClose" type="button">닫기</button>
     </div>
@@ -7852,7 +7914,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-15.2';
+const BUILD = '2026-12-21.1';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8154,6 +8216,18 @@ function banner(big, small, cls) {
   }
   clearTimeout(bannerTimer);
   bannerTimer = setTimeout(() => { b.className = 'banner' + (cls ? ' ' + cls : ''); }, 1250);
+}
+
+/* ---------------- 경기 시작 · 공수교대 오류 신고 안내 (지시 49·50 · BUILD 2026-12-21.1) ----------------
+   매 경기 시작과 공수교대(이닝 초/말 전환)마다 5초간 띄운다.
+   일반 CPU 경기와 실시간 대전(PvP) 모두 — startHalf 와 pvp.js beginRemoteHalf 가 부른다. */
+let promoReportTimer = 0;
+function showReportPromo() {
+  const bar = $('#promoBar');
+  if (!bar) return;
+  bar.classList.add('show');
+  clearTimeout(promoReportTimer);
+  promoReportTimer = setTimeout(() => { bar.classList.remove('show'); }, 5000);
 }
 
 /* ---------------- 중계진 한 줄 멘트 ----------------
@@ -9867,6 +9941,7 @@ function startHalf(first) {
     closeGameSay();
   }
   showWalkup();
+  try { showReportPromo(); } catch (e) { }   /* 경기 시작 · 공수교대마다 5초 오류 신고 안내 (지시 49·50) */
   if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterHalfStart(); } catch (e) { } }
   if (G.off === 'A') {
     setTimeout(() => { if (G.phase === 'ready') beginWindup(); }, 900);
@@ -11236,7 +11311,8 @@ function closeHalf() {
 window.BYB_HOOKS = {
   closeHalf: function () { closeHalf(); },
   endHalf: function () { endHalf(); },
-  paintOver: function () { try { paintOver(); } catch (e) { } }
+  paintOver: function () { try { paintOver(); } catch (e) { } },
+  reportPromo: function () { try { showReportPromo(); } catch (e) { } }
 };
 
 function endHalf() {
@@ -11483,6 +11559,8 @@ function gameOver() {
   closeHalf();
   const bb = $('#banner');
   if (bb) bb.className = 'banner';
+  /* 경기가 끝나면 오류 신고 안내도 바로 내린다 (지시 49·50) */
+  try { clearTimeout(promoReportTimer); const pb = $('#promoBar'); if (pb) pb.classList.remove('show'); } catch (e) { }
   const win = G.sc.A > G.sc.B, tie = G.sc.A === G.sc.B;
   diag('gameOver', { sc: G.sc.A + ':' + G.sc.B, win: win ? 1 : 0, tie: tie ? 1 : 0, inn: G.inning });
   if (window.BYB_PVP && BYB_PVP.inMatch()) { try { BYB_PVP.afterGameOver(); } catch (e) { } }
@@ -11620,6 +11698,8 @@ function saveRecord(win, tie) {
     localStorage.setItem('byb.byDiff', JSON.stringify(byDiff));
     /* 🎯 주간 미션 — 일반 경기 이닝 누적(랭킹 마스터는 따로 센다) */
     try { if (window.BYBWeekly && window.BYBWeekly.addInnings) window.BYBWeekly.addInnings(innPlayed); } catch (e) { }
+    /* 📅 일일 미션 — 하루 9이닝 누적 → 실버·골드·다이아 랜덤팩 (BUILD 2026-12-21.1 · 지시 47·48) */
+    try { if (window.BYBDaily && window.BYBDaily.addInnings) window.BYBDaily.addInnings(innPlayed); } catch (e) { }
     /* 🎯 주간 미션 ② — 일반 경기 승리 누적 (10승 → ⭐1,000) */
     try { if (win && window.BYBWeekly && window.BYBWeekly.addWin) window.BYBWeekly.addWin(1); } catch (e) { }
     let recent = [];
@@ -15727,7 +15807,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-14c"></script>
+<script src="cards.js?v=2026-12-21a"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -15784,6 +15864,8 @@ window.__test = {
       keys.forEach(function (k) { try { localStorage.removeItem(k); } catch (e) { } });
     } catch (e) { }
     try { if (window.BYBWeekly && window.BYBWeekly.reset) window.BYBWeekly.reset(); } catch (e) { }
+    try { if (window.BYBDaily && window.BYBDaily.reset) window.BYBDaily.reset(); } catch (e) { }
+    try { if (window.BYBMission && window.BYBMission.reset) window.BYBMission.reset(); } catch (e) { }
     if (nick) { try { localStorage.setItem(NICK_KEY, nick); } catch (e) { } }
   }
 
@@ -15843,6 +15925,10 @@ window.__test = {
     } catch (e) { }
     /* 주간 미션 진행도(이닝·일반 승리)도 관리자 조회용으로 함께 남긴다 */
     try { if (window.BYBWeekly && window.BYBWeekly.state) s.weekly = window.BYBWeekly.state(); } catch (e) { }
+    /* 📅 일일 미션 진행도(오늘 이닝·수령)도 관리자 조회용으로 함께 남긴다 (BUILD 2026-12-21.1) */
+    try { if (window.BYBDaily && window.BYBDaily.state) s.daily = window.BYBDaily.state(); } catch (e) { }
+    /* 🪙 동전 미션 · 🏅 5강 미션 진행도 (BUILD 2026-12-21.1 · 지시 51~53) */
+    try { if (window.BYBMission && window.BYBMission.state) s.mission = window.BYBMission.state(); } catch (e) { }
     if (st.admin) s.admin = 1;
     if (st.qa) s.qa = 1;
     /* 순위표에서 다른 사람의 카드·라인업을 볼 수 있게 요약본을 stats(공개 뷰)에 함께 싣는다 */
@@ -16142,6 +16228,8 @@ window.__test = {
       if (lu && lu.cardLineup && lu.cardLineup.order.length) {
         /* 🎯 주간 미션 진행도도 같은 줄에 실어 둔다(카드 정보와 같이 비공개 칸) */
         try { if (window.BYBWeekly) lu.weeklyMission = window.BYBWeekly.state(); } catch (e) { }
+        try { if (window.BYBDaily) lu.dailyMission = window.BYBDaily.state(); } catch (e) { }
+        try { if (window.BYBMission) lu.mission = window.BYBMission.state(); } catch (e) { }
         return lu;
       }
     }
@@ -16403,6 +16491,16 @@ window.__test = {
       if (String(row.nickname || '').trim() === 'QA봇') st.qa = true;
       /* 🎯 주간 미션 진행도 합치기(같은 주끼리 큰 값, 수령은 한 번이라도) */
       try { if (row.lineup && row.lineup.weeklyMission && window.BYBWeekly) window.BYBWeekly.merge(row.lineup.weeklyMission); } catch (e) { }
+      /* 📅 일일 미션 진행도 합치기 — 같은 날(KST)이면 이닝은 큰 값, 수령은 한 번이라도 */
+      try {
+        var dsv = (row.lineup && row.lineup.dailyMission) || (sv && sv.daily) || null;
+        if (dsv && window.BYBDaily) window.BYBDaily.merge(dsv);
+      } catch (e) { }
+      /* 🪙 동전 미션 · 🏅 5강 미션 진행도 합치기 (BUILD 2026-12-21.1 · 지시 51~53) */
+      try {
+        var msv = (row.lineup && row.lineup.mission) || (sv && sv.mission) || null;
+        if (msv && window.BYBMission) window.BYBMission.merge(msv);
+      } catch (e) { }
       if (window.CardGame && window.CardGame.setSignedIn) window.CardGame.setSignedIn(true, st.admin);
       if (hasCards) window.CardGame.applyCloud(row.lineup);
       /* 포인트·재훈련권·훈련 배분: lineup.cards 에 없으면 stats 쪽에서 되살린다 */
@@ -17112,6 +17210,8 @@ window.__test = {
     /* 🎯 주간 미션 ③ — 스타(⭐) 배팅 승리의 순이익(+배팅액)만 진행도에 쌓는다 (BUILD 2026-12-11.6) */
     if (r.win && r.cur === 'stars') {
       try { if (window.BYBWeekly && window.BYBWeekly.addCoinStars) window.BYBWeekly.addCoinStars(r.bet); } catch (e) { }
+      /* 🪙 동전 미션 — 3,000⭐ 마다 실골다 랜덤팩 · 3일에 1회 (BUILD 2026-12-21.1 · 지시 51) */
+      try { if (window.BYBMission && window.BYBMission.addCoinStars) window.BYBMission.addCoinStars(r.bet); } catch (e) { }
     }
     coinPaint();
     pushSoon();
@@ -19266,6 +19366,401 @@ window.__test = {
 </script>
 <script>
 /* ============================================================
+   📅 일일 미션 (BUILD 2026-12-21.1 · 지시 47·48)
+   · 하루(KST 날짜) 9이닝 플레이 → 실버·골드·다이아 랜덤팩 1개
+   · 이닝은 경기를 끝낼 때마다 실제로 치른 이닝만큼 쌓인다(3/6/9이닝 · 실시간 3이닝 포함).
+   · 9이닝에 닿으면 로그인 계정은 그 자리에서 자동 지급(서버 기록 확인 뒤),
+     게스트는 진행도만 쌓아 두고 로그인한 뒤 받는다.
+   · 날짜가 바뀌면(KST 0시) 진행도와 수령 여부가 0으로 돌아간다.
+   · 받은 기록은 localStorage(byb.daily.v1) · player_saves.lineup.dailyMission · stats.daily 에
+     함께 남겨 기기를 바꾸거나 새로고침해도 같은 날 두 번 지급되지 않는다.
+   ============================================================ */
+(function () {
+  var GOAL = 9;
+  var KEY = 'byb.daily.v1';
+  var PACK = 'silvergold';                     /* 실버 75% · 골드 20% · 다이아 5% */
+  var PACK_NM = '실버·골드·다이아 랜덤팩';
+
+  function dayKey() {
+    var d = new Date(Date.now() + 9 * 3600 * 1000);   /* UTC+9 = KST — 기기 시간대와 상관없이 같은 날짜 */
+    return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+  }
+  function blank(k) { return { key: k, inn: 0, claimed: false, claimedAt: 0 }; }
+  function load() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') o = {};
+    var k = dayKey();
+    if (o.key !== k) o = blank(k);
+    o.inn = Math.max(0, Math.round(+o.inn || 0));
+    o.claimed = !!o.claimed;
+    return o;
+  }
+  function save(o) {
+    try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { }
+  }
+  function merge(sv) {
+    if (!sv || typeof sv !== 'object' || !sv.key) return false;
+    var cur = load();
+    if (String(sv.key) !== cur.key) return false;      /* 지난 날 기록은 버린다 */
+    var merged = {
+      key: cur.key,
+      inn: Math.max(cur.inn, Math.max(0, Math.round(+sv.inn || 0))),
+      claimed: cur.claimed || !!sv.claimed,
+      claimedAt: Math.max(+cur.claimedAt || 0, +sv.claimedAt || 0)
+    };
+    save(merged);
+    paint();
+    return true;
+  }
+  function signedIn() {
+    try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; }
+  }
+  function toast(t) {
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say(t); else console.log(t); } catch (e) { }
+  }
+
+  /* 이닝 누적 — 9이닝에 닿으면 로그인 계정은 바로 지급, 게스트는 안내만 */
+  function addInnings(n) {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!n) return load();
+    var o = load();
+    var before = o.inn;
+    o.inn += n;
+    save(o);
+    paint();
+    if (before < GOAL && o.inn >= GOAL && !o.claimed) {
+      if (signedIn()) {
+        claim(true);
+      } else {
+        try { banner('일일 미션 달성!', '🎯 오늘 9이닝 완료 · 로그인하면 실버·골드·다이아 랜덤팩!'); beep('safe'); } catch (e) { }
+        try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+      }
+    }
+    return o;
+  }
+
+  var claiming = false;      /* 연타·중복 지급 방지 락 */
+  function claim(quiet) {
+    if (claiming) return false;
+    var o = load();
+    if (o.claimed) { if (!quiet) toast('오늘 보상은 이미 받았어요'); return false; }
+    if (o.inn < GOAL) {
+      if (!quiet) toast('오늘 ' + (GOAL - o.inn) + '이닝만 더 하면 실버·골드·다이아 랜덤팩을 받아요');
+      return false;
+    }
+    if (!signedIn()) {
+      if (!quiet) {
+        toast('로그인하면 오늘의 9이닝 보상을 받을 수 있어요');
+        try { if (window.BYBAcct && window.BYBAcct.openAuth) window.BYBAcct.openAuth('in'); } catch (e) { }
+      }
+      return false;
+    }
+    if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    claiming = true;
+    var done = function (v) { claiming = false; return v; };
+    var finish = function () { return done(grant(o, quiet)); };
+    /* 서버를 먼저 확인 — 다른 기기에서 이미 받은 기록이 있으면 팩을 더 주지 않는다 */
+    try {
+      if (window.BYBCloud && window.BYBCloud.load) {
+        return window.BYBCloud.load().then(function (row) {
+          var sv = (row && row.lineup && row.lineup.dailyMission) || (row && row.stats && row.stats.daily) || null;
+          if (sv && String(sv.key) === o.key) {
+            o.inn = Math.max(o.inn, Math.round(+sv.inn || 0));
+            if (sv.claimed) { o.claimed = true; o.claimedAt = +sv.claimedAt || Date.now(); }
+            save(o); paint();
+          }
+          if (o.claimed) { if (!quiet) toast('오늘 보상은 이미 받았어요'); return done(false); }
+          return finish();
+        }).catch(function () { return finish(); });
+      }
+    } catch (e) { }
+    return finish();
+  }
+
+  function grant(o, quiet) {
+    if (o.claimed || o.inn < GOAL) return false;
+    if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    window.CardGame.addPack(PACK, 1);
+    o.claimed = true; o.claimedAt = Date.now();
+    save(o); paint();
+    try { banner('일일 미션 달성!', '🎁 ' + PACK_NM + ' 1개 획득 · 카드 뽑기에서 열어 보세요'); beep('cheer'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('📅 일일 미션 보상 · ' + PACK_NM + ' 1개 획득!'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    return true;
+  }
+
+  function paint() {
+    var o = load();
+    var box = document.getElementById('dmiss');
+    if (!box) return;
+    var done = o.claimed, ready = o.inn >= GOAL && !done;
+    var inn = Math.min(o.inn, GOAL);
+    var day = document.getElementById('dmDay'), txt = document.getElementById('dmTxt');
+    var bar = document.getElementById('dmBar'), rt = document.getElementById('dmRt'), cta = document.getElementById('dmCta');
+    if (day) day.textContent = o.key + ' · 매일 0시 초기화';
+    if (txt) txt.textContent = done ? '✅ 오늘 9이닝 달성' : (ready ? '🎉 오늘 9이닝 달성!' : '오늘 ' + inn + '이닝 / 9이닝');
+    if (bar) bar.style.width = Math.min(100, Math.round(inn / GOAL * 100)) + '%';
+    if (rt) rt.textContent = done ? '완료' : (inn + '/9');
+    if (cta) {
+      cta.textContent = done ? '✅ 오늘의 실버·골드·다이아 랜덤팩을 받았어요'
+        : ready ? (signedIn() ? '🎁 실버·골드·다이아 랜덤팩 받기' : '로그인하고 실골다 랜덤팩 받기')
+          : '🎁 하루 9이닝 → 실버·골드·다이아 랜덤팩';
+    }
+    box.classList.toggle('done', done);
+    box.classList.toggle('ready', ready);
+  }
+
+  function bind() {
+    var box = document.getElementById('dmiss');
+    if (box) box.addEventListener('click', function () { claim(false); });
+    document.addEventListener('byb:auth', function () { setTimeout(paint, 120); });
+    paint();
+  }
+  window.BYBDaily = {
+    goal: GOAL,
+    reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } paint(); },
+    state: function () { return load(); },
+    addInnings: addInnings,
+    merge: merge,
+    claim: claim,
+    paint: paint
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+</script>
+<script>
+/* ============================================================
+   🎯 상시 미션 (BUILD 2026-12-21.1 · 지시 51·52·53)
+   ① 🪙 동전 미션 — 동전게임(스타 배팅 승리)으로 스타를 3,000⭐ 모을 때마다
+      실버·골드·다이아 랜덤팩 1개. 보상을 받으면 그 시각부터 3일(72시간) 동안은
+      다음 보상을 받을 수 없다(3일에 1회). 남은 스타는 다음 보상으로 이월된다.
+      · 동전게임 실제 승리 확률은 cards.js COIN_P = 0.30 (지시 51).
+   ② 🏅 5강 미션 — 카드 강화로 +5강을 달성할 때마다 횟수 제한 없이
+      실버·골드·다이아 랜덤팩 1개. 카드마다 처음 5강이 된 1회만 지급한다.
+   · localStorage(byb.mission.v1) · player_saves.lineup.mission · stats.mission 에
+     함께 남겨 기기를 바꿔도 같은 보상이 두 번 지급되지 않는다.
+   ============================================================ */
+(function () {
+  var KEY = 'byb.mission.v1';
+  var CGOAL = 3000;                       /* 동전 미션 목표 스타 */
+  var COOL = 3 * 24 * 60 * 60 * 1000;     /* 받은 뒤 3일(72시간) 쿨타임 */
+  var PACK = 'silvergold';
+  var PACK_NM = '실버·골드·다이아 랜덤팩';
+
+  function blank() { return { coin: { won: 0, lastAt: 0, rewards: 0 }, five: {} }; }
+  function load() {
+    var o = null;
+    try { o = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') o = blank();
+    var c = (o.coin && typeof o.coin === 'object') ? o.coin : {};
+    var f = (o.five && typeof o.five === 'object') ? o.five : {};
+    var f2 = {};
+    Object.keys(f).forEach(function (k) { var t = Math.max(0, Math.round(+f[k] || 0)); if (t) f2[k] = t; });
+    return {
+      coin: {
+        won: Math.max(0, Math.round(+c.won || 0)),
+        lastAt: Math.max(0, Math.round(+c.lastAt || 0)),
+        rewards: Math.max(0, Math.round(+c.rewards || 0))
+      },
+      five: f2
+    };
+  }
+  function save(o) { try { localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) { } }
+  function signedIn() { try { return !!(window.BYBAcct && window.BYBAcct.me && window.BYBAcct.me().user); } catch (e) { return false; } }
+  function toast(t) { try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say(t); } catch (e) { } }
+  function cooldownLeft(coin) {
+    var last = Math.max(0, Math.round(+(coin && coin.lastAt) || 0));
+    return last ? Math.max(0, last + COOL - Date.now()) : 0;
+  }
+  function fmtLeft(ms) {
+    if (ms <= 0) return '';
+    var m = Math.ceil(ms / 60000);
+    var d = Math.floor(m / 1440), h = Math.floor((m % 1440) / 60), mm = m % 60;
+    if (d > 0) return d + '일 ' + h + '시간';
+    if (h > 0) return h + '시간 ' + mm + '분';
+    return mm + '분';
+  }
+
+  /* 서버 값과 합치기 — 마지막 지급 시각이 더 늦은 쪽이 정본(남은 스타를 그 쪽으로 맞춘다) */
+  function mergeCoin(sv, o) {
+    if (!sv || typeof sv !== 'object') return false;
+    o = o || load();
+    var c = o.coin;
+    var sw = Math.max(0, Math.round(+sv.won || 0));
+    var sl = Math.max(0, Math.round(+sv.lastAt || 0));
+    var sr = Math.max(0, Math.round(+sv.rewards || 0));
+    if (sl > c.lastAt) { c.lastAt = sl; c.won = sw; }
+    else if (sl === c.lastAt) { c.won = Math.max(c.won, sw); }
+    c.rewards = Math.max(c.rewards, sr);
+    return true;
+  }
+  function mergeFive(sv, o) {
+    if (!sv || typeof sv !== 'object') return false;
+    o = o || load();
+    Object.keys(sv).forEach(function (k) {
+      var t = Math.max(0, Math.round(+sv[k] || 0));
+      if (t && !o.five[k]) o.five[k] = t;
+    });
+    return true;
+  }
+  function merge(sv) {
+    if (!sv || typeof sv !== 'object') return false;
+    var o = load();
+    var ch = false;
+    if (sv.coin) ch = mergeCoin(sv.coin, o) || ch;
+    if (sv.five) ch = mergeFive(sv.five, o) || ch;
+    if (ch) { save(o); paint(); }
+    return ch;
+  }
+
+  /* ---------- ① 🪙 동전 미션 ---------- */
+  var claimingCoin = false;
+  function grantCoin(o, quiet) {
+    if (o.coin.won < CGOAL || cooldownLeft(o.coin) > 0) return false;
+    if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    window.CardGame.addPack(PACK, 1);
+    o.coin.won = Math.max(0, o.coin.won - CGOAL);
+    o.coin.lastAt = Date.now();
+    o.coin.rewards = (o.coin.rewards | 0) + 1;
+    save(o); paint();
+    try { banner('동전 미션 달성!', '🎁 ' + CGOAL.toLocaleString('ko-KR') + '⭐ 달성 · ' + PACK_NM + ' 1개 획득 · 3일 뒤 다시!'); beep('cheer'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🪙 동전 미션 보상 · ' + PACK_NM + ' 1개 획득! (3일에 1회)'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    return true;
+  }
+  function claimCoin(quiet) {
+    if (claimingCoin) return false;
+    var o = load();
+    var left = cooldownLeft(o.coin);
+    if (o.coin.won < CGOAL) {
+      if (!quiet) toast('🪙 동전게임으로 ' + (CGOAL - o.coin.won).toLocaleString('ko-KR') + '⭐ 더 벌면 실골다 랜덤팩을 받아요');
+      return false;
+    }
+    if (left > 0) {
+      if (!quiet) toast('🪙 동전 미션 보상은 3일에 1회예요 · 다음 보상까지 ' + fmtLeft(left));
+      return false;
+    }
+    if (!signedIn()) {
+      if (!quiet) {
+        toast('로그인하면 동전 미션 보상을 받을 수 있어요');
+        try { if (window.BYBAcct && window.BYBAcct.openAuth) window.BYBAcct.openAuth('in'); } catch (e) { }
+      }
+      return false;
+    }
+    if (!window.CardGame || !window.CardGame.addPack) { if (!quiet) toast('카드 보관함을 불러오지 못했어요'); return false; }
+    claimingCoin = true;
+    var done = function (v) { claimingCoin = false; return v; };
+    var finish = function () { return done(grantCoin(o, quiet)); };
+    try {
+      if (window.BYBCloud && window.BYBCloud.load) {
+        return window.BYBCloud.load().then(function (row) {
+          var sm = (row && row.lineup && row.lineup.mission) || (row && row.stats && row.stats.mission) || null;
+          if (sm && sm.coin) { mergeCoin(sm.coin, o); save(o); paint(); }
+          if (cooldownLeft(o.coin) > 0) {
+            if (!quiet) toast('🪙 동전 미션 보상은 3일에 1회예요 · 다음 보상까지 ' + fmtLeft(cooldownLeft(o.coin)));
+            return done(false);
+          }
+          if (o.coin.won < CGOAL) {
+            if (!quiet) toast('🪙 동전게임으로 ' + (CGOAL - o.coin.won).toLocaleString('ko-KR') + '⭐ 더 벌면 실골다 랜덤팩을 받아요');
+            return done(false);
+          }
+          return finish();
+        }).catch(function () { return finish(); });
+      }
+    } catch (e) { }
+    return finish();
+  }
+  function addCoinStars(n) {
+    n = Math.max(0, Math.round(+n || 0));
+    if (!n) return load();
+    var o = load();
+    var before = o.coin.won;
+    o.coin.won += n;
+    save(o); paint();
+    if (o.coin.won >= CGOAL) {
+      if (cooldownLeft(o.coin) <= 0) claimCoin(false);
+      else if (before < CGOAL) toast('🪙 동전게임 ' + CGOAL.toLocaleString('ko-KR') + '⭐ 달성! 보상은 3일에 1회 · 다음 보상까지 ' + fmtLeft(cooldownLeft(o.coin)));
+    }
+    return o;
+  }
+
+  /* ---------- ② 🏅 5강 미션 ---------- */
+  function onFive(cardId) {
+    var id = String(cardId || '');
+    if (!id) return false;
+    var o = load();
+    if (o.five[id]) return false;                    /* 이 카드는 이미 5강 보상을 받았다 */
+    if (!signedIn()) { toast('🏅 5강 달성! 로그인하면 실골다 랜덤팩을 받을 수 있어요'); return false; }
+    if (!window.CardGame || !window.CardGame.addPack) { toast('카드 보관함을 불러오지 못했어요'); return false; }
+    o.five[id] = Date.now();
+    save(o);
+    window.CardGame.addPack(PACK, 1);
+    save(o); paint();
+    try { banner('🏅 5강 달성!', '🎁 ' + PACK_NM + ' 1개 획득 · 카드 뽑기에서 열어 보세요'); beep('cheer'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('🏅 5강 미션 보상 · ' + PACK_NM + ' 1개 획득!'); } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.pushNow) window.BYBAcct.pushNow(); } catch (e) { }
+    return true;
+  }
+
+  function paint() {
+    var o = load();
+    var cbox = document.getElementById('cmiss');
+    if (cbox) {
+      var won = Math.min(o.coin.won, CGOAL), left = cooldownLeft(o.coin);
+      var ready = o.coin.won >= CGOAL && left <= 0;
+      var cool = document.getElementById('cmCool'), txt = document.getElementById('cmTxt');
+      var bar = document.getElementById('cmBar'), rt = document.getElementById('cmRt'), cta = document.getElementById('cmCta');
+      if (cool) cool.textContent = left > 0 ? ('다음 보상까지 ' + fmtLeft(left)) : '3일에 1회';
+      if (txt) txt.textContent = ready ? '🎉 동전게임 3,000⭐ 달성!' : ('동전게임 ' + won.toLocaleString('ko-KR') + '⭐ / 3,000');
+      if (bar) bar.style.width = Math.min(100, Math.round(won / CGOAL * 100)) + '%';
+      if (rt) rt.textContent = won.toLocaleString('ko-KR') + '/3,000';
+      if (cta) cta.textContent = left > 0
+        ? ('⏳ 3일에 1회 · 다음 보상까지 ' + fmtLeft(left))
+        : ready ? (signedIn() ? '🎁 실버·골드·다이아 랜덤팩 받기' : '로그인하고 실골다 랜덤팩 받기')
+          : '🎁 동전게임 3,000⭐ 마다 실버·골드·다이아 랜덤팩';
+      cbox.classList.toggle('ready', ready);
+      cbox.classList.toggle('done', left > 0);
+      var note = document.getElementById('coinMissionNote');
+      if (note) {
+        note.textContent = '🪙 동전 미션 · 3,000⭐ 마다 실버·골드·다이아 랜덤팩 (3일에 1회) — ' +
+          (left > 0 ? ('지금 ' + won.toLocaleString('ko-KR') + '⭐ / 3,000 · 다음 보상까지 ' + fmtLeft(left))
+            : (won.toLocaleString('ko-KR') + '⭐ / 3,000' + (ready ? ' · 받을 수 있어요!' : '')));
+      }
+    }
+    var fbox = document.getElementById('fmiss');
+    if (fbox) {
+      var fc = document.getElementById('fmCnt');
+      if (fc) fc.textContent = '달성 ' + Object.keys(o.five).length + '장';
+    }
+  }
+
+  function bind() {
+    var cb = document.getElementById('cmiss');
+    if (cb) cb.addEventListener('click', function () { claimCoin(false); });
+    document.addEventListener('byb:auth', function () { setTimeout(paint, 120); });
+    paint();
+  }
+  window.BYBMission = {
+    coinGoal: CGOAL,
+    cooldownMs: COOL,
+    reset: function () { try { localStorage.removeItem(KEY); } catch (e) { } paint(); },
+    state: function () { return load(); },
+    addCoinStars: addCoinStars,
+    claimCoin: claimCoin,
+    onFive: onFive,
+    merge: merge,
+    paint: paint
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind);
+  else bind();
+})();
+</script>
+<script>
+/* ============================================================
    📢 오늘의 공고 모달 (BUILD 2026-12-11.10)
    - 2026-12-11(KST)에 접속하면 화면 가운데로 공고가 바로 뜨다.
    - [확인]을 눌러야 닫리고, 그 전에는 뒤쪽 타이틀·캐버스·버튼이 눌리지 않는다.
@@ -19391,6 +19886,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-15b"></script>
+<script src="pvp.js?v=2026-12-21a"></script>
 </body>
 </html>

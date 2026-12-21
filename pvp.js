@@ -1557,6 +1557,8 @@
       updateHud();
       patchHudNames();
       banner('공수 교대', G.inning + '회 ' + (G.top ? '초' : '말') + ' · ' + (G.off === 'A' ? '우리 공격' : '우리 수비'), '');
+      /* 공수교대마다 5초 오류 신고 안내 (지시 49·50 · BUILD 2026-12-21.1) */
+      try { if (window.BYB_HOOKS && window.BYB_HOOKS.reportPromo) window.BYB_HOOKS.reportPromo(); } catch (e) { }
       if (G.off === 'B') {
         setTimeout(function () { try { banner('수비!', '존을 끌어 조준 · 떼면 투구 · 야수를 탭해 대시'); } catch (e) { } }, 700);
       }
