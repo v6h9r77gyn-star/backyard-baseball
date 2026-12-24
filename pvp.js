@@ -210,7 +210,13 @@
   function byId(id) { return document.getElementById(id); }
   function nowMs() { return Date.now(); }
   function safe(fn, a, b, c) { try { return fn(a, b, c); } catch (e) { if (window.console) console.warn('[pvp]', e && e.message); } }
-  function say(t) { try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say(t); else toastText(t); } catch (e) { toastText(t); } }
+  /* 중계 멘트 한 줄은 본체 say(who, text) 를 쓴다 — 예전에는 BYBAcct.say(t) 로 넘겨
+     say 의 첫 인자(who)에 문장이 들어가고 text 가 비어 아무것도 안 뜼다 (1라운드 · 12-25).
+     그래서 신청 취소·거절·타임아웃·전파 안내가 화면에 뜨지 않았다. */
+  function say(t) {
+    try { if (typeof window.say === 'function') { window.say('써니', String(t)); return; } } catch (e) { }
+    try { if (window.BYBAcct && window.BYBAcct.say) window.BYBAcct.say('써니', String(t)); else toastText(t); } catch (e) { toastText(t); }
+  }
   function toastText(t) { try { banner('실시간 대전', t); } catch (e) { } }
 
   /* ---------------- 내 정보 ---------------- */
@@ -448,7 +454,7 @@
         clearInterval(M.pendT);
         var to = M.pending.to, cid = M.pending.id;
         M.pending = null;
-        send({ t: 'cancel', to: to, id: cid });   /* id 를 실어야 상대 신청창이 바로 닫힌다 (1라운드 · 12-25) */
+        send({ t: 'cancel', to: to, id: cid, why: 'timeout' });   /* id 를 실어야 상대 신청창이 바로 닫힌다 (1라운드 · 12-25) */
         paintSheet();
         say('30초 안에 수락하지 않아 신청을 취소했어요');
       } else paintPendingLeft(t0);
@@ -766,7 +772,7 @@
       return;
     }
     if (m.t === 'cancel') {
-      var why = '상대가 신청을 취소했어요', hit = false;
+      var why = m.why === 'timeout' ? '신청 시간이 지나 자동으로 취소됐어요' : '상대가 신청을 취소했어요', hit = false;
       if (M.pending && (M.pending.id === m.id || (!m.id && M.pending.to === m.from))) { M.pending = null; clearInterval(M.pendT); paintSheet(); hit = true; }
       /* id 로 매칭하고, id 가 없는 옛 패킷은 보낸 사람(from)으로 대신 찾는다 */
       var i = M.asks.findIndex(function (x) { return x.id === m.id || (!m.id && x.from === m.from); });
