@@ -506,7 +506,8 @@
     if (!ok) {
       /* silent(시간 초과)는 '거절'과 다른 문구로 — 신청자 화면에 '응답 없음'으로 표시된다 */
       send({ t: 'reply', id: q.id, to: q.from, ok: false, why: silent ? 'timeout' : '' });
-      if (!silent) say('대전 신청을 거절했어요');
+      if (silent) say('30초 안에 답하지 않아 신청이 취소됐어요');
+      else say('대전 신청을 거절했어요');
       paintAsk();
       return;
     }
