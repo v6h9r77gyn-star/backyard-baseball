@@ -37,7 +37,9 @@
     halfT: 0, halfFrom: '', warned: 0, log: [], qSteal: [], watchT: 0,
     /* 투구 준비 신호(pitchprep) 상태 — 수비 측은 pvSeq/pvWait/pvSentAt,
        공격 측은 pvGotSeq/pvGotAt/pvGotWait 를 쓴다 (BUILD 2026-12-11.3) */
-    pvSeq: 0, pvWait: 0, pvSentAt: 0, pvGotSeq: 0, pvGotAt: 0, pvGotWait: 0, mirEndAt: 0
+    pvSeq: 0, pvWait: 0, pvSentAt: 0, pvGotSeq: 0, pvGotAt: 0, pvGotWait: 0, mirEndAt: 0,
+    /* 수락 직후 start 를 기다리는 창(window) — 상대가 그 사이 신청을 취소했는지 가린다 */
+    await: null, awaitT: 0
   };
   var DEBUG = /(^|[?&])debug=1/.test(location.search);
   /* QA·현장 진단용 — 주고받은 패킷을 최근 60건만 남긴다 (?debug=1 에서만) */
@@ -135,7 +137,7 @@
       (G.pitOrder.A || []).forEach(function (n) {
         var s = G.pstat && G.pstat[n];
         if (!s) return;
-        out[n] = [s.outs | 0, s.k | 0, s.bb | 0, s.h | 0, s.r | 0, s.pitches | 0];
+        out[n] = [s.outs | 0, s.k | 0, s.bb | 0, s.h | 0, s.r | 0, s.pitches | 0, Math.round(s.stam)];
       });
     } catch (e) { }
     return out;
@@ -148,7 +150,7 @@
         var v = ps[n]; if (!v) return;
         var cur = (G.pstat && G.pstat[n]) || { stam: 70 };
         var mx = function (a, b) { return Math.max(a | 0, b | 0); };   /* 누적 기록은 큰 값 유지 */
-        G.pstat[n] = { stam: cur.stam === undefined ? 70 : cur.stam,
+        G.pstat[n] = { stam: (v[6] === undefined ? (cur.stam === undefined ? 70 : cur.stam) : (v[6] | 0)),
           pitches: mx(cur.pitches, v[5]), k: mx(cur.k, v[1]), bb: mx(cur.bb, v[2]),
           outs: mx(cur.outs, v[0]), h: mx(cur.h, v[3]), r: mx(cur.r, v[4]), entered: true };
         /* 상대 투수도 등판 순서에 넣어야 결과 판 '투수 기록' 표에 줄이 생긴다 */
@@ -444,9 +446,9 @@
       if (!M.pending) { clearInterval(M.pendT); return; }
       if (nowMs() - t0 > CHAL_MS) {
         clearInterval(M.pendT);
-        var to = M.pending.to;
+        var to = M.pending.to, cid = M.pending.id;
         M.pending = null;
-        send({ t: 'cancel', to: to });
+        send({ t: 'cancel', to: to, id: cid });   /* id 를 실어야 상대 신청창이 바로 닫힌다 (1라운드 · 12-25) */
         paintSheet();
         say('30초 안에 수락하지 않아 신청을 취소했어요');
       } else paintPendingLeft(t0);
@@ -460,10 +462,10 @@
   }
   function cancelPending() {
     if (!M.pending) return;
-    var to = M.pending.to;
+    var to = M.pending.to, cid = M.pending.id;
     M.pending = null;
     clearInterval(M.pendT);
-    send({ t: 'cancel', to: to });
+    send({ t: 'cancel', to: to, id: cid });     /* 예전엔 id 가 없어 수신부(asks 매칭)가 못 지웠다 (1라운드 · 12-25) */
     paintSheet();
   }
 
@@ -482,20 +484,22 @@
     if (!q) { box.classList.remove('show'); return; }
     var f = q.me || {};
     byId('duelAskTxt').innerHTML = '<b>' + esc(f.nick || '상대') + '</b>님이 3이닝 실시간 대전을 신청했습니다!';
-    byId('duelAskSub').textContent = 'OVR ' + (+f.ovr || 0) + ' · ' + (+f.w || 0) + '-' + (+f.l || 0) + (f.guest ? ' · 게스트' : '') + ' · 20초 안에 답해 주세요';
+    /* 신청자 카운트다운(CHAL_MS=30초)과 같은 시간으로 통일 (1라운드 · 12-25) */
+    byId('duelAskSub').textContent = 'OVR ' + (+f.ovr || 0) + ' · ' + (+f.w || 0) + '-' + (+f.l || 0) + (f.guest ? ' · 게스트' : '') + ' · ' + Math.round(CHAL_MS / 1000) + '초 안에 답해 주세요';
     box.classList.add('show');
     clearTimeout(M.askT);
     var qq = q;
     M.askT = setTimeout(function () {
       if (M.asks[0] === qq) { answerAsk(false, true); }
-    }, 20000);
+    }, CHAL_MS);
   }
   function answerAsk(ok, silent) {
     var q = M.asks.shift();
     clearTimeout(M.askT);
     if (!q) { paintAsk(); return; }
     if (!ok) {
-      send({ t: 'reply', id: q.id, to: q.from, ok: false });
+      /* silent(시간 초과)는 '거절'과 다른 문구로 — 신청자 화면에 '응답 없음'으로 표시된다 */
+      send({ t: 'reply', id: q.id, to: q.from, ok: false, why: silent ? 'timeout' : '' });
       if (!silent) say('대전 신청을 거절했어요');
       paintAsk();
       return;
@@ -508,6 +512,14 @@
     send({ t: 'reply', id: q.id, to: q.from, ok: true, lineup: myLineup(), me: meCard() });
     paintAsk();
     banner('수락!', '상대 라인업을 받는 중…');
+    /* 수락 직전에 상대가 신청을 취소했다면 start 가 오지 않는다 — 그때를 대비해 유예 */
+    M.await = { id: q.id, to: q.from, at: nowMs() };
+    clearTimeout(M.awaitT);
+    M.awaitT = setTimeout(function () {
+      if (!M.await || M.active) return;
+      var aw = M.await; M.await = null;
+      if (nowMs() - aw.at >= 6000) { say('상대 응답이 없어 경기를 시작하지 못했어요. 다시 신청해 주세요'); }
+    }, 6500);
   }
 
   /* ---------------- 라인업 교환 ---------------- */
@@ -599,6 +611,8 @@
       banner('실시간 대전', (M.userTop ? '초' : '말') + ' 공격 · vs ' + OP_TEAM.name + ' · 3이닝', '');
       say('실시간 3이닝 대전 시작! 상대 ' + OP_TEAM.name + ' · 라인업을 교환했습니다');
       paintChip();
+      /* newGame → startHalf 가 CPU 로스터(곰)로 채운 타자 소개 카드·해설을 실제 상대 타자로 다시 그린다 (1라운드 · 12-25) */
+      try { if (window.BYB_HOOKS && window.BYB_HOOKS.showWalkup) window.BYB_HOOKS.showWalkup(); } catch (e) { }
       startNet();
     } catch (e) {
       M.active = false;
@@ -722,10 +736,19 @@
       return;
     }
     if (m.t === 'reply') {
-      if (!M.pending || M.pending.id !== m.id) return;
+      if (!M.pending || M.pending.id !== m.id) {
+        /* 이미 취소·만료한 신청에 대한 늦은 응답 — 수락했는데 start 가 오지 않아
+           '상대 라인업을 받는 중…' 에 멈춰 있는 상대에게 알려 준다 */
+        if (m.ok) send({ t: 'gone', to: m.from, id: m.id });
+        return;
+      }
       var pend = M.pending;
       M.pending = null; clearInterval(M.pendT); paintSheet();
-      if (!m.ok) { say(pend.nick + '님이 대전 신청을 거절했어요'); return; }
+      if (!m.ok) {
+        if (m.why === 'timeout') say(pend.nick + '님의 응답이 없어 신청이 취소됐어요');
+        else say(pend.nick + '님이 대전 신청을 거절했어요');
+        return;
+      }
       /* 수락 → 내 라인업을 보내고 경기 시작(신청자가 초 공격) */
       var mid = 'm' + nowMs().toString(36);
       var lu = myLineup();
@@ -733,14 +756,28 @@
       beginMatch({ matchId: mid, id: pend.to, nick: (m.me && m.me.nick) || pend.nick, lineup: m.lineup, top: true });
       return;
     }
+    if (m.t === 'gone') {
+      /* 내가 [수락]을 누른 직후 상대가 이미 신청을 취소함 — 기다리지 말고 바로 알린다 */
+      if (M.await && M.await.id === m.id) {
+        M.await = null; clearTimeout(M.awaitT);
+        banner('신청 취소', '상대가 이미 신청을 취소했어요');
+        say('상대가 신청을 취소했어요. 다시 신청해 주세요');
+      }
+      return;
+    }
     if (m.t === 'cancel') {
-      if (M.pending && M.pending.id === m.id) { M.pending = null; clearInterval(M.pendT); paintSheet(); say('상대가 신청을 취소했어요'); }
-      var i = M.asks.findIndex(function (x) { return x.id === m.id; });
-      if (i >= 0) { M.asks.splice(i, 1); paintAsk(); }
+      var why = '상대가 신청을 취소했어요', hit = false;
+      if (M.pending && (M.pending.id === m.id || (!m.id && M.pending.to === m.from))) { M.pending = null; clearInterval(M.pendT); paintSheet(); hit = true; }
+      /* id 로 매칭하고, id 가 없는 옛 패킷은 보낸 사람(from)으로 대신 찾는다 */
+      var i = M.asks.findIndex(function (x) { return x.id === m.id || (!m.id && x.from === m.from); });
+      if (i >= 0) { M.asks.splice(i, 1); clearTimeout(M.askT); paintAsk(); hit = true; }
+      if (M.await && M.await.id === m.id) { M.await = null; clearTimeout(M.awaitT); banner('신청 취소', why); hit = true; }
+      if (hit) say(why);
       return;
     }
     if (m.t === 'start') {
       if (M.active) return;
+      if (M.await && M.await.id === m.id) { M.await = null; clearTimeout(M.awaitT); }
       beginMatch({ matchId: m.id, id: m.from, nick: (m.me && m.me.nick) || '상대', lineup: m.lineup, top: false });
       return;
     }
@@ -767,6 +804,7 @@
     if (m.t === 'cmd') { onCmdMsg(m); return; }
     if (m.t === 'bst') { onBst(m); return; }
     if (m.t === 'bases') { onBases(m); return; }
+    if (m.t === 'swap') { onSwapMsg(m); return; }
     if (m.t === 'sync') {
       /* 상대가 상태를 다시 청한다 — 각자 자기 정본을 답한다.
          공격 측은 반이닝 패킷을 '앞으로만' 보내 두 번 타지 않게 한다 (8차 보고 N8-2). */
@@ -1069,8 +1107,51 @@
     applyScore(m.sc);
     if (m.outs !== undefined && m.outs !== null) G.outs = m.outs | 0;
     if (m.cnt) { G.balls = m.cnt[0] | 0; G.strikes = m.cnt[1] | 0; }
-    if (m.idx) { G.idx.A = m.idx[0] | 0; G.idx.B = m.idx[1] | 0; }
+    if (m.idx) { G.idx.A = m.idx[1] | 0; G.idx.B = m.idx[0] | 0; }   /* sender(수비)의 [수비팀, 공격팀] → 내 화면은 [내 팀, 상대] 로 스왑 (1라운드 · 12-25) */
     try { (window.updateHudFast || updateHud)(); } catch (e) { }
+  }
+
+  /* ---------------- 경기 중 투수 교체 (수비 → 공격) ----------------
+     수비(투구) 측이 투수를 바꾸면 상대(공격) 화면의 원수 이름·얼굴·스태프·구위가 그대로 옛 투수로
+     남았다 (1라운드 · 12-25). 교체 직후 새 투수를 한 통 보내고, 상대는 OP_TEAM 을 다시 짜는다. */
+  function afterPitcherSwap(p) {           /* 훅: 내가 교체에 성공한 직후 */
+    if (!M.active || G.off !== 'B' || G.over || !p || !p.n) return;
+    try {
+      sendR({ t: 'swap', to: M.oppId, p: packPlayer(p) }, 1, 220);
+      metaNow();                           /* 새 투수의 투구수·체력(pstatPack)도 바로 보낸다 */
+    } catch (e) { }
+  }
+  function onSwapMsg(m) {
+    if (G.off !== 'A' || !m || !m.p || !m.p.n) return;   /* 공격 화면이 상대 투수 교체를 받는다 */
+    try {
+      var np = Object.assign({}, m.p);
+      var st = OP_TEAM.staff || (OP_TEAM.staff = { start: [], bull: [] });
+      var cur = (st.start && st.start[0]) || OP_TEAM.pitcher || null;
+      var curName = cur ? cur.n : '';
+      if (curName === np.n) return;
+      /* 수비 측 swapPitcherTo 와 같은 모양으로 투수진을 정리한다 */
+      var rest = (st.start || []).filter(function (x) { return x && x.n !== np.n; });
+      var bl = (st.bull || []).filter(function (x) { return x && x.n !== np.n; });
+      if (cur) bl.push(Object.assign({}, cur));
+      np.pos = 'P';
+      st.start = [np].concat(rest);
+      st.bull = bl;
+      OP_TEAM.pitcher = np;
+      if (OP_TEAM.players) {
+        for (var i = 0; i < OP_TEAM.players.length; i++) {
+          if (OP_TEAM.players[i] && OP_TEAM.players[i].n === curName) OP_TEAM.players[i] = Object.assign({}, np);
+          else if (OP_TEAM.players[i] && OP_TEAM.players[i].n === np.n) OP_TEAM.players[i].pos = 'P';
+        }
+      }
+      try { if (typeof ALL_PLAYERS !== 'undefined') ALL_PLAYERS[np.n] = np; } catch (e) { }
+      try { pstatOf(np).entered = true; } catch (e) { }
+      try { if (typeof markPitcher === 'function' && typeof ALL_PLAYERS !== 'undefined' && ALL_PLAYERS[np.n]) markPitcher('B', ALL_PLAYERS[np.n]); } catch (e) { }
+      if (!P.active && typeof buildFielders === 'function') buildFielders();
+      try { updateHud(); } catch (e) { }
+      try {
+        banner('상대 투수 교체', (curName || '투수') + ' → ' + np.n + (np.arm && typeof ARM_NAME !== 'undefined' && ARM_NAME[np.arm] ? ' · ' + ARM_NAME[np.arm] : ''));
+      } catch (e) { }
+    } catch (e) { }
   }
 
   /* ---------------- 상태(수비 → 공격) ---------------- */
@@ -1991,6 +2072,7 @@
     cancelPrep: cancelPrep,
     pitchDelayRange: function () { return [PDELAY_MIN, PDELAY_MAX]; },
     afterSwing: afterSwing,
+    afterPitcherSwap: afterPitcherSwap,
     takeContact: takeContact,
     afterPlayStart: afterPlayStart,
     afterPlayEnd: afterPlayEnd,

@@ -299,6 +299,11 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .acts.pitchmode .act.p-shop{border-left:4px solid #b06a10}
 .acts.pitchmode .act.p-shop b{color:#6d4400}
 .acts.pitchmode .act.p-shop .tagx{color:#8a5a10;font-weight:700}
+/* 특수구 상점 버튼 글자 잘림 해소 (1라운드 · 12-25): 아이콘·간격·태그를 조금 줄여 'N개 · 구입' 이 다 들어가게 */
+.acts.pitchmode .act.p-shop{gap:3px;padding:0 3px 0 3px}
+.acts.pitchmode .act.p-shop b{font-size:9px;letter-spacing:-.03em}
+.acts.pitchmode .act.p-shop .ic{width:13px;height:13px}
+.acts.pitchmode .act.p-shop .tagx{font-size:6.5px;letter-spacing:-.02em}
 
 .juice{
   width:100%;height:30px;border-radius:7px;position:relative;
@@ -2383,8 +2388,8 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .promo-bar b{display:block;font-family:var(--disp);font-weight:400;font-size:8.5px;line-height:1.1;
   letter-spacing:.08em;color:#6b3d00}
 #stage.title-mode .promo-bar{opacity:0!important}
-/* 실시간 대전 칩(왼쪽 위 64px)이 떠 있으면 안내를 그 아래로 내려 겹치지 않게 */
-#stage:has(.duel-chip.show) .promo-bar{top:calc(92px + env(safe-area-inset-top))}
+/* 실시간 대전 칩이 미니 다이아몬드 아래(94px~)로 내려갔으므로 안내 바는 원래 자리 그대로 — 겹치지 않는다 */
+#stage:has(.duel-chip.show) .promo-bar{top:calc(34px + env(safe-area-inset-top))}
 @media (max-width:420px){
   .promo-bar{left:calc(50% - 16px);max-width:calc(100% - 240px)}
 }
@@ -2530,13 +2535,15 @@ button:focus-visible{outline:2px solid var(--yellow);outline-offset:2px}
 .duel-ask-card button{flex:1;height:36px;border-radius:10px;font-family:var(--ui);font-size:11px;font-weight:700;cursor:pointer}
 #duelAskNo{border:2px solid #8a6a22;background:#efe4c6;color:#5a4318}
 #duelAskYes{border:2px solid #2f6b22;background:linear-gradient(#8fe07a,#3f9a2c);color:#123407}
-.duel-chip{position:absolute;left:7px;top:64px;z-index:30;display:none;align-items:center;gap:6px;
+.duel-chip{position:absolute;left:7px;top:94px;z-index:30;display:none;align-items:center;gap:6px;
   padding:3px 8px;border-radius:9px;background:rgba(24,34,20,.86);border:1.5px solid #ffd23f;
   font-family:var(--ui);font-size:8.5px;color:#ffe9a8}
 .duel-chip.show{display:flex}
 .duel-chip b{color:#fff}
 .duel-chip i{font-style:normal;color:#b9f58a}
 .duel-chip button{border:none;background:none;color:#ffb066;font-family:var(--ui);font-size:8.5px;text-decoration:underline;cursor:pointer;padding:0}
+/* 미니 다이아몬드(6~90px) 아래 · 시프트 버튼(126px~) 위 띄 — 미니 다이아몬드를 가리지 않는다 (1라운드 · 12-25) */
+@media (max-height:710px){ .duel-chip{top:82px} }
 @media (max-height:700px){
   .title .duelbig{margin-top:5px;padding:4px 8px}
   .title .duelbig b{font-size:13px}
@@ -7977,7 +7984,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-21.2';
+const BUILD = '2026-12-25.1';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8902,6 +8909,8 @@ function swapPitcherTo(who) {
   markPitcher(other(G.off), who);
   PSWAPS[G.off]++;
   try { if (typeof window.refreshBench === 'function') window.refreshBench(); } catch (e) { }
+  /* 실시간 대전: 상대(공격) 화면의 마운드 이름·얼굴·스태프도 새 투수로 즉시 바꾼다 (1라운드 · 12-25) */
+  try { if (window.BYB_PVP && BYB_PVP.afterPitcherSwap) BYB_PVP.afterPitcherSwap(who); } catch (e) { }
   banner('투수 교체', who.n + ' 등판 · ' + (ARM_NAME[who.arm] || '') + ' · 체력 ' + Math.round(ps.stam) + '%');
   beep('mitt');
   closeBullpen();
@@ -9394,7 +9403,7 @@ function buildActs() {
     const isZig = k === 'ZIGBALL';
     const isShop = k === 'SPECSHOP';
     const label = isShop ? '특수구 상점' : (isZig ? '지그재그 공' : (pitching && k !== 'WALK' ? d.nm : d.label));
-    const sub = isShop ? ('보유 ' + specTot + '개 · 구입') : (isZig ? (zigN > 0 ? '보유 ' + zigN + '개' : '상점에서 구매') : (pitching && k !== 'WALK' ? d.en : d.sub));
+    const sub = isShop ? (specTot + '개 · 구입') : (isZig ? (zigN > 0 ? '보유 ' + zigN + '개' : '상점에서 구매') : (pitching && k !== 'WALK' ? d.en : d.sub));
     b.className = 'act' + (k === 'FF' || k === 'POWER' ? ' heat' : '') + (k === 'WALK' ? ' walk' : '') +
       (pitching ? ' ' + pitchCls(k) : '');
     b.dataset.k = k;
@@ -9402,7 +9411,7 @@ function buildActs() {
       b.title = zigN > 0 ? '특수 지그재그 공 · 보유 ' + zigN + '개 · 투구 1회마다 1개 사용' : '특수 지그재그 공이 없어요 · 상점 또는 특수구 상점에서 200P에 살 수 있어요';
       if (zigN <= 0) { b.disabled = true; b.classList.add('soldout'); }
     }
-    else if (isShop) b.title = '특수 공을 사서 바로 다음 투구에 던집니다 (경기 중 구매 가능)';
+    else if (isShop) b.title = '특수 공 보유 ' + specTot + '개 · 특수 공을 사서 바로 다음 투구에 던집니다 (경기 중 구매 가능)';
     else if (pitching && k !== 'WALK') b.title = d.nm + ' · ' + d.tag;
     b.innerHTML = '<span class="ic">' + iconFor(k) + '</span><b>' + label + '</b><span class="tagx">' + sub + '</span>';
     b.addEventListener('click', () => onAct(k));
@@ -10011,9 +10020,14 @@ function newGame() {
   if (pb2 && pb2.blur) pb2.blur();
   startHalf(true);
   if (G.opStart && G.opStart.starter) {
+    /* 지연 멘트는 예약 시점의 값(op0)으로 문장을 만들고, 실행 시점에 그 값이 그대로일 때만 띄운다.
+       실시간 대전(beginMatch)은 newGame 뒤 G.opStart 를 빈 선발({starter:''})로 덮어써서
+       "옆집 선발은 · 오늘은 입니다." 라는 빈 문장이 나갔다 (1라운드 · 12-25). */
+    const op0 = G.opStart;
     setTimeout(() => {
-      if (G.over || !G.started) return;
-      say('구치', '옆집 선발은 ' + G.opStart.starter + ' · 오늘은 ' + G.opStart.plan.nm + '입니다. ' + G.opStart.plan.tag, 'warn');
+      if (G.over || !G.started || G.opStart !== op0) return;
+      if (!op0.starter || !op0.plan || !op0.plan.nm) return;
+      say('구치', '옆집 선발은 ' + op0.starter + ' · 오늘은 ' + op0.plan.nm + '입니다. ' + (op0.plan.tag || ''), 'warn');
     }, 900);
   }
 }
@@ -11111,9 +11125,14 @@ function resolveContact(q, tau, who, bat) {
   if (q < pr.miss) { banner('스트라이크', who === 'A' ? '헛스윙!' : '배트가 돌았습니다'); beep('strike'); swingMiss(who, tau); return; }
   if (q < pr.foul) { foulBall(who, st, tau, '아쉬운 타구'); return; }
 
-  /* 파워(pow) 기울기 2.6 → 3.6, 기본값 19 → 15 (BUILD 2026-12-21.2 · 지시 54):
-     약한 타자는 조금 더 약하게, 강한 타자는 같은 비거리 — 파워 차이를 키우면서 홈런 총량은 예전 수준 유지 */
-  let speed = (15 + q * 27 + bat.pow * 3.6 * pr.pow + (who === 'A' && G.alu ? 6 : 0)) * pr.mul;
+  /* 홈런 빈도 하향 (1라운드 · 12-25, 사용자 지시 "홈런 그리고 너무 많이 나와"):
+     BUILD 2026-12-21.2 의 파워 기울기 3.6 + q 기울기 27 이면 정타(q≥0.6)가 거의 다 담장을 넘었다
+     (실전 19안타 중 15홈런). 기본값 15→10 · q 기울기 27→22 로 낮추고,
+     파워(pow)는 2.2 이상에서 기울기를 0.55 로 꺼서 상한·곡선을 완화했다 (pow 5.57 → 4.05).
+     → q 0.9 기준 파워 3은 좌중간 짧은 펜스에서만, 파워 5.5는 45% 안팎만 홈런.
+     나머지는 담장 맞고 2루타·깊은 뜬공 아웃·안타로 퍼진다. */
+  const powEff = bat.pow <= 2.2 ? bat.pow : 2.2 + (bat.pow - 2.2) * 0.55;
+  let speed = (10 + q * 22 + powEff * 3.1 * pr.pow + (who === 'A' && G.alu ? 6 : 0)) * pr.mul;
   if (who === 'B') speed *= 0.96 * DIFF().pow;    // the kids next door are good, not superhuman
   let ang = pr.ang + q * pr.angQ + rnd(-pr.angJ, pr.angJ) + (who === 'B' ? DIFF().ang : 0);
   /* 빗맞은 타구는 땅으로 붙지 않고 하늘로 떠오르는 경우가 많다 (신고 45·57 '플라이 아웃도 없냐')
@@ -11458,7 +11477,8 @@ window.BYB_HOOKS = {
   closeHalf: function () { closeHalf(); },
   endHalf: function () { endHalf(); },
   paintOver: function () { try { paintOver(); } catch (e) { } },
-  reportPromo: function () { try { showReportPromo(); } catch (e) { } }
+  reportPromo: function () { try { showReportPromo(); } catch (e) { } },
+  showWalkup: function () { try { showWalkup(); } catch (e) { } }
 };
 
 function endHalf() {
@@ -12161,7 +12181,9 @@ function startPlay(hit) {
      공이 담장 밖으로 계속 날아가 플레이가 멈춘 것처럼 보였다 */
   else if (pred.over) type = 'hr';
   else if (!grounder && !pred.wall && best && bestT <= pred.tLand - (hit.ang < 18 ? HITTUNE.flyNear : HITTUNE.flyDeep) && pred.tLand > 0.6) type = 'flyout';
-  else if (!grounder && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 2.8) type = 'triple';
+  /* 담장 맞고 떨어진 공(pred.wall)은 3루타로 세지 않고 아래 2루타 분기로 보낸다 —
+     홈런을 줄이자 담장 맞고 떨어지는 타구가 잦아지는데, 높은 뜬 공이 3루타로 둔갑했다 (1라운드 · 12-25) */
+  else if (!grounder && !pred.wall && dist > fenceR(hit.dir) * 0.965 && pred.tLand > 2.4 && (hit.batter.spd || 3) >= 2.8) type = 'triple';
   else if (grounder && !infGround && dist > fenceR(hit.dir) * 0.90) type = 'double';   // 갭을 가른 빠른 땅볼
   else if (!grounder && dist > fenceR(hit.dir) * 0.80) type = 'double';
   if (P.under && !pred.over) type = dist > 96 ? 'double' : 'single';   // 언더그라운더는 내야를 통과한다
