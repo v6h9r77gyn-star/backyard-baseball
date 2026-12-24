@@ -600,7 +600,9 @@
       G.innings = 3; G.diff = 1; G.batPop = 100; G.errOn = true;
       G.opStart = null; G.opPlan = null;
       G.gameNo = 0;
+      M.skipWalkSay = true;                /* newGame → startHalf 가 CPU 로스터로 부르는 소개 멘트는 쉬게 */
       newGame();
+      M.skipWalkSay = false;
       /* newGame 이 CPU 로스터로 덮어썼으므로 다시 주입 */
       applyOpp(o.lineup);
       MY_TEAM.name = (ME.nick || '나').slice(0, 14);
@@ -1970,6 +1972,8 @@
     return false;                          /* → index.html 이 startPlay(hit) 로 로컬 플레이를 시작한다 */
   }
   function pauseCpuAi() { return M.active; }
+  /* beginMatch 가 CPU 로스터로 반을 여는 동안 타자 소개 해설을 잠재운다 (index showWalkup 이 본다) */
+  function quietWalkup() { return !!M.skipWalkSay; }
 
   /* ---------------- UI ---------------- */
   function closeSheet() {
@@ -2098,6 +2102,7 @@
     afterStealEnd: afterStealEnd,
     lineChanged: lineChanged,
     pauseCpuAi: pauseCpuAi,
+    quietWalkup: quietWalkup,
     _debug: function () { return { me: ME, m: M, ch: chState, peers: peers(), stealNow: applyStealQueue }; }
   };
 

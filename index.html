@@ -8408,9 +8408,14 @@ function showWalkup() {
   el.classList.add('show');
   clearTimeout(walkT);
   walkT = setTimeout(function () { el.classList.remove('show'); }, 2500);
-  if (st.hr >= 2) say('구치', bp.n + ', 오늘 벌써 ' + st.hr + '홈런! 이 타자는 그냥 넘기면 안 됩니다.');
-  else if (st.h >= 2) say('써니', bp.n + ', 오늘 ' + st.h + '안타째입니다. 방망이가 뜨거워요.');
-  else if (!st.ab && !st.bb) say('써니', n + '번 타자 ' + bp.n + ', 첫 타석에 들어섭니다.');
+  /* 실시간 대전 beginMatch 가 newGame 으로 반을 여는 순간(CPU 로스터)에는 해설을 잠재운다 —
+     상대 라인업을 주입한 뒤 다시 부르는 showWalkup 의 멘트만 나가게 (1라운드 · 12-25) */
+  const qsil = !!(window.BYB_PVP && BYB_PVP.quietWalkup && BYB_PVP.quietWalkup());
+  if (!qsil) {
+    if (st.hr >= 2) say('구치', bp.n + ', 오늘 벌써 ' + st.hr + '홈런! 이 타자는 그냥 넘기면 안 됩니다.');
+    else if (st.h >= 2) say('써니', bp.n + ', 오늘 ' + st.h + '안타째입니다. 방망이가 뜨거워요.');
+    else if (!st.ab && !st.bb) say('써니', n + '번 타자 ' + bp.n + ', 첫 타석에 들어섭니다.');
+  }
   /* 첫 타석에 한 번만: 화면을 누르면 스윙이라는 것을 알려 준다 (기기당 한 번) */
   if (G.off === 'A' && !G.tapHint && !G.prac) {
     let seen = false;
