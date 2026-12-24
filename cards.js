@@ -1279,6 +1279,14 @@
     return out;
   }
   function restOf(id) { var r = state.rest && state.rest[id]; return cl(Math.round(+r || 0), 0, REST_GAMES); }
+  /* 2라운드(12-25): 내 라인업 선발진 카드인가 — 실시간 대전은 휴식 차감이 없어
+     마운드에서 내려온 선발(휴식 0)이 불펜으로 다시 등판되던 구멍을 막는다. */
+  function isStartCard(id) {
+    try {
+      var lu = state.lineup || defaultLineup();
+      return !!(id && lu && lu.start && lu.start.indexOf(id) >= 0);
+    } catch (e) { return false; }
+  }
   /* 지금 마운드에 있는(경기 중인) 우리 선발 — 경기 중에는 그를 '휴식 3경기'로 보여 주지 않는다 */
   function inGameStarterId() {
     try {
@@ -3488,14 +3496,17 @@
         var card = byId(p.cardId);
         var ps = null;
         try { ps = pstatOf(p); } catch (e) { }
+        var lockRest = !!(p.cardId && restOf(p.cardId) > 0);
+        var lockStart = !!(p.cardId && isStartCard(p.cardId));
         var b = doc.createElement('button');
         b.type = 'button';
-        b.className = 'bp-row';
+        b.className = 'bp-row' + ((lockRest || lockStart) ? ' rest' : '');
+        if (lockRest || lockStart) b.disabled = true;
         b.innerHTML = '<span class="bp-f">' + faceSVG(p) + '</span>' +
-          '<span class="bp-n"><b>' + esc(p.n) + '</b><i>P · ' + esc(p.trait || '') +
+          '<span class="bp-n"><b>' + esc(p.n) + (lockRest ? ' · 선발 휴식' : (lockStart ? ' · 선발' : '')) + '</b><i>P · ' + esc(p.trait || '') +
           ' · 구속 ' + (p.cv.velo || '-') + ' · 구위 ' + (p.cv.stuff || '-') + '</i>' +
           '<span class="sta"><u style="width:' + Math.max(6, Math.round(ps ? ps.stam : 100)) + '%"></u></span></span>' +
-          '<span class="bp-r"><b>' + Math.round(ps ? ps.stam : 100) + '%</b>' + (ps ? ps.pitches : 0) + '구</span>';
+          '<span class="bp-r">' + (lockRest ? '<b>휴식 ' + restOf(p.cardId) + '경기</b>' : (lockStart ? '<b>선발</b>' : '<b>' + Math.round(ps ? ps.stam : 100) + '%</b>' + (ps ? ps.pitches : 0) + '구')) + '</span>';
         b.addEventListener('click', function () { bringInPitcher(p.cardId); });
         list.insertBefore(b, head.nextSibling);
       });
@@ -3514,6 +3525,12 @@
       if (rst > 0) {
         var rc = byId(cardId);
         ctoast((rc ? rc.short : '이 투수') + '은 선발 등판 후 휴식 ' + rst + '경기 중이에요');
+        try { beep('out'); } catch (e) { }
+        return false;
+      }
+      if (isStartCard(cardId)) {
+        var rc2 = byId(cardId);
+        ctoast((rc2 ? rc2.short : '이 투수') + '은 선발 투수라 불펜으로 등판할 수 없어요');
         try { beep('out'); } catch (e) { }
         return false;
       }
@@ -3564,6 +3581,7 @@
     benchPlayers.forEach(function (p) {
       if (!p || p === cur) return;
       if (p.cardId && restOf(p.cardId) > 0) return;      /* 휴식 중인 선발은 올리지 않는다 (지시 55) */
+      if (p.cardId && isStartCard(p.cardId)) return;     /* 선발진은 불펜 등판 불가 (2라운드 · 12-25) */
       var q = null;
       try { q = pstatOf(p); } catch (e) { }
       var st = q ? q.stam : 100;
