@@ -5884,10 +5884,12 @@ function renderField(now, dim) {
     g.beginPath(); g.ellipse(gp.sx - ox, gp.sy + oy, shW, shH, 0, 0, TAU); g.fill();
 
     /* ---- 2) 높이 표시는 그림자와의 간격만으로 — 별도 안내선·눈금은 그리지 않는다 ---- */
+    /* 2라운드(12-25): 하늘 높이 뜬 공 ↔ 바닥 그림자를 잇는 얇은 반투명 수직 점선(낙하선).
+       공이 높을수록 조금 더 진해지고, 바닥 그림자 중심에서 공까지 곧게 잇는다. 과하지 않게 1.1px·0.14~0.30. */
     if (air) {
       g.save();
-      g.strokeStyle = 'rgba(255,250,226,' + (0.10 + 0.10 * up).toFixed(2) + ')';
-      g.lineWidth = 1; g.setLineDash([2, 5]);
+      g.strokeStyle = 'rgba(255,250,226,' + (0.14 + 0.16 * up).toFixed(2) + ')';
+      g.lineWidth = 1.1; g.setLineDash([2.5, 4.5]);
       g.beginPath(); g.moveTo(gp.sx - ox, gp.sy + oy); g.lineTo(bp.sx, bp.sy); g.stroke();
       g.setLineDash([]);
       g.restore();
@@ -7884,7 +7886,8 @@ function DIFF() { return DIFFS[clamp(G.diff | 0, 0, 3)]; }
 /* 수비는 난이도와 무관하게 최고 수준 (BUILD 2026-12-11.3 · 사용자 지시
    "수비를 너무 못하니까 수비는 최고로 해")
    투수·타격 난이도(DIFF)는 그대로 두고, 수비의 반응·주로·송구·실책만 최상급으로 끌어올린다. */
-const DEF_ELITE = { fldSpd: 1.40, react: -0.22, arm: 1.32, over: 0.18 };
+/* 2라운드(12-25): 외야 도달 여유 완화 — 주로 배율 1.40 → 1.30 (뜬공 아웃 과다 해소). 다른 수비 항목은 그대로 */
+const DEF_ELITE = { fldSpd: 1.30, react: -0.22, arm: 1.32, over: 0.18 };
 const DEF_CACHE = [null, null, null, null, null];
 function defDiff() {
   const d = (G.off === 'A' ? DIFF() : DIFFS[1]) || DIFFS[1];
@@ -7984,7 +7987,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-25.1';
+const BUILD = '2026-12-25.2';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -8722,11 +8725,12 @@ function buildFielders() {
     }
   }
 }
-/* 외야수 기본 위치 — 담장 모양을 따라간다(구장마다 깊이·모양이 달라도 펜스 앞 15ft) */
+/* 외야수 기본 위치 — 담장 모양을 따라간다(구장마다 깊이·모양이 달라도 펜스 앞 26ft · 좌우 34°).
+   2라운드(12-25): 펜스 앞 15ft·±26° 에서 조금 물러 세워 좌중간·우중간에 공이 떨어질 틈을 만들었다. */
 function outfieldSpot(pos) {
-  if (pos === 'CF') return { x: 0, z: Math.max(60, fenceR(0) - 16) };
-  const deg = (pos === 'LF' ? -26 : 26);
-  const r = Math.max(60, fenceR(deg) - 15);
+  if (pos === 'CF') return { x: 0, z: Math.max(60, fenceR(0) - 26) };
+  const deg = (pos === 'LF' ? -34 : 34);
+  const r = Math.max(60, fenceR(deg) - 26);
   const a = deg * D2R;
   return { x: Math.sin(a) * r, z: Math.cos(a) * r };
 }
@@ -8821,6 +8825,22 @@ function restOfPitcher(p) {
   } catch (e) { }
   return 0;
 }
+/* 2라운드(12-25): 내 카드 라인업의 선발진 ID — 실시간 대전은 휴식 차감을 안 해서
+   마운드에서 내려온 선발(휴식 0)이 불펜 탭에 '불펜'으로 활성 표시되고 다시 등판되던 구멍을 막는다. */
+function starterLineupIds() {
+  try {
+    if (window.CardGame && window.CardGame.lineup) {
+      const lu = window.CardGame.lineup();
+      if (lu && lu.start && lu.start.length) return lu.start;
+    }
+  } catch (e) { }
+  return null;
+}
+function isStarterPitcher(p) {
+  if (!p || !p.cardId) return false;
+  const ids = starterLineupIds();
+  return !!(ids && ids.indexOf(p.cardId) >= 0);
+}
 function openBullpen() {
   if (G.off !== 'B' || G.over) { banner('교체 불가', '수비 중에만 투수를 바꿀 수 있다'); return; }
   if (P.active) { banner('플레이 중', '플레이가 끝난 뒤 교체하세요'); return; }
@@ -8844,17 +8864,20 @@ function openBullpen() {
        마운드에 있는 현재 투수(경기 시작 때 미리 3경기 휴식이 붙어 있다)는 제외. */
     const rest = isCur ? 0 : restOfPitcher(p);
     const isRest = rest > 0;
+    /* 2라운드(12-25): 선발진(휴식 0 포함)은 불펜 등판 불가 — 선발은 자기 차례에만 마운드에 오른다 */
+    const isSt = !isCur && isStarterPitcher(p);
+    const locked = isRest || isSt;
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'bp-row' + (isCur ? ' cur' : '') + (isRest ? ' rest' : '');
-    if (isRest) b.disabled = true;
+    b.className = 'bp-row' + (isCur ? ' cur' : '') + (locked ? ' rest' : '');
+    if (locked) b.disabled = true;
     b.innerHTML =
       '<span class="bp-f">' + faceSVG(p) + '</span>' +
-      '<span class="bp-n"><b>' + p.n + (isCur ? ' · 마운드' : (isRest ? ' · 선발 휴식' : '')) + '</b><i>' +
-      (isCur ? '선발' : (isRest ? '휴식 ' + rest + '경기' : '불펜')) + ' · ' + (ARM_NAME[p.arm] || '') +
+      '<span class="bp-n"><b>' + p.n + (isCur ? ' · 마운드' : (isRest ? ' · 선발 휴식' : (isSt ? ' · 선발' : ''))) + '</b><i>' +
+      (isCur ? '선발' : (isRest ? '휴식 ' + rest + '경기' : (isSt ? '선발 · 불펜 등판 불가' : '불펜'))) + ' · ' + (ARM_NAME[p.arm] || '') +
       ' · 구속 ' + dispStat(p, 'velo', rt.vel) + ' · 구위 ' + dispStat(p, 'stuff', rt.ctl) + '</i>' +
       '<span class="sta"><u style="width:' + Math.max(4, Math.round(clamp(ps.stam, 0, 100))) + '%"></u></span></span>' +
-      '<span class="bp-r">' + (isRest ? '<b>휴식 ' + rest + '경기</b>' : '<b>' + Math.round(ps.stam) + '%</b>' + ps.pitches + '구') + '</span>';
+      '<span class="bp-r">' + (isRest ? '<b>휴식 ' + rest + '경기</b>' : (isSt ? '<b>선발</b>' : '<b>' + Math.round(ps.stam) + '%</b>' + ps.pitches + '구')) + '</span>';
     b.addEventListener('click', () => {
       if (isCur) { closeBullpen(); return; }
       swapPitcherTo(p);
@@ -8878,6 +8901,13 @@ function swapPitcherTo(who) {
   const rest = restOfPitcher(who);
   if (rest > 0) {
     banner('선발 휴식', who.n + '은(는) 선발 등판 후 휴식 ' + rest + '경기 중입니다', 'warn');
+    beep('out');
+    closeBullpen();
+    return false;
+  }
+  /* 2라운드(12-25): 선발진 투수는 휴식 0이어도 불펜 등판 불가 (실시간 대전은 휴식 차감이 없어 그대로 두면 재등판이 됨) */
+  if (isStarterPitcher(who)) {
+    banner('선발 전용', who.n + '은(는) 선발 투수라 불펜으로 등판할 수 없습니다', 'warn');
     beep('out');
     closeBullpen();
     return false;
@@ -11046,7 +11076,10 @@ function ballFair(speed, ang, dir) {
 /* ---- 안타 확률 미세 조정 (원작 대조: 수비가 잡아내는 경계를 살짝 넓혀 준다) ---- */
 const HITTUNE = {
   flyNear: 0.55,      // 내야 뜬공 판정 여유 (기존 0.52): 조금 더 떨어지게
-  flyDeep: 0.08,      // 외야 뜬공 판정 여유 — 야수가 조금만 늦어도 잡는다
+  /* 2라운드(12-25): 외야 뜬공 판정 여유 0.08 → 0.90.
+     1라운드 라이브 3이닝 12타구 중 뜬공 아웃 10개 — 외야수가 공이 떨어지기 0.9초 전에 자리 잡아야
+     잡는 것으로 바꿔, 좌중간·우중간에 떨어지는 2루타·안타가 살아나게 했다. (홈런 판정은 그대로) */
+  flyDeep: 0.90,      // 외야 뜬공 판정 여유 — 공이 떨어지기 이만큼(초) 전에 자리 잡아야 잡는다
   groundOut: 94,      // 이 거리(ft) 안에서 잡히면 땅볼 아웃
   reach: 0.08         // 야수 포구 범위
 };
@@ -12326,6 +12359,26 @@ function allSettled() {
   return true;
 }
 
+/* 2라운드(12-25): 담장에 맞고 돌아온 공이 내야로 넘어왔는데 더 아웃을 잡을 주자가 없을 때,
+   아직 달리는 중인 주자를 허락된 진루(타구 종류가 준 베이스)로 확정하고 플레이를 닫는다.
+   전에는 2루타 타자가 2루에 닿을 때까지 야수가 공을 쥔 채 2~4초 서 있었다. */
+function awardReboundAdvance() {
+  if (!P.fenceRebound || P.endAt) return false;
+  if (P.runners.some(r => r.tagPending && !r.out)) return false;
+  if (P.runners.some(r => !r.out && !r.done && r.dir >= 0 && r.target > r.from && throwCanOut(r, r.target))) return false;
+  let moved = 0;
+  for (const r of P.runners) {
+    if (r.out || r.done) continue;
+    if (r.dir >= 0 && r.target > r.from) {
+      r.from = r.target; r.base = r.target; r.u = 0; moved++;
+      if (r.target >= 4) { r.scored = true; r.base = 4; r.scoreT = P.t; }
+      r.done = true;
+    } else { r.done = true; }
+  }
+  P.endAt = P.t + 0.9;
+  return true;
+}
+
 /* 지시 27 — 공을 쥔 수비수가 루 밖에 있는 주자와 실제로 닿으면 그 자리에서 태그 아웃.
    전에는 송구가 먼저 도착해 tagPending 이 걸린 주자가 '그 베이스에 닿을 때'만 아웃이어서,
    다른 베이스로 지나가는 주자나 베이스를 떠나 있는 주자에게 글러브가 닿아도 아무 일이 없었다. */
@@ -13289,9 +13342,11 @@ function updatePlay(dt) {  if (!P.active) return;
         ball.vx *= -0.34; ball.vz *= -0.34;
         ball.vy = -Math.abs(ball.vy) * 0.32 - 2.0;
         /* 리바운드된 공이 떨어질 자리를 다시 계산해 착지 표시를 옮긴다 */
+        let rlx = ball.x, rlz = ball.z;
         try {
           let bx = ball.x, bz = ball.z, bh = ball.h, bvy = ball.vy, t2 = 0;
           while (t2 < 2.5 && bh > 0.3) { t2 += 0.04; bx += ball.vx * 0.04; bz += ball.vz * 0.04; bh += bvy * 0.04; bvy -= 32.2 * 0.04; }
+          rlx = bx; rlz = bz;
           if (P.pred) P.pred.land = { x: bx, z: bz };
         } catch (e) { }
         spawnDust(ball.x, ball.z, 8, '226,184,120');
@@ -13320,18 +13375,45 @@ function updatePlay(dt) {  if (!P.active) return;
         FSCENE.flash = Math.max(FSCENE.flash, 0.46);
         G.shake = Math.max(G.shake || 0, 8);
         beep('bounce');
-        /* 펜스에 맞고 튕긴 공: 쫓던 야수의 목표를 즉시 되돌아오는 공으로 바꾼다.
-           (전에는 담장 밖 예상 착지점을 향해 계속 달려 벽 앞에서 빙 돌았다) */
-        if (P.chaser) {
-          P.chaser.tx = ball.x; P.chaser.tz = ball.z;
-          P.chaser.moveAt = Math.min(P.chaser.moveAt || P.t, P.t + 0.04);
-        }
+        /* 펜스에 맞고 튕긴 공: 쫓던 야수의 목표를 '되돌아오는 공이 떨어질 자리'로 바꾼다 (2라운드 · 12-25).
+           (전에는 벽에 맞은 자리에만 서 있어서 공이 떨어질 때까지 기다렸다가 뒤늦게 쫓았다)
+           더 가까운 외야수가 있으면 그 야수에게 넘긴다 — 가장 가까운 외야수가 공을 쫓아가 줍는다. */
+        try {
+          let pickF = P.chaser;
+          const cands = G.fielders.filter(f => isOutPos(f) && f.p.pos !== 'C')
+            .map(f => ({ f: f, d: Math.hypot(f.x - rlx, f.z - rlz) })).sort((a, b) => a.d - b.d);
+          if (cands.length) {
+            const curD = pickF ? Math.hypot(pickF.x - rlx, pickF.z - rlz) : 1e9;
+            if (cands[0].f !== pickF && cands[0].d + 8 < curD) {
+              if (takeOverChase(cands[0].f)) pickF = cands[0].f;
+            }
+          }
+          if (pickF) {
+            pickF.chase = true; pickF.role = pickF.role || 'chase';
+            pickF.tx = clamp(rlx, -170, 170);
+            pickF.tz = clamp(rlz, 2, fenceAt(rlx, rlz) - 2.5);
+            pickF.moveAt = Math.min(pickF.moveAt || P.t, P.t + 0.04);
+          }
+        } catch (e) { }
+        P.reboundTrackAt = P.t;
         if (!P.wallFx || P.t - P.wallFx > 0.4) {
           P.wallFx = P.t;
           P.wallArc = [];
           banner('박맞공!', '담장을 맞고 주황 궤적으로 되돌아옵니다', 'warn');
         }
       }
+    }
+
+    /* 담장에 맞고 되돌아온 공: 쫓는 외야수가 되돌아오는 공의 예상 낙하지점을 계속 따라간다 (2라운드 · 12-25).
+       공이 튀거나 굴러 방향이 바뀌어도 0.12초마다 다시 계산해 발밑에서 주워 바로 내야로 송구한다. */
+    if (P.fenceRebound && P.chaser && !P.picked && P.t - (P.reboundTrackAt || 0) > 0.12) {
+      P.reboundTrackAt = P.t;
+      let bx = ball.x, bz = ball.z, bh = ball.h, bvx = ball.vx, bvz = ball.vz, bvy = ball.vy, t2 = 0;
+      while (t2 < 1.5 && bh > 0.3) { t2 += 0.04; bx += bvx * 0.04; bz += bvz * 0.04; bh += bvy * 0.04; bvy -= 32.2 * 0.04; }
+      P.chaser.tx = clamp(bx, -170, 170);
+      P.chaser.tz = clamp(bz, 2, fenceAt(bx, bz) - 2.5);
+      P.chaser.chase = true;
+      P.chaser.moveAt = Math.min(P.chaser.moveAt || P.t, P.t + 0.03);
     }
 
     /* 안전장치: 어떤 이유로든 공이 담장 밖으로 멀리 나가면 그 자리에서 되돌린다.
@@ -13989,7 +14071,10 @@ function updatePlay(dt) {  if (!P.active) return;
           if (wasDp) banner('병살 기회!', '1루로 중계 송구');
         }
       } else {
-        if (wasDp) { P.autoThrowAt = P.t + 0.06; P.autoThrowBase = 1; P.quickThrow = true; }
+        /* 2라운드(12-25): 담장 맞은 공이 내야로 돌아왔고 더 잡을 주자가 없으면 허락된 진루를 확정하고 마친다.
+           (전에는 2루타 타자가 2루에 닿을 때까지 야수가 공을 쥔 채 2~4초 서 있었다) */
+        if (awardReboundAdvance()) { /* endAt 설정됨 */ }
+        else if (wasDp) { P.autoThrowAt = P.t + 0.06; P.autoThrowBase = 1; P.quickThrow = true; }
         else {
           /* 주자가 아직 달리고 있으면 잡을 수 있는 곳이 없어도 일단 송구한다 */
           let t2 = pickThrowTarget();
@@ -14047,7 +14132,10 @@ function updatePlay(dt) {  if (!P.active) return;
   }
 
   /* 덜 것이 없으면 공을 든 채 주자가 베이스에 닿기를 기다린다 (허공 송구 없음) */
-  if (P.holdEnd && !P.throw && !P.endAt && allSettled()) P.endAt = P.t + 0.65;
+  if (P.holdEnd && !P.throw && !P.endAt) {
+    if (allSettled()) P.endAt = P.t + 0.65;
+    else if (P.fenceRebound) awardReboundAdvance();
+  }
   /* 어떤 경우에도 플레이가 늘어지지 않게 한다 (공을 쥔 채 주자가 계속 도는 장면 방지) */
   if (P.active && !P.endAt && P.t > 11) P.endAt = P.t + 0.6;
 
@@ -14429,6 +14517,9 @@ function startThrow(base, forced, ai) {
   ch.throwT = clamp(dur + 0.05, 0.45, 1.4);   // 공이 날아가는 동안 팔을 내리지 않는다
   ch.spd = 0;
   ch.tx = ch.x; ch.tz = ch.z;
+  /* 2라운드(12-25): 외야수가 내야로 송구한 뒤에는 자기 자리로 걸어 돌아간다.
+     (전에는 플레이가 끝날 때까지 담장 앞에 서 있었다 — 담장 맞은 공 플레이의 정적 구간) */
+  if (ch === P.chaser && isOutPos(ch)) { ch.chase = false; ch.role = ''; ch.tx = ch.hx; ch.tz = ch.hz; }
   P.throwCount = (P.throwCount || 0) + 1;
   if (!cutTo && base) assignCoverForThrow(base, ch);
   P.thrownBases = P.thrownBases || {};
@@ -15152,11 +15243,16 @@ function pitchPos(p, u) {
   let x = lerp(p.x0, p.x1, u) + (p.bend || 0) * lat;
   let h = lerp(p.h0, p.h1, u) + (p.arc === undefined ? -1.1 : p.arc) * Math.sin(Math.PI * u);
   /* 특수 지그재그 공 — 홈으로 가는 동안 좌우로 크게 갈지자(사인파)로 휜다.
-     양 끝(u=0,1)에서는 0이라 릴리스 지점과 목표 지점은 그대로다. */
+     양 끝(u=0,1)에서는 0이라 릴리스 지점과 목표 지점은 그대로다.
+     2라운드(12-25): u 기준 2.5주기(비행 0.63초면 0.13초마다 좌우로 떨림)라 지그재그보다
+     떨림처럼 보였다 → 실제 시간 기준 0.30초마다 좌우로 확실히 꺾이는 큰 사인파로 바꿨다.
+     (비행 0.63초면 좌·우·좌·우 4번, 크게 꺾이는 모습) */
   if (p.type === 'ZIGBALL') {
-    const ph = u * Math.PI * 2 * 2.5;
-    x += Math.sin(ph) * 1.85 * Math.sin(Math.PI * u);
-    h += Math.cos(ph * 0.5) * 0.30 * Math.sin(Math.PI * u);
+    const zigT = u * (p.dur || 0.8);
+    const ph = Math.PI * zigT / 0.30;
+    const env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.6);
+    x += Math.sin(ph) * 2.15 * env;
+    h += Math.cos(ph) * 0.24 * env;
   }
   /* 구종별 낙차·너클 흔들림 — 커브·체인지업·스플리터가 홈 앞에서 떨어지고,
      너클은 회전 없이 좌우로 흔들린다 */
@@ -15172,8 +15268,11 @@ function pitchPos(p, u) {
     x += Math.sin(ph) * 1.45 * Math.sin(Math.PI * u);
     h += Math.cos(ph) * 0.95 * Math.sin(Math.PI * u);
   } else if (s === 'ZIG') {
-    const ph = u * Math.PI * 2 * 2.5;
-    x += Math.sin(ph) * 1.55 * Math.sin(Math.PI * u);
+    const zigT = u * (p.dur || 0.8);
+    const ph = Math.PI * zigT / 0.30;
+    const env = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.6);
+    x += Math.sin(ph) * 1.75 * env;
+    h += Math.cos(ph) * 0.20 * env;
   } else if (s === 'CRAZY') {
     x += (Math.sin(u * 23.0) * 0.95 + Math.sin(u * 9.3) * 0.55) * Math.sin(Math.PI * u);
     h += Math.cos(u * 17.0) * 0.85 * Math.sin(Math.PI * u);
@@ -15983,7 +16082,7 @@ window.__test = {
 
 </script>
 
-<script src="cards.js?v=2026-12-21b"></script>
+<script src="cards.js?v=2026-12-25b"></script>
 <script>
 /* ============================================================
    계정 · 클라우드 저장 · 랭킹 (독립 웹 전용)
@@ -20141,6 +20240,6 @@ window.__test = {
   else bind();
 })();
 </script>
-<script src="pvp.js?v=2026-12-21b"></script>
+<script src="pvp.js?v=2026-12-25b"></script>
 </body>
 </html>

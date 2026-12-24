@@ -1485,6 +1485,17 @@
       applyScore([s.scA, s.scB]);
       mergeLine(s.line);
       M.halfFrom = '';
+      /* 2라운드(12-25): 수비측이 3아웃으로 반이닝을 마감해 보낸 패킷(m.closed)이면
+         공격 화면의 주자 표시도 그 자리에서 비운다. 전에는 교대 패킷(약 1.4초 뒤)까지
+         주자가 남아 있어 수비 화면과 달랐다. */
+      if (m.closed && !P.active) {
+        if (G.runners && G.runners.length) {
+          G.runners = [];
+          G.steal = null; G.stealPlans = [];
+          try { buildMini(false); } catch (e) { }
+          try { updateHud(); } catch (e) { }
+        }
+      }
       return;
     }
     adoptState(s);
@@ -1493,13 +1504,13 @@
   /* 반이닝 교대가 확정된 뒤 양쪽이 같은 (이닝·초말) 로 서게 한다.
      교대를 '아는' 쪽(방금 수비를 마친 팀)이 이 패킷을 여러 번 보내고,
      받는 쪽은 반이닝이 다르면 무조건 받아들인다. */
-  function halfOut(auth) {
+  function halfOut(auth, closed) {
     var st = {
       inn: G.inning, top: G.top ? 1 : 0, outs: 0, b: 0, s: 0, bases: [], over: G.over ? 1 : 0, ph: 'ready', bat: '',
       /* 점수·타순·이닝별 점수는 양쪽이 같은 값을 갖도록 늘 싫어 보낸다 (받는 쪽은 최댓값으로 맞춘다) */
       scA: G.sc.A, scB: G.sc.B, iA: G.idx.A, iB: G.idx.B, line: lineOut(), st: statPack()
     };
-    return { t: 'half', to: M.oppId, st: st, pi: M.pi, auth: auth ? 1 : 0 };
+    return { t: 'half', to: M.oppId, st: st, pi: M.pi, auth: auth ? 1 : 0, closed: closed ? 1 : 0 };
   }
   function announceHalf() {
     if (!M.active) return;
@@ -1513,7 +1524,7 @@
      (onHalf 의 hNew <= hCur 가지). */
   function lineChanged() {
     if (!M.active || G.over || G.off !== 'B') return;
-    sendR(halfOut(1), 1, 200);
+    sendR(halfOut(1, true), 1, 200);
   }
 
   function adoptState(s) {
