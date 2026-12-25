@@ -13828,7 +13828,7 @@ function updatePlay(dt) {  if (!P.active) return;
        타자가 1루를 채우므로 되돌아가면 수비가 공을 잡고도 아웃을 못 잡는 이상한 장면이 된다. */
     if (!r.awardAt && !r.manual && !r.tagging && !r.tagUp && P.type !== 'flyout' && r.dir > 0 && !r.isBatter && r.u > 0.08 && r.u < 0.60 &&
         r.target > r.from && P.holder && !P.throw && !isForcedAt(r, r.target) &&
-        (r.grantTo === undefined || r.from + 1 > r.grantTo || r.from + 1 >= 4)) {   /* 1라운드: 허락된 진루(홈 제외)로 가는 중이면 돌아서지 않는다 */
+        (r.grantTo === undefined || r.from + 1 > r.grantTo || r.from + 1 >= 4 || (P.type !== 'double' && P.type !== 'triple'))) {   /* 1라운드: 안타에서 허락된 진루는 기존 자동 귀루를 그대로 두고, 2·3루타에서만 허락된 베이스(홈 제외)로 가는 중이면 돌아서지 않는다 */
       const nb0 = Math.min(4, r.from + 1);
       const tgt0 = baseTarget(nb0);
       const h0 = P.holder;
@@ -13847,7 +13847,7 @@ function updatePlay(dt) {  if (!P.active) return;
        (전에는 2루타 판정이 나면 무조건 2루로 달려 3~5초 차이로 아웃됐다) */
     if (!r.manual && !r.tagging && r.isBatter && r.from === 1 && r.dir > 0 && r.target === 2 &&
         r.u > 0.02 && r.u < 0.85 && P.holder && !P.throw && !P.wallHit && !P.fenceRebound &&
-        (r.grantTo === undefined || 2 > r.grantTo)) {   /* 1라운드: 2루타의 타자 주자는 2루까지 가는 것이 허락된 진루 — 1루로 돌아서지 않는다 */
+        (r.grantTo === undefined || 2 > r.grantTo || (P.type !== 'double' && P.type !== 'triple'))) {   /* 1라운드: 2루타의 타자 주자는 2루까지 가는 것이 허락된 진루 — 1루로 돌아서지 않는다 */
       const h1 = P.holder, arm1 = throwArmOf(h1);
       const tb2 = baseTarget(2), tb1 = baseTarget(1);
       const thr2 = clamp(Math.hypot(h1.x - tb2.x, h1.z - tb2.z) / arm1, 0.40, 2.3) + 0.30;
