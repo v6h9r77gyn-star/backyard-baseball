@@ -7987,7 +7987,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-25.3';
+const BUILD = '2026-12-25.4';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -9530,7 +9530,7 @@ function miniSig() {
   for (const r of G.runners) s += 'b' + r.id + ':' + r.base;
   const playOn2 = !!(P.active && G.off === 'A' && P.runners && P.runners.length);
   if (playOn2) for (const r of P.runners) {
-    if (r.out || r.done) { s += 'x' + r.id; continue; }
+    if ((r.out && !r.outRun) || r.done) { s += 'x' + r.id; continue; }
     const wp = runnerPos(r);
     s += 'r' + r.id + ':' + Math.round(wp.x * 0.7) + ',' + Math.round(wp.z * 0.7);
   }
@@ -9586,7 +9586,7 @@ function buildMini(force) {
   const playOn = !!(P.active && G.off === 'A' && P.runners && P.runners.length);
   if (playOn) {
     for (const r of P.runners) {
-      if (r.out || r.done) continue;
+      if ((r.out && !r.outRun) || r.done) continue;
       const wp = runnerPos(r);
       const cx2 = mx(wp.x), cy2 = my(wp.z) - 1;
       const sel = r.id === G.selRunner;
@@ -12261,7 +12261,10 @@ function startPlay(hit) {
     if (P.infieldFly) adv = 0;
     else if (type === 'hr') adv = 4;
     else if (type === 'triple') adv = 3;
-    else if (type === 'double') adv = base === 1 ? (dist > 122 ? 3 : 2) : 2;   // 깊은 타구는 1루 주자도 홈까지
+    /* 1라운드(12-25): 2루타는 모든 주자 2베이스 — 1루 주자도 3루까지.
+       (전에는 dist>122면 1루 주자에게 홈까지 허락했으나, 한 루 3.4~5초의 느린 발로는 홈에 닿기 전에
+        반드시 중계에 걸려 9~11초짜리 죽는 주루와 longPlay가 됐다) */
+    else if (type === 'double') adv = 2;
     else if (type === 'single') {
       const spd = r.p.spd || 3;
       if (base === 3) adv = 1;
@@ -12286,7 +12289,10 @@ function startPlay(hit) {
       done: sqr ? false : adv === 0, scored: false, out: false, isBatter: false, wait: 0,
       maxU: (type === 'flyout' && !sqr) ? 0.12 : undefined,
       /* 타구가 허락한 진루 — 이보다 더 달리면 "추가 진루"로 보고 송구·태그 판정을 연다 */
-      baseAdv: sqr ? Math.max(1, 4 - base) : adv
+      baseAdv: sqr ? Math.max(1, 4 - base) : adv,
+      /* 1라운드(12-25): 허락된 진루의 도착 베이스 — 이 안에서는 자동 귀루(runBack)로 돌아서지 않는다.
+         (전에는 2루타에서 1루 주자가 2루 못 가고 돌아서 1루를 다시 밟아, 타자 주자까지 1루에 겹쳤다) */
+      grantTo: sqr ? 4 : Math.min(4, base + adv)
     });
     if (sqr) banner('스퀴즈!', r.p.n + ' 홈으로 달립니다');
   }
@@ -12297,7 +12303,7 @@ function startPlay(hit) {
     id: 'B' + Math.random(), p: hit.batter, team: hit.who, from: 0, base: 0, target: batTarget,
     u: 0, dir: 1, fast: type === 'hr', legDur: (type === 'hr' ? 0.62 : legTime(hit.batter, 0, 1) * 0.955), run: 0,
     /* 스윙-투-런: 큰 스윙(POWER)은 배트를 버리고 늦게 출발, 번트는 곧바로 */
-    done: false, scored: false, out: false, isBatter: true, baseAdv: batTarget,
+    done: false, scored: false, out: false, isBatter: true, baseAdv: batTarget, grantTo: batTarget,
     wait: 0.10 + (hit.swing === 'POWER' ? 0.09 : hit.swing === 'BUNT' ? -0.14 : 0)
   });
 
@@ -12356,6 +12362,8 @@ function runnerPos(r) {
 
 function allSettled() {
   for (const r of P.runners) if (!r.done && !r.out) return false;
+  /* 1라운드(12-25): 포스 아웃 뒤 베이스로 마저 달리는 주자가 있으면 아직 플레이가 끝난 것이 아니다 */
+  if (P.runners.some(r => r.outRun === 1)) return false;
   return true;
 }
 
@@ -12377,6 +12385,11 @@ function awardReboundAdvance() {
       r.dir = 1; r.maxU = undefined; r.wait = 0; r.tagging = false; r.tagUp = false;
       const basesLeft = Math.max(0.001, (1 - r.u) + Math.max(0, r.target - r.from - 1));
       r.legDur = Math.min(r.legDur || 9, Math.max(0.04, (arriveAt - P.t) / basesLeft));
+    } else if (r.dir < 0 && r.u > 0.001) {
+      /* 1라운드(12-25): 귀루 중이던 주자를 베이스 중간(r.u>0)에서 done 처리해 사라지게 두지 않는다 —
+         같은 arriveAt 안에 원래 베이스까지 되돌아가게 한다 */
+      r.awardAt = arriveAt; r.awardBack = true;
+      r.legDur = Math.min(r.legDur || 9, Math.max(0.04, (arriveAt - P.t) / Math.max(0.03, r.u)));
     } else { r.done = true; }
   }
   P.awardAt = arriveAt;
@@ -13376,6 +13389,7 @@ function updatePlay(dt) {  if (!P.active) return;
             else if (P.type === 'double') r.target = Math.min(4, r.from + 2);
             else r.target = Math.min(4, Math.max(r.target, r.from + 1));
             r.baseAdv = Math.max(r.baseAdv || 0, r.target - r.from);
+            r.grantTo = Math.max(r.grantTo || 0, r.target);
             r.done = false;
           }
           P.infieldFly = false;
@@ -13777,15 +13791,34 @@ function updatePlay(dt) {  if (!P.active) return;
 
   // ---- 주자 이동 ----
   for (const r of P.runners) {
+    /* 1라운드(12-25): 포스 아웃으로 아웃이 선언된 주자 — 그 자리에서 사라지지 않고
+       남은 거리를 마저 달려 베이스까지 들어간 뒤(outRun 2) 서 있게 한다.
+       (전에는 베이스 40ft 전에서 갑자기 사라졌다) */
+    if (r.outRun === 1) {
+      const left = Math.max(0.05, (r.finishAt || P.t + 0.5) - P.t);
+      r.dir = 1; r.maxU = undefined;
+      r.legDur = Math.min(r.legDur || 9, left / Math.max(0.03, 1 - r.u));
+      r.u += dt / r.legDur;
+      r.run = (r.run + dt * 2.6) % 1;
+      if (r.u >= 1) { r.u = 0; r.from = Math.min(4, r.from + 1); r.base = r.from; r.outRun = 2; }
+      continue;
+    }
+    if (r.outRun === 2) continue;
     if (r.out || r.done) continue;
     /* 홈런: 어떤 조작이 있었어도 주자는 홈까지 달린다 (멈춤·귀루 무시) */
     if (P.type === 'hr') { r.dir = 1; r.maxU = undefined; r.target = 4; }
-    /* 3라운드(12-25): award 마감 주자 — 남은 시간에 맞춰 가속해 남은 레그를 모두 arriveAt 까지 달려 들어간다 */
+    /* 3라운드(12-25): award 마감 주자 — 남은 시간에 맞춰 가속해 남은 레그를 모두 arriveAt 까지 달려 들어간다
+       1라운드(12-25): 귀루 중(awardBack)인 주자는 같은 시간 안에 원래 베이스까지 되돌아가게 한다 */
     if (r.awardAt) {
       const left = Math.max(0.04, r.awardAt - P.t);
-      const basesLeft = Math.max(0.001, (1 - r.u) + Math.max(0, r.target - r.from - 1));
-      r.dir = 1; r.maxU = undefined;
-      r.legDur = Math.min(r.legDur || 9, left / basesLeft);
+      if (r.awardBack) {
+        r.dir = -1; r.maxU = undefined;
+        r.legDur = Math.min(r.legDur || 9, left / Math.max(0.03, r.u));
+      } else {
+        const basesLeft = Math.max(0.001, (1 - r.u) + Math.max(0, r.target - r.from - 1));
+        r.dir = 1; r.maxU = undefined;
+        r.legDur = Math.min(r.legDur || 9, left / basesLeft);
+      }
     }
     if (r.wait > 0) { r.wait -= dt; continue; }
     /* 자동 주루 억까 방지 (BUILD 2026-12-11.3 · "주루도 억까 줄게")
@@ -13794,7 +13827,8 @@ function updatePlay(dt) {  if (!P.active) return;
        단, 포스가 걸린 주자는 돌아설 수 없다 — 안타에서 1루 주자가 2루로 가는 중이면
        타자가 1루를 채우므로 되돌아가면 수비가 공을 잡고도 아웃을 못 잡는 이상한 장면이 된다. */
     if (!r.awardAt && !r.manual && !r.tagging && !r.tagUp && P.type !== 'flyout' && r.dir > 0 && !r.isBatter && r.u > 0.08 && r.u < 0.60 &&
-        r.target > r.from && P.holder && !P.throw && !isForcedAt(r, r.target)) {
+        r.target > r.from && P.holder && !P.throw && !isForcedAt(r, r.target) &&
+        (r.grantTo === undefined || r.from + 1 > r.grantTo || r.from + 1 >= 4)) {   /* 1라운드: 허락된 진루(홈 제외)로 가는 중이면 돌아서지 않는다 */
       const nb0 = Math.min(4, r.from + 1);
       const tgt0 = baseTarget(nb0);
       const h0 = P.holder;
@@ -13812,7 +13846,8 @@ function updatePlay(dt) {  if (!P.active) return;
        안전하면(1루 송구가 더 느리면) 미련 없이 1루로 돌아 1루타로 만든다.
        (전에는 2루타 판정이 나면 무조건 2루로 달려 3~5초 차이로 아웃됐다) */
     if (!r.manual && !r.tagging && r.isBatter && r.from === 1 && r.dir > 0 && r.target === 2 &&
-        r.u > 0.02 && r.u < 0.85 && P.holder && !P.throw && !P.wallHit && !P.fenceRebound) {
+        r.u > 0.02 && r.u < 0.85 && P.holder && !P.throw && !P.wallHit && !P.fenceRebound &&
+        (r.grantTo === undefined || 2 > r.grantTo)) {   /* 1라운드: 2루타의 타자 주자는 2루까지 가는 것이 허락된 진루 — 1루로 돌아서지 않는다 */
       const h1 = P.holder, arm1 = throwArmOf(h1);
       const tb2 = baseTarget(2), tb1 = baseTarget(1);
       const thr2 = clamp(Math.hypot(h1.x - tb2.x, h1.z - tb2.z) / arm1, 0.40, 2.3) + 0.30;
@@ -14215,6 +14250,7 @@ function updatePlay(dt) {  if (!P.active) return;
   if (P.awardAt && P.t >= P.awardAt) {
     for (const r of P.runners) {
       if (r.out || r.done || !r.awardAt) continue;
+      if (r.awardBack) { r.u = 0; r.base = r.from; r.done = true; continue; }
       r.from = r.target; r.base = r.target; r.u = 0;
       if (r.target >= 4) { r.scored = true; r.base = 4; r.scoreT = P.t; }
       r.done = true;
@@ -14644,6 +14680,9 @@ function resolveVerdict() {
   if (v.out) {
     if (r.out) return;
     r.out = true; r.done = true; r.outT = P.t;
+    /* 1라운드(12-25): 포스 아웃은 주자가 베이스에 닿기 전에 선언된다 —
+       그 자리에서 사라지지 않고 남은 거리를 마저 달려 베이스에 들어간 뒤 서 있게 한다 */
+    if (v.forced && r.u < 0.90 && r.dir > 0) { r.done = false; r.outRun = 1; r.finishAt = P.t + 0.70; }
     addOut(); P.outsOnPlay++;
     if (!v.forced) { P.closePlay = true; spawnDust(runnerPos(r).x, runnerPos(r).z, 7); }
     if (P.dpTry) P.dpOut = true;
@@ -15228,7 +15267,7 @@ function syncFieldScene() {
     scale: (f.p.pos === 'C' && !(f.chase || f.cover)) ? 0.84 : 1,
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
-  FSCENE.runners = P.runners.filter(r => !r.out && !r.done && !r.scored).map(r => {
+  FSCENE.runners = P.runners.filter(r => (!r.out || r.outRun) && !r.done && !r.scored).map(r => {
     const pos = runnerPos(r);
     const dp = sepRunnerPos(pos.x, pos.z);
     return { x: dp.x, z: dp.z, pose: 'run', run: r.run, p: r.p, sep: dp.sep, lift: dp.sep > 0 ? 1.2 : 0 };
