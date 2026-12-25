@@ -3928,6 +3928,10 @@ function drawKid(g, x, y, h, o) {
   const pose = o.pose || 'idle';
   const dlv = (o.dlv === undefined || o.dlv === null) ? null : clamp(o.dlv, 0, 1);
   if (pose === 'dive') { g.translate(-S * 0.10, S * 0.02); g.rotate(1.16); }
+  /* 3라운드(12-25): 슬라이딩(베이스에 누워 들어가는 자세) · 태그(글러브를 주자 쪽으로 뻗는 자세) */
+  const tagK0 = (o.tagK === undefined ? 1 : clamp(o.tagK, 0, 1));
+  if (pose === 'slide') { g.translate(S * 0.04, S * 0.02); g.rotate(-1.02); g.translate(S * 0.20, 0); }
+  if (pose === 'tag') g.rotate(0.10 * tagK0);
   const runP = o.run || 0;
   const cap = o.cap || '#d9452f', hair = o.hair || '#2b1b12';
   const skin = o.skin || '#f0c39a', tee = o.tee || '#fbf8ec', jean = o.jean || '#3d5a8c', sleeve = o.sleeve || tee;
@@ -4037,6 +4041,7 @@ function drawKid(g, x, y, h, o) {
       case 'throw': return { la: [-S * 0.30, -S * 0.52], ra: [S * 0.34, -S * 0.80] };
       case 'catch': return { la: [-S * 0.22, -S * 0.74], ra: [S * 0.22, -S * 0.74] };
       case 'dive': return { la: [S * 0.02, -S * 0.93], ra: [S * 0.16, -S * 0.88] };
+      case 'tag': return { la: [S * 0.06 + S * 0.34 * tagK0, -S * 0.86 + S * 0.26 * tagK0], ra: [S * 0.22, -S * 0.60] };
       case 'run': return { la: [-S * 0.28, -S * 0.48 - Math.sin(runP * TAU) * S * 0.12], ra: [S * 0.28, -S * 0.48 + Math.sin(runP * TAU) * S * 0.12] };
       case 'pitch': {
         if (dlv === null) {
@@ -4195,8 +4200,8 @@ function drawKid(g, x, y, h, o) {
 
   // ---- glove ----
   if (o.glove) {
-    const gx = (pose === 'catch' || pose === 'dive') ? S * 0.06 : poseArm.la[0] * 0.95;
-    const gy = (pose === 'catch' || pose === 'dive') ? (pose === 'dive' ? -S * 0.99 : -S * 0.86) : poseArm.la[1];
+    const gx = (pose === 'catch' || pose === 'dive') ? S * 0.06 : pose === 'tag' ? poseArm.la[0] : poseArm.la[0] * 0.95;
+    const gy = (pose === 'catch' || pose === 'dive') ? (pose === 'dive' ? -S * 0.99 : -S * 0.86) : pose === 'tag' ? poseArm.la[1] : poseArm.la[1];
     g.fillStyle = '#8a5a2e';
     g.beginPath(); g.ellipse(gx, gy, S * 0.075, S * 0.095, -0.3, 0, TAU); g.fill();
     g.fillStyle = '#6d4422';
@@ -5791,7 +5796,7 @@ function renderField(now, dim) {
       g.restore();
     }
     drawKid(g, p.sx, p.sy, s, {
-      pose: a.pose || 'idle', run: a.run || 0, flip: a.flip, glove: !!a.glove, ball: !!a.ball,
+      pose: a.pose || 'idle', run: a.run || 0, flip: a.flip, glove: !!a.glove, ball: !!a.ball, tagK: a.tagK || 0,
       cap: a.p ? a.p.cap : '#d9452f', hair: a.p ? a.p.hair : '#2b1b12',
       skin: a.p ? a.p.skin : '#f0c39a', tee: a.p ? a.p.tee : '#fbf8ec', sleeve: a.p ? a.p.sleeve : null,
       jean: a.p ? a.p.jean : '#3d5a8c', bat: a.bat, batT: a.batT, chair: a.chair,
@@ -7991,7 +7996,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-25.5';
+const BUILD = '2026-12-25.6';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -12436,6 +12441,7 @@ function tagContactOut() {
     if (r.isBatter && r.from === 1 && r.target === 1 && r.u >= 0.94) continue;
     if (r.target !== 4 && !isForcedAt(r, r.target) && !throwCanOut(r, r.target)) continue;
     r.out = true; r.done = true; r.tagPending = null; r.scored = false;
+    r.slideAt = P.t; P.tagFx = { f: h, at: P.t, r: r };
     addOut(); P.outsOnPlay++;
     G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
     spawnDust(rp.x, rp.z, 8);
@@ -13268,14 +13274,14 @@ function updatePlay(dt) {  if (!P.active) return;
     const tz = f.chase ? f.tz : f.hz;
     let dx = tx - f.x, dz = tz - f.z;
     let d = Math.hypot(dx, dz);
-    if (d < 0.22) { d = 0; }
+    if (d < 0.22) { d = 0; if (f.retK) f.retK = 1; }
     /* 첫 발: 수비력이 높을수록 빨리 반응한다. 베이스 커버는 이미 제자리라 바로 출발 */
     if (!f.moveAt) {
       f.moveAt = P.t + (f.role === 'cover2' || f.role === 'cover1' || f.role === 'cut' || f.role === 'backup' || f.role === 'chase'
         ? clamp(0.10 - fld * 0.012 + (f.reactJit || 0) * 0.6 - errFree() * 0.02 + dDef.react, 0, 0.18)
         : 0);
     }
-    const maxSp = fldMoveSpd(fld, errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1);
+    const maxSp = fldMoveSpd(fld, errFree() * 0.5) * dDef.fldSpd * (f.p.pos === 'P' ? (f.role === 'cover1' ? 1 : 0.86) : f.p.pos === 'C' ? (f.role === 'chase' ? 0.92 : 0.62) : 1) * (f.retK || 1);
     /* 가감속: 먼 거리는 전력으로 달리고, 공 근처에서만 줄여 들어간다 */
     let want = 0;
     if (P.t >= f.moveAt && d > 0) {
@@ -13836,9 +13842,10 @@ function updatePlay(dt) {  if (!P.active) return;
        (어정쩡하게 나가다 송구에 아웃되던 진루)
        단, 포스가 걸린 주자는 돌아설 수 없다 — 안타에서 1루 주자가 2루로 가는 중이면
        타자가 1루를 채우므로 되돌아가면 수비가 공을 잡고도 아웃을 못 잡는 이상한 장면이 된다. */
-    if (!r.awardAt && !r.manual && !r.tagging && !r.tagUp && P.type !== 'flyout' && r.dir > 0 && !r.isBatter && r.u > 0.08 && r.u < 0.60 &&
+    if (!r.awardAt && !r.manual && !r.tagging && !r.tagUp && !r.commit3 && P.type !== 'flyout' && r.dir > 0 && !r.isBatter && r.u > 0.08 && r.u < 0.60 &&
         r.target > r.from && P.holder && !P.throw && !isForcedAt(r, r.target) &&
-        (r.grantTo === undefined || r.from + 1 > r.grantTo || r.from + 1 >= 4 || (P.type !== 'double' && P.type !== 'triple'))) {   /* 1라운드: 안타에서 허락된 진루는 기존 자동 귀루를 그대로 두고, 2·3루타에서만 허락된 베이스(홈 제외)로 가는 중이면 돌아서지 않는다 */
+        (r.grantTo === undefined || r.from + 1 > r.grantTo || r.from + 1 >= 4 ||
+          !((P.type === 'single' || P.type === 'double' || P.type === 'triple') && (r.from + 1) <= r.grantTo))) {   /* 3라운드(12-25): 안타·2루타·3루타가 허락한 진루(홈 제외)로 가는 중이면 돌아서지 않는다 — 싱글 adv=2(1·2루 주자→3루)에서 컷 포구 뒤 되돌아서던 S2 정리 */
       const nb0 = Math.min(4, r.from + 1);
       const tgt0 = baseTarget(nb0);
       const h0 = P.holder;
@@ -13928,6 +13935,7 @@ function updatePlay(dt) {  if (!P.active) return;
         if (Math.hypot(holderF.x - bt.x, holderF.z - bt.z) <= lim0) {
           r.u = 0; r.from += 1; r.base = r.from;
           r.out = true; r.done = true; r.tagPending = null; r.scored = false;
+          r.slideAt = P.t; P.tagFx = { f: holderF, at: P.t, r: r };
           addOut(); P.outsOnPlay++;
           const rp0 = runnerPos(r);
           G.callFx = { x: rp0.x, z: rp0.z, txt: 'OUT', at: G.clock };
@@ -13939,12 +13947,13 @@ function updatePlay(dt) {  if (!P.active) return;
           continue;
         }
       }
-      if (!r.awardAt && holderF && !P.throw && !r.tagPending && r.dir > 0 &&
+      if (!r.awardAt && holderF && !P.throw && !r.tagPending && r.dir > 0 && r.safeVerdict !== arriveBase &&
           (arriveBase === 4 || throwCanOut(r, arriveBase))) {
         const bt = baseTarget(arriveBase);
         if (Math.hypot(holderF.x - bt.x, holderF.z - bt.z) < 8.5) {
           r.u = 0; r.from += 1; r.base = r.from;
           r.out = true; r.done = true; r.scored = false;
+          r.slideAt = P.t; P.tagFx = { f: holderF, at: P.t, r: r };
           addOut(); P.outsOnPlay++;
           const rp = runnerPos(r);
           G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
@@ -13957,7 +13966,26 @@ function updatePlay(dt) {  if (!P.active) return;
         }
       }
       r.u = 0; r.from += 1; r.base = r.from;
+      /* 3라운드(12-25): 베이스에 공이 와 있는 접전 세이프 — 슬라이딩 자세 + SAFE 콜 (D1 3루 도착 등) */
+      if (holderF && !P.throw && !r.awardAt && Math.hypot(holderF.x - baseTarget(Math.min(4, r.from)).x, holderF.z - baseTarget(Math.min(4, r.from)).z) <= (r.from >= 4 ? 8.5 : 6.5)) {
+        r.slideAt = P.t;
+        try { const rps = runnerPos(r); G.callFx = { x: rps.x, z: rps.z, txt: 'SAFE', at: G.clock }; spawnDust(rps.x, rps.z, 5); } catch (e) { }
+      }
       if (r.from >= 4) { r.done = true; r.scored = true; r.scoreT = P.t; r.base = 4; continue; }
+      /* 3라운드(12-25): 2루타·3루타에서 2루 주자가 3루를 돌아 홈까지 가는 것이 수비 송구에
+         명백히 늦으면 3루에서 멈춘다 — 3루·홈 사이에서 되돌아서던 장면(D2·D3) 정리 */
+      if (r.from === 3 && r.target >= 4 && !r.isBatter && r.dir > 0 && (P.type === 'double' || P.type === 'triple') && !isForcedAt(r, 4)) {
+        const etaH = defHomeEta();
+        const runH = legTime(r.p, 3, 4) * 0.88;
+        if (etaH !== null && etaH !== undefined && etaH + 0.30 < runH) {
+          r.target = 3;
+          try { diag('hold3', { r: r.p.n, run: r2(runH), def: r2(etaH) }); } catch (e) { }
+        } else {
+          /* 승부가 될 만하면 홈까지 간다 — 중간에서 되돌아서지 않고 접전 승부(슬라이딩·태그)로 끝낸다 */
+          r.commit3 = true;
+          try { diag('goHome', { r: r.p.n, run: r2(runH), def: etaH === null || etaH === undefined ? null : r2(etaH) }); } catch (e) { }
+        }
+      }
       if (r.from >= r.target) { r.done = true; continue; }
       /* 홈런 트롯은 짧은 루타(0.55초) 그대로 — 여기서 정상 주루 속도로 다시 계산하면
          플레이 종료(2.6초) 전에 홈에 닿지 못해 미완료 주자가 다음 타석에 남는다 (3차 테스트 H1) */
@@ -13998,6 +14026,7 @@ function updatePlay(dt) {  if (!P.active) return;
       const nearBase = !!(P.holder && Math.hypot(P.holder.x - tbp.x, P.holder.z - tbp.z) <= nearLim);
       if (!nearBase) { r.tagPending = null; continue; }      // 공이 베이스에 없다 — 세이프
       r.out = true; r.done = true; r.tagPending = null; r.scored = false;   // 홈에서 막혔으면 득점은 취소
+      r.slideAt = P.t; P.tagFx = { f: P.holder, at: P.t, r: r };
       addOut(); P.outsOnPlay++;
       const rp = runnerPos(r);
       G.callFx = { x: rp.x, z: rp.z, txt: 'OUT', at: G.clock };
@@ -14073,6 +14102,8 @@ function updatePlay(dt) {  if (!P.active) return;
         P.throw.cut.pose = 'catch';
         P.throw.cut.spd = 0;
         P.throw.cut.chase = false; P.throw.cut.tx = P.throw.cut.x; P.throw.cut.tz = P.throw.cut.z;
+        /* 3라운드(12-25): 중계수는 송구 뒤 전력질주로 튀지 않고 자연스럽게 걸어 자기 자리로 복귀한다 */
+        P.throw.cut.retK = 0.52;
         P.holder = P.throw.cut;          // 중계수가 공을 쥔다 — 지나가는 주자를 태그할 수 있다
         beep('mitt');
         if (P.throw.cut.p) banner('중계 플레이', P.throw.cut.p.n + ' 공을 받았다');
@@ -14189,15 +14220,7 @@ function updatePlay(dt) {  if (!P.active) return;
     else if (live) {
       /* 2라운드(12-25): 중계수가 방금 공을 받았고 1루 주자가 3루로 달려 들어가는 중이면(2·3루타)
          공을 쥔 채 서 있지 않고 바로 3루로 중계 송구한다 (relayDelay 제거) */
-      let lb = 0;
-      if (P.cutDone && P.holder === P.cutF && !P.cutRelayDone && (P.type === 'double' || P.type === 'triple')) {
-        const go3 = P.runners.find(x => !x.out && !x.done && x.dir > 0 && x.target === 3 && x.from === 2 && !x.isBatter && (x.grantTo === undefined || x.grantTo >= 3));
-        if (go3) lb = 3;
-        else if (!P.fenceRebound) {
-          const go2 = P.runners.find(x => !x.out && !x.done && x.dir > 0 && x.target === 2 && x.isBatter && (x.grantTo === undefined || x.grantTo >= 2));
-          if (go2 && !P.runners.some(x => !x.out && !x.done && x.dir > 0 && x.target > 2)) lb = 2;
-        }
-      }
+      let lb = cutRelayChoice();
       if (!lb) lb = pickLiveThrowTarget();
       if (lb) { P.holdEnd = false; P.autoThrowAt = 0; P.autoThrowBase = null; startThrow(lb, true, true); }
       else if (liveFwd) {
@@ -14459,6 +14482,41 @@ function chooseThrowBase() {
   return bestDefenceBase();
 }
 
+/* 3라운드(12-25): 중계수(컷맨)가 공을 받은 뒤 이어 던질 루 — 2·3루타뿐 아니라
+   안타에서 허락된 진루(1·2루 주자 → 3루)까지 포함한다.
+   (전에는 2·3루타만 중계 송구해, 싱글 adv=2 주자는 컷 포구 뒤 되돌아섰다 — S2) */
+function cutRelayChoice() {
+  if (!(P.cutDone && P.holder === P.cutF && !P.cutRelayDone)) return 0;
+  const live = P.runners.filter(x => !x.out && !x.done && x.dir > 0 && x.target > x.from);
+  const go3 = live.find(x => x.target === 3 && (x.from === 2 || x.from === 1) && !x.isBatter && (x.grantTo === undefined || x.grantTo >= 3));
+  if (go3 && !live.some(x => x.target > 3)) return 3;
+  if (!P.fenceRebound) {
+    const go2 = live.find(x => x.target === 2 && x.isBatter && (x.grantTo === undefined || x.grantTo >= 2));
+    if (go2 && !live.some(x => x.target > 2)) return 2;
+  }
+  return 0;
+}
+/* 3라운드(12-25): 홈으로 공이 도착해 태그 준비가 끝날 때까지 남은 시간(지금부터).
+   계산할 수 없으면 null — 달려 볼 만한 상황으로 본다. */
+function defHomeEta() {
+  const home = baseTarget(4);
+  const tp = tagPen(4, false);
+  if (P.holder && !P.throw) {
+    const h = P.holder;
+    const d = Math.hypot(h.x - home.x, h.z - home.z);
+    return throwTime(d, throwArmOf(h)) + throwWind(d) + 0.12 + tp;
+  }
+  if (P.throw) {
+    const T = P.throw;
+    const rem = Math.max(0, T.dur - T.t);
+    if (T.cut) {
+      const dCut = Math.hypot(T.x1 - home.x, T.z1 - home.z);
+      return rem + (P.cutF ? 0.44 + throwTime(dCut, throwArmOf(P.cutF)) + throwWind(dCut) + 0.12 : 0) + tp;
+    }
+    if (T.base === 4) return rem + tp;
+  }
+  return null;
+}
 /* 공을 쥔 야수가 그 자리에서 t초 뒤에 어느 위치에 있을지 (중계수에게 공을 정확히 보내기 위해) */
 function fielderPosAt(f, t) {
   if (!f) return null;
@@ -14519,10 +14577,8 @@ function startThrow(base, forced, ai) {
       /* 2·3루타에서 허락된 진루라도 실제로 달려 들어가는 주자 —
          ① 1루를 거쳐 3루로 가는 주자, ② 타자가 2루로 가는 경우(담장 리바운드 제외) — 한 번은 중계 송구한다.
          더 앞선 베이스로 달리는 주자가 있으면 그쪽(3루·홈)을 먼저 본다. */
-      const top = !P.runners.some(x => x !== r0 && !x.out && !x.done && x.dir > 0 && x.target > base);
-      const go3 = base === 3 && r0.dir > 0 && !r0.isBatter && r0.from === 2 && r0.target === 3 && (r0.grantTo === undefined || r0.grantTo >= 3);
-      const go2 = base === 2 && r0.dir > 0 && r0.isBatter && r0.target === 2 && !P.fenceRebound && (r0.grantTo === undefined || r0.grantTo >= 2);
-      const committed = !!(P.cutDone && P.holder === P.cutF && !P.cutRelayDone && top && (P.type === 'double' || P.type === 'triple') && (go3 || go2));
+      /* 3라운드(12-25): 싱글에서 허락된 진루(1·2루 주자 → 3루)도 중계 송구로 마무리한다 */
+      const committed = (cutRelayChoice() === base);
       if (committed) { P.cutRelayDone = true; try { diag('cutRelay', { base: base, r: r0.p.n }); } catch (e) { } }
       else { P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null; return false; }
     }
@@ -14730,6 +14786,11 @@ function resolveVerdict() {
   if (v.out) {
     if (r.out) return;
     r.out = true; r.done = true; r.outT = P.t;
+    /* 3라운드(12-25): 태그 아웃 순간 주자는 베이스에 슬라이딩해 들어가고 야수는 글러브를 뻗는다 */
+    if (!v.forced) {
+      r.slideAt = P.t; P.tagFx = { f: P.holder || null, at: P.t, r: r };
+      if (v.base >= 1 && v.base <= 4) { r.u = 0; r.from = Math.min(4, Math.max(r.from + 1, v.base)); r.base = r.from; }
+    }
     /* 1라운드(12-25): 포스 아웃은 주자가 베이스에 닿기 전에 선언된다 —
        그 자리에서 사라지지 않고 남은 거리를 마저 달려 베이스에 들어간 뒤 서 있게 한다 */
     if (v.forced && r.u < 0.90 && r.dir > 0) { r.done = false; r.outRun = 1; r.finishAt = P.t + 0.70; }
@@ -14759,6 +14820,8 @@ function resolveVerdict() {
     }
     beep('out');
   } else {
+    /* 3라운드(12-25): 세이프 판정된 베이스에 도착할 때 공을 쥔 야수가 서 있어도 다시 아웃으로 뒤집지 않는다 */
+    if (v.base) r.safeVerdict = v.base;
     banner('세이프!', r.tagging ? '귀루 성공' : '베이스에 먼저 닿았다');
     beep('safe');
   }
@@ -14803,7 +14866,7 @@ function endPlay() {
     f.chase = false; f.cover = false; f.role = '';
     f.confuse = null; f.manualT = undefined;
     f.tx = f.hx; f.tz = f.hz;
-    f.pose = 'idle'; f.run = 0; f.spd = 0; f.throwT = 0; f.glove = false;
+    f.pose = 'idle'; f.run = 0; f.spd = 0; f.throwT = 0; f.glove = false; f.retK = 1;
     f.retHome = true;               /* 플레이 뒤에는 전력으로 자기 자리로 돌아간다 (신고 39) */
   }
   showThrowPad(false);
@@ -15310,8 +15373,27 @@ function sepRunnerPos(x, z) {
 
 function syncFieldScene() {
   const holdBall = !!(P.active && P.holder && !P.throw && P.phase !== 'flight' && P.phase !== 'rolling' && !(P.loose && !P.loose.taken));
+  /* 3라운드(12-25): 태그 동작 — 공을 쥔 야수가 베이스에서 주자를 기다리거나(tagPending·도착 임박)
+     방금 태그아웃했으면 글러브를 주자 쪽으로 뻗는다 */
+  let tagF = null, tagRx = null;
+  if (P.active && !(P.loose && !P.loose.taken)) {
+    if (P.tagFx && P.tagFx.f && P.t - P.tagFx.at < 0.45) { tagF = P.tagFx.f; if (P.tagFx.r) { try { tagRx = runnerPos(P.tagFx.r).x; } catch (e) { } } }
+    else if (P.holder && !P.throw) {
+      const h = P.holder;
+      for (const r of P.runners) {
+        if (r.out || r.scored) continue;
+        const b = r.tagPending ? r.tagPending.base : ((r.dir > 0 && !r.done && r.u >= 0.60) ? Math.min(4, r.from + 1) : 0);
+        if (!b) continue;
+        const tb = baseTarget(b);
+        if (Math.hypot(h.x - tb.x, h.z - tb.z) <= (b === 4 ? 8 : 5) && (r.tagPending || (1 - r.u) * (r.legDur || 3) < 0.50)) {
+          tagF = h; tagRx = runnerPos(r).x; break;
+        }
+      }
+    }
+  }
   FSCENE.actors = G.fielders.map(f => ({
-    p: f.p, x: f.x, z: f.z, pose: f.pose, run: f.run, flip: f.flip,
+    p: f.p, x: f.x, z: f.z, pose: f === tagF ? 'tag' : f.pose, run: f.run,
+    flip: (f === tagF && tagRx !== null) ? (tagRx < f.x) : f.flip, tagK: f === tagF ? 1 : 0,
     /* 포수도 홈 뒤에 그대로 보인다 — 전에는 숨겨서 홈이 비어 있었다(지시 24)
        서 있을 때는 살짝 낮게 그려 쪼그려 앉은 자세로 읽히게 한다 */
     glove: f.glove, ball: !!(holdBall && f === P.holder), chair: f.chair, hide: false, cover: !!f.cover,
@@ -15319,11 +15401,13 @@ function syncFieldScene() {
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
   /* 2라운드(12-25): 태그 아웃으로 베이스에 선 주자(u=0, done)는 아웃 순간 바로 지우지 않고
-     플레이가 끝날 때까지 베이스 위에 남긴다 — 글러브가 닿는 장면이 화면에 남는다 */
+     플레이가 끝날 때까지 베이스 위에 남긴다 — 글러브가 닿는 장면이 화면에 남는다
+     3라운드(12-25): 아웃·세이프 순간 0.45초 슬라이딩 자세(먼지와 함께), 베이스에 선 주자는 서 있는 자세 */
   FSCENE.runners = P.runners.filter(r => (!r.out || r.outRun || (r.done && r.u === 0 && r.base >= 1)) && !r.scored && (!r.done || r.out || r.outRun || r.u === 0)).map(r => {
     const pos = runnerPos(r);
     const dp = sepRunnerPos(pos.x, pos.z);
-    return { x: dp.x, z: dp.z, pose: r.out ? 'idle' : 'run', run: r.run, p: r.p, sep: dp.sep, lift: dp.sep > 0 ? 1.2 : 0 };
+    const sliding = r.slideAt !== undefined && (P.t - r.slideAt) < 0.45;
+    return { x: dp.x, z: dp.z, pose: sliding ? 'slide' : ((r.out || r.done || r.u === 0) ? 'idle' : 'run'), run: r.run, p: r.p, sep: dp.sep, lift: dp.sep > 0 ? 1.2 : 0 };
   });
   /* 플레이가 끝난 뒤에는 주자 표식을 남기지 않는다(엉뚱한 자리에 굳어 보임) */
   if (!P.active) FSCENE.runners = [];
@@ -15358,19 +15442,22 @@ function syncStealScene() {
     /* 2라운드(12-25): 도루 송구가 오는 동안 베이지키는 야수(2루수/유격수 등)가 베이스로 달려와 공을 받는다 —
        전에는 2B·SS가 홈 자리(베이스에서 47ft)에 서 있어 공이 빈 베이스에서 사라졌다. */
     let ax = f.x, az = f.z, pose = f.pose, arun = f.run;
-    let k = 0;
+    let k = 0, tagK = 0;
     if (isRecv) {
       const bt = tgtB >= 4 ? { x: 0, z: 0.3 } : BASES[tgtB];
       k = clamp((S.t - (tArr - 1.6)) / 1.6, 0, 1);
       if (k > 0) {
         ax = lerp(f.x, bt.x + 0.9, k); az = lerp(f.z, bt.z - 0.7, k);
-        pose = k >= 1 ? 'catch' : (f.pose === 'idle' ? 'run' : f.pose); arun = S.t * 3 % 1;
+        /* 3라운드(12-25): 공이 도착하면 글러브를 주자 쪽으로 뻗어 태그한다(catch → tag) */
+        const armed = S.t >= tArr - 0.04;
+        pose = k >= 1 ? (armed ? 'tag' : 'catch') : (f.pose === 'idle' ? 'run' : f.pose); arun = S.t * 3 % 1;
+        if (pose === 'tag') tagK = 1;
       }
     }
     if (isC && S && S.throw && S.t >= S.throw.startAt - 0.05) pose = 'throw';
     const held = !!(S && ((isRecv && k >= 1) || (isC && S.caught && (!S.throw || S.t < S.throw.startAt))));
     return {
-      p: f.p, x: ax, z: az, pose: pose, run: arun, flip: f.flip, glove: f.glove, chair: f.chair,
+      p: f.p, x: ax, z: az, pose: pose, run: arun, flip: f.flip, tagK: tagK, glove: f.glove, chair: f.chair,
       hide: false, ball: held
     };
   });
@@ -15379,7 +15466,7 @@ function syncStealScene() {
     for (const e of S.entries) {
       if (e.out && S.done && S.t >= outBeatEnd) continue;      // 태그 비트가 끝나면 아웃 주자는 사라진다
       const pos = runnerTrackPos(e.from, e.out ? Math.min(e.u, e.to >= 4 ? 0.90 : 0.93) : e.u);
-      rs.push({ x: pos.x, z: pos.z, pose: (e.arrived || e.out) ? 'idle' : 'run', run: e.run, p: e.r.p });
+      rs.push({ x: pos.x, z: pos.z, pose: e.out ? 'slide' : ((e.arrived ? 'idle' : 'run')), run: e.run, p: e.r.p });
     }
     for (const r of G.runners) {
       if (S.entries.some(x => x.r === r)) continue;

@@ -1761,7 +1761,12 @@
       beep(m.runs ? 'cheer' : isHit ? 'safe' : 'out');
     } catch (e) { }
     M.lastVerdict = '';
-      setTimeout(function () { if (M.active && P.active) endMirrorPlay(); }, m.halfEnd ? 500 : 700);
+    /* 3라운드(12-25): 수비측 미러 종료 꼬리 단축 — 마지막 스냅샷의 보간이 끝나면(보통 0.10~0.17초)
+       바로 미러를 내린다. 전에는 500/700ms 를 기다려 수비측 화면이 공격측보다 0.7~1.0초 길었다. */
+    var mirLeft = 120;
+    try { mirLeft = Math.max(0, ((MIR.dur || 0.12) - (MIR.t || 0)) * 1000); } catch (e) { }
+    var mirWait = m.halfEnd ? 440 : Math.round(Math.min(240, mirLeft + 90));
+    setTimeout(function () { if (M.active && P.active) endMirrorPlay(); }, mirWait);
     repaintOver();
     M.waitT = nowMs(); M.warned = 0;
     /* 갱신된 내 투수 기록(피안타·실점·이닝)을 바로 상대에게 알린다 — 결과 판 수치 일치 */
