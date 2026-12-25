@@ -1765,7 +1765,9 @@
        바로 미러를 내린다. 전에는 500/700ms 를 기다려 수비측 화면이 공격측보다 0.7~1.0초 길었다. */
     var mirLeft = 120;
     try { mirLeft = Math.max(0, ((MIR.dur || 0.12) - (MIR.t || 0)) * 1000); } catch (e) { }
-    var mirWait = m.halfEnd ? 440 : Math.round(Math.min(240, mirLeft + 90));
+    /* 4라운드(12-25): 3아웃(halfEnd) 꼬리 소폭 단축 — 440 → 340ms.
+       교대(endHalf) 타이머는 playend + 700ms 그대로라 미러 종료 뒤 360ms 여유가 남는다. */
+    var mirWait = m.halfEnd ? 340 : Math.round(Math.min(240, mirLeft + 90));
     setTimeout(function () { if (M.active && P.active) endMirrorPlay(); }, mirWait);
     repaintOver();
     M.waitT = nowMs(); M.warned = 0;
