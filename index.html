@@ -4201,6 +4201,9 @@ function drawKid(g, x, y, h, o) {
     g.beginPath(); g.ellipse(gx, gy, S * 0.075, S * 0.095, -0.3, 0, TAU); g.fill();
     g.fillStyle = '#6d4422';
     g.beginPath(); g.ellipse(gx - S * 0.012, gy + S * 0.006, S * 0.045, S * 0.058, -0.3, 0, TAU); g.fill();
+    /* 2라운드(12-25): 글러브에 공을 쥐고 있으면 공을 그 속에 그린다 —
+       태그·중계 순간에 공이 화면에서 사라져 보이던 것 */
+    if (o.ball) drawBall(g, gx + S * 0.008, gy - S * 0.012, S * 0.050, 0);
   }
 
   // ---- bat ----
@@ -5788,7 +5791,7 @@ function renderField(now, dim) {
       g.restore();
     }
     drawKid(g, p.sx, p.sy, s, {
-      pose: a.pose || 'idle', run: a.run || 0, flip: a.flip, glove: !!a.glove,
+      pose: a.pose || 'idle', run: a.run || 0, flip: a.flip, glove: !!a.glove, ball: !!a.ball,
       cap: a.p ? a.p.cap : '#d9452f', hair: a.p ? a.p.hair : '#2b1b12',
       skin: a.p ? a.p.skin : '#f0c39a', tee: a.p ? a.p.tee : '#fbf8ec', sleeve: a.p ? a.p.sleeve : null,
       jean: a.p ? a.p.jean : '#3d5a8c', bat: a.bat, batT: a.batT, chair: a.chair,
@@ -5814,9 +5817,10 @@ function renderField(now, dim) {
       g.fillText('대시!', p.sx, yy3);
       g.restore();
     }
-    /* 원작 97은 공을 가진 야수를 이름표와 파란 링으로 알려 준다 ("KENNY") */
-    if (it.k === 'p' && P.active && P.chaser && a.p === P.chaser.p &&
-        (P.phase === 'caught' || P.holdDone || !!P.throw)) {
+    /* 원작 97은 공을 가진 야수를 이름표와 파란 링으로 알려 준다 ("KENNY") —
+       2라운드(12-25): 쫓는 야수뿐 아니라 중계·태그로 공을 쥔 야수(holder)에게도 띄운다 */
+    if (it.k === 'p' && P.active && ((P.chaser && a.p === P.chaser.p && (P.phase === 'caught' || P.holdDone || !!P.throw)) ||
+        (P.holder && a.p === P.holder.p && !P.throw))) {
       const pulse = 0.55 + 0.45 * Math.sin(G.clock * 5.2);
       g.save();
       g.strokeStyle = 'rgba(120,200,255,' + (0.45 + 0.45 * pulse).toFixed(2) + ')';
@@ -7987,7 +7991,7 @@ const P = {
    인게임 신고가 들어오면 그 순간의 상태 스냅샷(공·야수·주자·판)과 함께
    bug_reports.diag 로 보낸다. 사용자는 증상 한 줄만 적으면 된다.
    ============================================================ */
-const BUILD = '2026-12-25.4';
+const BUILD = '2026-12-25.5';
 try { window.BUILD = BUILD; } catch (e) { }   /* pvp.js 접속 목록 버전 표기용 */
 const DIAG = {
   build: BUILD,
@@ -10814,6 +10818,12 @@ function resolveStealVerdict() {
       G.runners = G.runners.filter(x => x !== e.r);
       addOut(); outs++;
       outNames.push(e.r.p.n + ' ' + baseName(e.to));
+      /* 2라운드(12-25): 태그 순간에 베이스 위 OUT 표시와 먼지 — 주자·글러브 공이 보이는 그 자리에서 */
+      try {
+        const rp0 = runnerTrackPos(e.from, e.u);
+        G.callFx = { x: rp0.x, z: rp0.z, txt: 'OUT', at: G.clock };
+        spawnDust(rp0.x, rp0.z, 8);
+      } catch (x) { }
     } else {
       e.u = 1; e.safe = true;
       if (e.to >= 4) {
@@ -12320,7 +12330,7 @@ function startPlay(hit) {
   P.overThrown = false;      // 한 플레이에 악송구는 한 번까지
   P.forceOver = false;
   P.backup = null; P.loose = null;
-  P.cutF = null; P.cutDone = false; P.gatherAt = 0;
+  P.cutF = null; P.cutDone = false; P.gatherAt = 0; P.cutRelayDone = false;
 
   /* 역할 배정: 주자·타구 방향이 정해진 뒤에 한 번에 (쫓기/2루 커버/중계/백업) */
   assignDefence({ tgt: tgt, grounder: infGround, dist: dist, pred: pred, best: best });
@@ -13873,14 +13883,26 @@ function updatePlay(dt) {  if (!P.active) return;
           r.legDur = legTime(r.p, 3, 4) * 0.78;      // 베이스를 밟고 나가는 달리기 — 발이 이미 돌아가 있다
           banner('태그업!', r.p.n + ' 홈으로 달린다');
         } else if (deepFly && r.from === 2 && !thirdTaken && !r.out) {
-          /* 2루 주자의 태그업: 송구가 확실히 빠르면 3루에 머물다 (아웃되던 진루) */
+          /* 2루 주자의 태그업 — 2라운드(12-25): 실제 중계 경로(110ft 넘으면 컷맨 경유 + 0.44초 턴)와
+             송구 준비(바람)·태그 시간을 넣어 비교한다. 전에는 '직송 시간 + 0.40'이라 깊은 플라이에서도
+             거의 항상 false(2루 정지)였고, 빠른 주자도 달리지 못했다. */
           const h2 = P.holder;
           let ok2 = true;
           if (h2) {
             const bt3 = baseTarget(3);
             const d3 = Math.hypot(h2.x - bt3.x, h2.z - bt3.z);
-            const thr3 = throwTime(d3, throwArmOf(h2)) + 0.25;
-            ok2 = thr3 + 0.40 > legTime(r.p, 2, 3);
+            let eta3;
+            if (d3 > 110 && P.cutF && !P.cutDone) {
+              const dc = Math.hypot(h2.x - P.cutF.x, h2.z - P.cutF.z);
+              const dc3 = Math.hypot(P.cutF.x - bt3.x, P.cutF.z - bt3.z);
+              eta3 = throwTime(dc, throwArmOf(h2)) + throwWind(dc) + 0.44 + throwTime(dc3, throwArmOf(P.cutF)) + throwWind(dc3);
+            } else {
+              eta3 = throwTime(d3, throwArmOf(h2)) + throwWind(d3);
+            }
+            eta3 += tagPen(3, false) + 0.20;   // 수비 반응(던지기 시작까지) 여유
+            const runEta = legTime(r.p, 2, 3) * 0.82;
+            ok2 = runEta <= eta3 + 0.55;        // 0.55초 안쪽 승부면 달린다 — 한 루 3.4~4.1초의 느린 발
+            try { diag('tagUp2', { r: r.p.n, run: r2(runEta), eta: r2(eta3), go: ok2 ? 1 : 0 }); } catch (e) { }
           }
           if (ok2) { r.dir = 1; r.maxU = undefined; r.target = 3; r.done = false; r.tagUp = true; r.legDur = legTime(r.p, 2, 3) * 0.82; }
           else r.done = true;
@@ -13939,7 +13961,10 @@ function updatePlay(dt) {  if (!P.active) return;
       if (r.from >= r.target) { r.done = true; continue; }
       /* 홈런 트롯은 짧은 루타(0.55초) 그대로 — 여기서 정상 주루 속도로 다시 계산하면
          플레이 종료(2.6초) 전에 홈에 닿지 못해 미완료 주자가 다음 타석에 남는다 (3차 테스트 H1) */
-      r.legDur = (P.type === 'hr') ? Math.min(r.legDur || 0.55, 0.55) : legTime(r.p, r.from, r.from + 1) * (r.fast ? 0.55 : 1);
+      /* 2라운드(12-25): 2·3루타에서 베이스를 돌아 이어 달리는 구간(1루를 지난 뒤)은 감속 없이 이어진다 — 다음 레그 0.88배.
+         순간이동 없이 실제 주루 시간만 줄인다 (1루 주자 1→3루 7.5초 → 약 7.0초) */
+      const contK = (P.type === 'double' || P.type === 'triple') && r.from >= 1 ? 0.88 : 1;
+      r.legDur = (P.type === 'hr') ? Math.min(r.legDur || 0.55, 0.55) : legTime(r.p, r.from, r.from + 1) * (r.fast ? 0.55 : 1) * contK;
     } else if (r.dir < 0 && r.u <= 0) {
       r.u = 0; r.base = r.from;
       if (r.tagging) {
@@ -14097,7 +14122,7 @@ function updatePlay(dt) {  if (!P.active) return;
       P.cutJustCaught = false;
       FSCENE.ball = null;
       if (G.outs >= 3) { P.endAt = P.t + 0.8; }
-      else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.75; }
+      else if (allSettled() || P.t > 15) { P.endAt = P.t + 0.60; }
       else if (P.type === 'flyout' && !P.runners.some(r => r.tagPending) &&
         !P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target > r.from) &&
         !(P.cutDone && P.relayBase && P.runners.some(r => !r.out && !r.done && r.dir > 0 && r.target === P.relayBase))) {
@@ -14162,8 +14187,19 @@ function updatePlay(dt) {  if (!P.active) return;
     if (holderAtTagBase()) { P.defReactAt = P.t + 0.30; }   // 태그 판정이 끝날 때까지 공을 쥐고 기다린다
     else if (live && tagWait) P.defReactAt = P.t + 0.30;      // 태그를 기다리는 중 — 공을 쥐고 지켜본다
     else if (live) {
-      const lb = pickLiveThrowTarget();
-      if (lb) { P.holdEnd = false; startThrow(lb, true, true); }
+      /* 2라운드(12-25): 중계수가 방금 공을 받았고 1루 주자가 3루로 달려 들어가는 중이면(2·3루타)
+         공을 쥔 채 서 있지 않고 바로 3루로 중계 송구한다 (relayDelay 제거) */
+      let lb = 0;
+      if (P.cutDone && P.holder === P.cutF && !P.cutRelayDone && (P.type === 'double' || P.type === 'triple')) {
+        const go3 = P.runners.find(x => !x.out && !x.done && x.dir > 0 && x.target === 3 && x.from === 2 && !x.isBatter && (x.grantTo === undefined || x.grantTo >= 3));
+        if (go3) lb = 3;
+        else if (!P.fenceRebound) {
+          const go2 = P.runners.find(x => !x.out && !x.done && x.dir > 0 && x.target === 2 && x.isBatter && (x.grantTo === undefined || x.grantTo >= 2));
+          if (go2 && !P.runners.some(x => !x.out && !x.done && x.dir > 0 && x.target > 2)) lb = 2;
+        }
+      }
+      if (!lb) lb = pickLiveThrowTarget();
+      if (lb) { P.holdEnd = false; P.autoThrowAt = 0; P.autoThrowBase = null; startThrow(lb, true, true); }
       else if (liveFwd) {
         /* 아웃은 어려워도 주자가 달리는 베이스로는 반드시 던진다 (지시: 주자가 뛰는데 송구를 안 하던 문제)
            — 빈 베이스로 허공 송구하지 않도록, 주자가 실제로 향하는 베이스만 골른다. */
@@ -14183,7 +14219,7 @@ function updatePlay(dt) {  if (!P.active) return;
 
   /* 덜 것이 없으면 공을 든 채 주자가 베이스에 닿기를 기다린다 (허공 송구 없음) */
   if (P.holdEnd && !P.throw && !P.endAt) {
-    if (allSettled()) P.endAt = P.t + 0.65;
+    if (allSettled()) P.endAt = P.t + 0.55;
     else if (P.fenceRebound) awardReboundAdvance();
   }
   /* 어떤 경우에도 플레이가 늘어지지 않게 한다 (공을 쥔 채 주자가 계속 도는 장면 방지) */
@@ -14243,7 +14279,7 @@ function updatePlay(dt) {  if (!P.active) return;
   const ballDone = (P.phase === 'caught' || P.phase === 'trot' || P.picked || P.type === 'hr');
   /* 모두 베이스에 들어왔으면 더 던질 상대가 없다 — 예약된 자동 송구가 남아 있어도 플레이를 끝낸다
      (던질 곳이 없는데 예약만 남아 13초 상한까지 늘어지는 것을 막는다) */
-  if (!P.throw && !P.holdDone && ballDone && allSettled() && !P.endAt) { P.autoThrowAt = 0; P.endAt = P.t + 0.8; }
+  if (!P.throw && !P.holdDone && ballDone && allSettled() && !P.endAt) { P.autoThrowAt = 0; P.endAt = P.t + 0.65; }
 
   /* 3라운드(12-25): award 가속 주루가 프레임 끊김 등으로 마감 시각에 아직 베이스에 닿지 않았으면
      목적지 베이스로 마무리한다 (플레이 종료 때 주자가 엉뚱한 베이스에 남지 않게) */
@@ -14472,10 +14508,24 @@ function startThrow(base, forced, ai) {
     return false;
   }
   /* 달려오는 주자가 타구가 허락한 진루 중이면(아웃 승부가 없는 진루) 던지지 않고 공을 쥐고 기다린다.
-     전에는 같은 루로 계속 다시 던져 공만 왔다갔다했다 (2026-12-14.4) */
+     전에는 같은 루로 계속 다시 던져 공만 왔다갔다했다 (2026-12-14.4)
+     2라운드(12-25): 중계수가 공을 받아 쥔 채 서서 보내던 것(relayDelay) → 허락된 진루라도
+     주자가 실제로 그 베이스로 달려 들어가는 중이면(2·3루타) 한 번은 중계 송구해 자연스럽게 마무리한다.
+     아웃 판정은 열지 않는다(아래 skip) — 늦게 도착하는 세이프 송구다. */
   if (ai && base) {
     const c0 = contestFor(base);
-    if (c0 && !throwCanOut(c0.runner, base)) { P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null; return false; }
+    if (c0 && !throwCanOut(c0.runner, base)) {
+      const r0 = c0.runner;
+      /* 2·3루타에서 허락된 진루라도 실제로 달려 들어가는 주자 —
+         ① 1루를 거쳐 3루로 가는 주자, ② 타자가 2루로 가는 경우(담장 리바운드 제외) — 한 번은 중계 송구한다.
+         더 앞선 베이스로 달리는 주자가 있으면 그쪽(3루·홈)을 먼저 본다. */
+      const top = !P.runners.some(x => x !== r0 && !x.out && !x.done && x.dir > 0 && x.target > base);
+      const go3 = base === 3 && r0.dir > 0 && !r0.isBatter && r0.from === 2 && r0.target === 3 && (r0.grantTo === undefined || r0.grantTo >= 3);
+      const go2 = base === 2 && r0.dir > 0 && r0.isBatter && r0.target === 2 && !P.fenceRebound && (r0.grantTo === undefined || r0.grantTo >= 2);
+      const committed = !!(P.cutDone && P.holder === P.cutF && !P.cutRelayDone && top && (P.type === 'double' || P.type === 'triple') && (go3 || go2));
+      if (committed) { P.cutRelayDone = true; try { diag('cutRelay', { base: base, r: r0.p.n }); } catch (e) { } }
+      else { P.holdEnd = true; P.autoThrowAt = 0; P.autoThrowBase = null; return false; }
+    }
   }
   /* 야수가 베이스에서 주자를 기다리는 중이면 새 송구를 시작하지 않는다 (지시 27) */
   if (!forced && P.runners.some(r => r.tagPending && !r.out)) { P.holdEnd = true; return false; }
@@ -15259,18 +15309,21 @@ function sepRunnerPos(x, z) {
 }
 
 function syncFieldScene() {
+  const holdBall = !!(P.active && P.holder && !P.throw && P.phase !== 'flight' && P.phase !== 'rolling' && !(P.loose && !P.loose.taken));
   FSCENE.actors = G.fielders.map(f => ({
     p: f.p, x: f.x, z: f.z, pose: f.pose, run: f.run, flip: f.flip,
     /* 포수도 홈 뒤에 그대로 보인다 — 전에는 숨겨서 홈이 비어 있었다(지시 24)
        서 있을 때는 살짝 낮게 그려 쪼그려 앉은 자세로 읽히게 한다 */
-    glove: f.glove, chair: f.chair, hide: false, cover: !!f.cover,
+    glove: f.glove, ball: !!(holdBall && f === P.holder), chair: f.chair, hide: false, cover: !!f.cover,
     scale: (f.p.pos === 'C' && !(f.chase || f.cover)) ? 0.84 : 1,
     confuse: !!f.confuse, dashT: f.dashT || 0
   }));
-  FSCENE.runners = P.runners.filter(r => (!r.out || r.outRun) && !r.done && !r.scored).map(r => {
+  /* 2라운드(12-25): 태그 아웃으로 베이스에 선 주자(u=0, done)는 아웃 순간 바로 지우지 않고
+     플레이가 끝날 때까지 베이스 위에 남긴다 — 글러브가 닿는 장면이 화면에 남는다 */
+  FSCENE.runners = P.runners.filter(r => (!r.out || r.outRun || (r.done && r.u === 0 && r.base >= 1)) && !r.scored && (!r.done || r.out || r.outRun || r.u === 0)).map(r => {
     const pos = runnerPos(r);
     const dp = sepRunnerPos(pos.x, pos.z);
-    return { x: dp.x, z: dp.z, pose: 'run', run: r.run, p: r.p, sep: dp.sep, lift: dp.sep > 0 ? 1.2 : 0 };
+    return { x: dp.x, z: dp.z, pose: r.out ? 'idle' : 'run', run: r.run, p: r.p, sep: dp.sep, lift: dp.sep > 0 ? 1.2 : 0 };
   });
   /* 플레이가 끝난 뒤에는 주자 표식을 남기지 않는다(엉뚱한 자리에 굳어 보임) */
   if (!P.active) FSCENE.runners = [];
@@ -15283,16 +15336,61 @@ function syncFieldScene() {
 
 function syncStealScene() {
   const S = G.steal;
-  FSCENE.actors = G.fielders.map(f => ({
-    p: f.p, x: f.x, z: f.z,
-    pose: (f.p.pos === 'C' && S && S.throw && S.t >= S.throw.startAt - 0.05) ? 'throw' : f.pose,
-    run: f.run, flip: f.flip, glove: f.glove, chair: f.chair, hide: false
-  }));
+  /* 2라운드(12-25): 도루 장면 — 송구가 베이스에 닿은 뒤에는 그 베이스를 지키는 야수 글러브에 공을 보여 주고,
+     아웃 판정 뒤에도 주자를 바로 지우지 않고 0.75초 남겨 두어 태그 순간이 화면에 남는다 */
+  const tgtB = S && S.throw ? S.throw.to : 0;
+  let recv = null;
+  if (S && S.throw && tgtB >= 1) {
+    const bt = tgtB >= 4 ? { x: 0, z: 0.3 } : BASES[tgtB];
+    let bd = 1e9;
+    for (const f of G.fielders) {
+      if (!f || !f.p || f.p.pos === 'P' || f.p.pos === 'C') continue;
+      const d = Math.hypot(f.x - bt.x, f.z - bt.z);
+      if (d < bd) { bd = d; recv = f; }
+    }
+    if (bd > 80) recv = null;
+  }
+  const tArr = S && S.throw ? S.throw.startAt + S.throw.dur : 1e9;
+  const outBeatEnd = S && S.done && S.endAt ? S.endAt - 0.55 : 0;
+  FSCENE.actors = G.fielders.map(f => {
+    const isC = f.p.pos === 'C';
+    const isRecv = !!(recv && f === recv && S);
+    /* 2라운드(12-25): 도루 송구가 오는 동안 베이지키는 야수(2루수/유격수 등)가 베이스로 달려와 공을 받는다 —
+       전에는 2B·SS가 홈 자리(베이스에서 47ft)에 서 있어 공이 빈 베이스에서 사라졌다. */
+    let ax = f.x, az = f.z, pose = f.pose, arun = f.run;
+    let k = 0;
+    if (isRecv) {
+      const bt = tgtB >= 4 ? { x: 0, z: 0.3 } : BASES[tgtB];
+      k = clamp((S.t - (tArr - 1.6)) / 1.6, 0, 1);
+      if (k > 0) {
+        ax = lerp(f.x, bt.x + 0.9, k); az = lerp(f.z, bt.z - 0.7, k);
+        pose = k >= 1 ? 'catch' : (f.pose === 'idle' ? 'run' : f.pose); arun = S.t * 3 % 1;
+      }
+    }
+    if (isC && S && S.throw && S.t >= S.throw.startAt - 0.05) pose = 'throw';
+    const held = !!(S && ((isRecv && k >= 1) || (isC && S.caught && (!S.throw || S.t < S.throw.startAt))));
+    return {
+      p: f.p, x: ax, z: az, pose: pose, run: arun, flip: f.flip, glove: f.glove, chair: f.chair,
+      hide: false, ball: held
+    };
+  });
   const rs = [];
-  for (const r of G.runners) {
-    const e = S ? S.entries.find(x => x.r === r) : null;
-    const pos = runnerTrackPos(e ? e.from : r.base, e ? e.u : 0.04);
-    rs.push({ x: pos.x, z: pos.z, pose: e ? 'run' : 'idle', run: e ? e.run : 0, p: r.p });
+  if (S && S.entries && S.entries.length) {
+    for (const e of S.entries) {
+      if (e.out && S.done && S.t >= outBeatEnd) continue;      // 태그 비트가 끝나면 아웃 주자는 사라진다
+      const pos = runnerTrackPos(e.from, e.out ? Math.min(e.u, e.to >= 4 ? 0.90 : 0.93) : e.u);
+      rs.push({ x: pos.x, z: pos.z, pose: (e.arrived || e.out) ? 'idle' : 'run', run: e.run, p: e.r.p });
+    }
+    for (const r of G.runners) {
+      if (S.entries.some(x => x.r === r)) continue;
+      const pos = runnerTrackPos(r.base, 0.04);
+      rs.push({ x: pos.x, z: pos.z, pose: 'idle', run: 0, p: r.p });
+    }
+  } else {
+    for (const r of G.runners) {
+      const pos = runnerTrackPos(r.base, 0.04);
+      rs.push({ x: pos.x, z: pos.z, pose: 'idle', run: 0, p: r.p });
+    }
   }
   FSCENE.runners = rs;
   FSCENE.ball = null;
